@@ -6,10 +6,10 @@
 
 ## Table of Contents
 
-- [Description](#description)
-- [General Info](#general-info)
-- [Technologies Used](#technologies-used)
-- [Features](#features)
+- [Description](#markdown-header-description)
+- [General Info](#markdown-header-general-info)
+- [Technologies Used](#markdown-header-technologies-used)
+- [Features](#markdown-header-features)
 
 ## Description
 
