@@ -1,0 +1,164 @@
+# Garage
+
+![Garage Project Icon](assets/garage-icon.png)
+
+> **A diagnostic garage for your cloud systems.**
+
+## Table of Contents
+
+- [Description](#description)
+- [General Info](#general-info)
+- [Technologies Used](#technologies-used)
+- [Features](#features)
+
+## Description
+
+### Who are we working with?
+
+We are **Team Jawa**, a group of Software Engineering students at **Texas State University** studying under **Dr. Ted Lehr**.
+
+Our team consists of:
+
+- Mohit Ghimire
+- Trey Rachall
+- Kripa Paudel
+- Prajan Manoj Kumar Rekha
+- Komal Adhikari
+- Himson Chapagain
+
+### What are we creating?
+
+We are creating **Garage**, a diagnostic platform that helps developers identify and understand bottlenecks in distributed and microservice-based applications.
+
+The idea behind the name is similar to a mechanic's garage. A mechanic diagnoses problems in a vehicle, determines what is preventing it from performing properly, and recommends what should be fixed. Garage applies that same concept to cloud and distributed systems.
+
+### Who are we creating it for?
+
+Garage is primarily being created for developers and engineering teams that build or maintain distributed, cloud-based, and microservice-oriented applications.
+
+It is intended for developers who need to answer questions such as:
+
+- What is making my application slow?
+- Which service is limiting scalability?
+- How is one overloaded or failing service affecting the rest of the system?
+- Which bottlenecks should I address first?
+- Where might cloud resources be used inefficiently?
+
+Although developers are the direct users of Garage, improving the systems they maintain can also lead to faster and more reliable experiences for their end users.
+
+### Why are we creating it?
+
+Diagnosing problems in distributed systems can require developers to investigate multiple services, dependencies, configurations, and infrastructure components before locating the actual cause of a problem.
+
+Garage is intended to make that process faster and easier by helping developers identify the most important bottlenecks.
+
+By doing so, Garage aims to:
+
+- Increase developer productivity
+- Reduce time spent diagnosing distributed-system problems
+- Improve application scalability
+- Reduce unnecessary cloud-resource usage and cost
+- Help developers understand system-wide effects of individual service failures
+- Improve application performance and reliability
+- Provide a better experience for the users of those applications
+
+### Vision Statement
+
+> **Team Jawa is building Garage, a diagnostic platform for distributed and cloud-based systems that helps developers identify bottlenecks, understand their system-wide effects, and make informed improvements so they can build faster, more scalable, and more reliable applications.**
+
+## General Info
+
+Garage follows the theme of a mechanic's garage, except instead of diagnosing problems with vehicles, Garage is designed to help diagnose problems within cloud and distributed software systems.
+
+The project will be developed incrementally throughout the semester. The team has discussed beginning with clearly separated components that can later be separated into independent microservices when individual components need to be deployed, containerized, or scaled independently.
+
+**Project Icon:**  
+The project icon follows the Garage theme and represents the idea of diagnosing or repairing cloud systems.
+
+## Technologies Used
+
+The following technologies represent the team’s current technology decisions and planned stack. These choices may continue to evolve as the project develops.
+
+### Frontend
+
+- **Angular** — Frontend framework
+- **TypeScript** — Frontend programming language
+- **NgRx** — State management for the Angular frontend
+
+### Backend
+
+- **Python** — Backend development, particularly for functionality involving LLMs
+- **Java** — Backend service development
+- **Spring Boot** — Framework for Java-based backend services
+- **REST APIs** — Communication between different parts of the system
+
+Different backend components may use different languages when appropriate because the system is being designed with separated service boundaries.
+
+### Databases
+
+- **PostgreSQL** — Structured information such as users, projects, and project metadata
+- **MongoDB** — Flexible or semi-structured application and project information
+- **MongoDB Atlas Vector Search** — Vector-based storage and retrieval used for AI-related context and retrieval
+
+### Cloud and Deployment
+
+- **Microsoft Azure** — Cloud provider
+- **Kubernetes** — Container orchestration
+- **Minikube** — Local Kubernetes development and testing
+
+### Authentication
+
+- **Auth0** — Authentication service
+- **OAuth** — Authentication and authorization flow used by the application
+
+### AI and LLM Technologies
+
+- **Gemini** — LLM provider
+- **Grok** — Alternative LLM provider
+- **OpenAI** — Alternative LLM provider
+- **LiteLLM** — Used to provide a common interface and route between different LLM providers
+
+The team has discussed using multiple LLM providers so that another provider can be used when the primary provider is unavailable or reaches its request limits.
+
+### External Services and Development Tools
+
+- **GitHub API** — Planned for retrieving information from connected software repositories
+- **Git** — Version control
+- **Bitbucket** — Team source-code repository
+- **Jira** — Project and sprint management
+
+## Features
+
+The following features reflect what the team has currently discussed for the **first sprint**. The first sprint will focus on establishing the basic application structure and allowing users to begin creating projects rather than attempting to complete the entire diagnostic system immediately.
+
+### 1. Create Project
+
+**What it does:**  
+Allows a user to create a new project inside Garage. A project represents the software or distributed system that the user wants Garage to eventually analyze. The project provides a central place for information and future diagnoses related to that system.
+
+**Who or what uses it:**  
+Developers using Garage create and access projects for the software systems they want to analyze.
+
+### 2. Initial Frontend Interface
+
+**What it does:**  
+Establishes the initial Angular frontend for Garage and provides the user interface needed to begin interacting with the application. The first version will support the basic interface needed for functionality such as creating and accessing projects.
+
+**Who or what uses it:**  
+Developers interact with Garage through this frontend interface.
+
+### 3. Project Service
+
+**What it does:**  
+Creates the backend component responsible for handling project information. It provides the foundation for creating, storing, and retrieving the information associated with a Garage project.
+
+**Who or what uses it:**  
+The Garage application uses the Project Service whenever project information needs to be created, retrieved, or managed.
+
+### 4. Portal / API Gateway
+
+**What it does:**  
+Creates the main entry point between the Garage frontend and its backend components. It provides a central location through which requests from the frontend can be routed to the appropriate backend functionality.
+
+**Who or what uses it:**  
+The Garage frontend communicates with backend components through the Portal / API Gateway.
