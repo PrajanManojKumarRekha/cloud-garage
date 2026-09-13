@@ -129,9 +129,12 @@ The team has discussed using multiple LLM providers so that another provider can
 
 ## Features
 
-The following features reflect what the team has currently discussed for the **first sprint**. The first sprint will focus on establishing the basic application structure and allowing users to begin creating projects rather than attempting to complete the entire diagnostic system immediately.
+The following features reflect the team's current planned functionality for Garage. Some will be implemented in Sprint 1, while others may be completed in later sprints.
 
 ### 1. Create Project
+
+**User Story:**  
+As a developer, I would like to create a project in Garage so that I can store information about the application I want to analyze.
 
 **What it does:**  
 Allows a user to create a new project inside Garage. A project represents the software or distributed system that the user wants Garage to eventually analyze. The project provides a central place for information and future diagnoses related to that system.
