@@ -165,3 +165,14 @@ Creates the main entry point between the Garage frontend and its backend compone
 
 **Who or what uses it:**  
 The Garage frontend communicates with backend components through the Portal / API Gateway.
+
+### 5. Bottleneck Diagnosis Service
+
+**User Story:**
+As a developer, I would like to run a bottleneck diagnosis on one of my projects so that I can identify potential performance or scalability issues.
+
+**What it does:**  
+Analyzes a selected Garage project to identify possible bottlenecks and generate findings or recommendations. The service can gather project information, prepare context for an LLM, process the response, and store the resulting diagnosis.
+
+**Who or what uses it:**  
+Users use the Bottleneck Diagnosis Service when they want Garage to analyze a project and provide insight into possible performance, scalability, or system-design problems.
