@@ -176,3 +176,22 @@ Analyzes a selected Garage project to identify possible bottlenecks and generate
 
 **Who or what uses it:**  
 Users use the Bottleneck Diagnosis Service when they want Garage to analyze a project and provide insight into possible performance, scalability, or system-design problems.
+
+### 6. Bottleneck Evidence
+
+**User Story:**
+
+As a developer, I would like to view the evidence behind an identified
+bottleneck so that I can understand why the system considers a particular
+service to be causing a performance issue.
+
+**What it does:**
+
+Displays the performance information used to support a bottleneck diagnosis,
+such as response times and waiting times. This helps developers understand
+why a service was identified as a possible bottleneck.
+
+**Who or what uses it:**
+
+Developers use this feature when reviewing the results of a bottleneck
+diagnosis.
