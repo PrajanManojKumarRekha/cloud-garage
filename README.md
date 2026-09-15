@@ -195,3 +195,19 @@ why a service was identified as a possible bottleneck.
 
 Developers use this feature when reviewing the results of a bottleneck
 diagnosis.
+
+### 7. Diagnosis History
+
+**User Story:**
+
+As a developer, I would like to view previous bottleneck diagnoses for my
+project so that I can track past performance issues.
+
+**What it does:**
+
+Stores and displays previous diagnoses for a project. Users can view past
+diagnosis results and when each diagnosis was performed.
+
+**Who or what uses it:**
+
+Developers use this feature to review previous diagnoses for their projects.
