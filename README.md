@@ -235,3 +235,31 @@ Creates the backend component that manages application-specific user information
 **Who or what uses it:**
 
 Developers rely on the User Service indirectly whenever they log in, view or update their settings, or access their own projects. The Portal / API Gateway, Project Service, and Bottleneck Diagnosis Service use it when they need to identify the current user or check their role.
+
+### 9. User Authentication
+
+**User Story:**
+
+As a developer, I would like to securely sign in to Garage so that I can access only my own projects and diagnosis information.
+
+**What it does:**
+
+Allows users to register, log in, and securely access Garage using Auth0 and OAuth. The feature protects project data by ensuring that only authorized users can create, view, update, or manage their own projects and diagnoses.
+
+**Who or what uses it:**
+
+Developers use authentication when accessing Garage and managing their project information.
+
+### 10. GitHub Repository Integration
+
+**User Story:**
+
+As a developer, I would like to connect my GitHub repository to a Garage project so that Garage can use my application’s code and repository information during bottleneck diagnosis.
+
+**What it does:**
+
+Allows a user to link a GitHub repository to a Garage project through the GitHub API. Garage can retrieve relevant repository information, such as project structure and code context, to support more informed diagnostics and recommendations.
+
+**Who or what uses it:**
+
+Developers use this feature when they want Garage to analyze information from a repository connected to one of their projects.
