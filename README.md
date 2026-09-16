@@ -221,3 +221,17 @@ diagnosis results and when each diagnosis was performed.
 **Who or what uses it:**
 
 Developers use this feature to review previous diagnoses for their projects.
+
+### 8. User Service
+
+**User Story:**
+
+As a developer, I would like Garage to store my profile information and preferences so that my projects and diagnoses are linked to my account and the application is set up the way I prefer each time I log in.
+
+**What it does:**
+
+Creates the backend component that manages application-specific user information. Auth0 handles login and identity, while the User Service stores details such as the user's name, organization, role, and preferences, and links each user to their Auth0 identity. This lets Garage associate projects and diagnoses with the user who created or requested them. A cache can be added later if user information is accessed frequently.
+
+**Who or what uses it:**
+
+Developers rely on the User Service indirectly whenever they log in, view or update their settings, or access their own projects. The Portal / API Gateway, Project Service, and Bottleneck Diagnosis Service use it when they need to identify the current user or check their role.
