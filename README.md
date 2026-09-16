@@ -150,21 +150,27 @@ Establishes the initial Angular frontend for Garage and provides the user interf
 **Who or what uses it:**  
 Developers interact with Garage through this frontend interface.
 
-### 3. Project Service
+3. Project Service
 
-**What it does:**  
+**User Story:**
+As a developer, I would like a dedicated backend service to manage project data so that my project details, configurations, and diagnosis history are stored securely and handled independently from other system components.
+
+**What it does:**
 Creates the backend component responsible for handling project information. It provides the foundation for creating, storing, and retrieving the information associated with a Garage project.
 
-**Who or what uses it:**  
+**Who or what uses it:**
 The Garage application uses the Project Service whenever project information needs to be created, retrieved, or managed.
+4. Portal / API Gateway
 
-### 4. Portal / API Gateway
+**User Story:**
+As a frontend client, I would like a central API gateway so that all of my requests can be securely and efficiently routed to the correct backend microservices through a single entry point.
 
-**What it does:**  
+**What it does:**
 Creates the main entry point between the Garage frontend and its backend components. It provides a central location through which requests from the frontend can be routed to the appropriate backend functionality.
 
-**Who or what uses it:**  
+**Who or what uses it:**
 The Garage frontend communicates with backend components through the Portal / API Gateway.
+Let me know if you need to tweak the wording on these, or if you want to start planning out the endpoints and routes for that gateway next!
 
 ### 5. Bottleneck Diagnosis Service
 
