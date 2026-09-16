@@ -144,6 +144,9 @@ Developers using Garage create and access projects for the software systems they
 
 ### 2. Initial Frontend Interface
 
+**User Story:**
+As a developer, I would like to use a web interface for Garage so that I can create, view, and navigate my projects without interacting with the backend directly.
+
 **What it does:**  
 Establishes the initial Angular frontend for Garage and provides the user interface needed to begin interacting with the application. The first version will support the basic interface needed for functionality such as creating and accessing projects.
 
