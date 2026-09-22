@@ -1,0 +1,69 @@
+# Garage Project Service
+
+Spring Boot service for Garage project data. This scaffold contains infrastructure only; Project
+features, entities, API contracts, and database migrations are intentionally deferred.
+
+## Requirements
+
+- Java 21
+- Docker for local PostgreSQL and container verification
+
+Maven is provided by the wrapper.
+
+## Architecture
+
+Code is organized by use case. A feature such as `createproject` owns its `service`, `repository`,
+`model`, `dto`, and `mapper` packages.
+
+```text
+HTTP request -> controller -> feature service -> feature repository/integration
+```
+
+- Controllers contain HTTP concerns only and never call repositories.
+- Feature services own workflow and transaction boundaries.
+- Feature repositories own only that use case's database access.
+- External systems belong under `integrations`.
+- `shared` is reserved for code already reused across features.
+- Java package names are lowercase without hyphens, for example `createproject`.
+
+ArchUnit enforces the key package boundaries during `verify`.
+
+## Configuration
+
+Select a profile externally:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'dev'
+.\mvnw.cmd spring-boot:run
+```
+
+The `dev` profile uses these overridable defaults:
+
+- `PROJECT_DB_URL=jdbc:postgresql://localhost:5432/garage_project`
+- `PROJECT_DB_USERNAME=garage`
+- `PROJECT_DB_PASSWORD=garage`
+
+The `prod` profile requires all three variables and has no credential defaults.
+
+## Build and quality checks
+
+From this directory:
+
+```powershell
+.\mvnw.cmd spotless:apply
+.\mvnw.cmd clean verify
+```
+
+`verify` enforces Java/Maven versions, formatting, Checkstyle, and architecture tests. Future
+feature tests should use the existing Spring Boot test, Web MVC test, Data JPA test, and
+Testcontainers dependencies.
+
+## Health
+
+Actuator exposes only:
+
+- `/actuator/health`
+- `/actuator/health/liveness`
+- `/actuator/health/readiness`
+
+Readiness includes PostgreSQL connectivity; liveness does not depend on external systems.
