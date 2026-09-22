@@ -1,0 +1,110 @@
+# Project Service development and deployment
+
+This guide covers the infrastructure scaffold only. It does not provision a production database,
+registry, cluster, or secrets.
+
+## Local Java development
+
+Run PostgreSQL and then start the service with the `dev` profile:
+
+```powershell
+docker run --rm --name garage-project-postgres `
+  -e POSTGRES_DB=garage_project `
+  -e POSTGRES_USER=garage `
+  -e POSTGRES_PASSWORD=garage `
+  -p 5432:5432 postgres:17-alpine
+
+$env:SPRING_PROFILES_ACTIVE = 'dev'
+backend\project-service\mvnw.cmd spring-boot:run
+```
+
+Use `PROJECT_DB_URL`, `PROJECT_DB_USERNAME`, and `PROJECT_DB_PASSWORD` to override the development
+defaults.
+
+## Docker Compose
+
+From the repository root:
+
+```powershell
+docker compose -f infrastructure/docker/compose.yml up --build -d
+Invoke-RestMethod http://localhost:8081/actuator/health/readiness
+docker compose -f infrastructure/docker/compose.yml down
+```
+
+PostgreSQL is exposed on local port `5432` by default. If that port is occupied:
+
+```powershell
+$env:PROJECT_DB_PORT = '55432'
+docker compose -f infrastructure/docker/compose.yml up --build -d
+```
+
+The named volume preserves database data. Use `down -v` only when deleting that data is
+intentional.
+
+## Minikube development
+
+Requirements: Docker, Minikube, and kubectl.
+
+```powershell
+docker build -t garage/project-service:dev backend/project-service
+minikube start
+minikube image load garage/project-service:dev
+kubectl apply -f infrastructure/kubernetes/dev/
+kubectl rollout status deployment/project-postgres
+kubectl rollout status deployment/project-service
+kubectl port-forward service/project-service 8081:8080
+```
+
+In another terminal:
+
+```powershell
+Invoke-RestMethod http://localhost:8081/actuator/health/liveness
+Invoke-RestMethod http://localhost:8081/actuator/health/readiness
+```
+
+Useful diagnostics:
+
+```powershell
+kubectl get pods,services,persistentvolumeclaims
+kubectl describe deployment/project-service
+kubectl logs deployment/project-service
+```
+
+The development PostgreSQL credentials committed in `postgres.yaml` are local-only and must never
+be reused outside the Minikube environment.
+
+## Production preparation
+
+Production uses an external managed PostgreSQL database. No production PostgreSQL workload or
+credential values are committed.
+
+1. Build, scan, and push the Project Service image to the approved registry.
+2. Replace `garage.azurecr.io/project-service:0.1.0` with the immutable release tag or digest.
+3. Provision a `project-service-secrets` Secret in the deployment namespace through the approved
+   secret manager. It must expose `database-url`, `database-username`, and `database-password`.
+4. Validate before applying:
+
+```powershell
+kubectl apply --dry-run=client -f infrastructure/kubernetes/prod/
+kubectl diff -f infrastructure/kubernetes/prod/
+kubectl apply -f infrastructure/kubernetes/prod/
+kubectl rollout status deployment/project-service
+```
+
+For a disposable non-production namespace, a compatible Secret can be created without writing a
+manifest to disk:
+
+```powershell
+kubectl create secret generic project-service-secrets `
+  --from-literal=database-url='<managed-postgresql-jdbc-url>' `
+  --from-literal=database-username='<username>' `
+  --from-literal=database-password='<password>'
+```
+
+Do not place real values in shell history in production; use the platform's secret manager.
+
+## Health behavior
+
+- Startup and liveness use `/actuator/health/liveness`, which does not depend on PostgreSQL.
+- Readiness uses `/actuator/health/readiness`, which includes PostgreSQL and removes an unhealthy
+  instance from service traffic without creating a database-outage restart loop.
