@@ -1,0 +1,13 @@
+# Route definition owned by project-service. This file is self-contained: it is the only file
+# that needs to exist for the gateway to route to project-service, and it does not need any
+# other file (application.yml included) to change when it is added or removed.
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: project-service
+              uri: ${PROJECT_SERVICE_URI:http://project-service:8080}
+              predicates:
+                - Path=/api/v1/projects/**

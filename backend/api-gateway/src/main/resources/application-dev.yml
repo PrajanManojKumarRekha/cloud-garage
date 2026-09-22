@@ -1,0 +1,4 @@
+logging:
+  level:
+    com.garage.apigateway: DEBUG
+    org.springframework.cloud.gateway: DEBUG
