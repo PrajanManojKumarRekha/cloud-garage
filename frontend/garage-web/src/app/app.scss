@@ -1,0 +1,66 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+}
+
+.app-header {
+  align-items: center;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  justify-content: space-between;
+  padding: 0.875rem clamp(1rem, 4vw, 4rem);
+}
+
+.brand {
+  align-items: center;
+  color: var(--color-text);
+  display: flex;
+  font-size: 1.125rem;
+  font-weight: 750;
+  gap: 0.625rem;
+  text-decoration: none;
+}
+
+.brand-mark {
+  align-items: center;
+  background: var(--color-primary);
+  border-radius: 0.5rem;
+  color: white;
+  display: inline-flex;
+  height: 2rem;
+  justify-content: center;
+  width: 2rem;
+}
+
+nav {
+  display: flex;
+  gap: 0.5rem;
+}
+
+nav a {
+  border-radius: 0.5rem;
+  color: var(--color-text-muted);
+  padding: 0.5rem 0.75rem;
+  text-decoration: none;
+}
+
+nav a:hover,
+nav a.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.app-content {
+  margin: 0 auto;
+  max-width: 72rem;
+  padding: clamp(2rem, 6vw, 5rem) clamp(1rem, 4vw, 4rem);
+}
+
+@media (max-width: 32rem) {
+  .app-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+}

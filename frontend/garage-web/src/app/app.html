@@ -1,0 +1,21 @@
+<header class="app-header">
+  <a class="brand" routerLink="/" aria-label="Garage home">
+    <span class="brand-mark" aria-hidden="true">G</span>
+    <span>Garage</span>
+  </a>
+
+  <nav aria-label="Primary navigation">
+    <a
+      routerLink="/projects/new"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: true }"
+    >
+      New project
+    </a>
+    <a routerLink="/user/profile" routerLinkActive="active">Profile</a>
+  </nav>
+</header>
+
+<main class="app-content">
+  <router-outlet />
+</main>
