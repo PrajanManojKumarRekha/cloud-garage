@@ -1,0 +1,12 @@
+<app-page-header
+  title="Create a project"
+  description="Add an application that Garage can inspect for performance and scalability bottlenecks."
+/>
+
+@if (store.saved()) {
+  <p class="success" role="status">
+    “{{ store.draft()?.name }}” is ready to connect to the project service.
+  </p>
+}
+
+<app-project-form (projectSubmitted)="createProject($event)" />

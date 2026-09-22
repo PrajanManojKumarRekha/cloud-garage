@@ -85,6 +85,9 @@ The following technologies represent the team’s current technology decisions a
 - **TypeScript** — Frontend programming language
 - **NgRx** — State management for the Angular frontend
 
+The Angular application lives in `frontend/garage-web`. See its README for
+local setup commands and frontend architecture rules.
+
 ### Backend
 
 - **Python** — Backend development, particularly for functionality involving LLMs
