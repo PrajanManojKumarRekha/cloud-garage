@@ -2,8 +2,15 @@
 <div class="announcement">
   <div class="flock flock-left" aria-hidden="true">
     @for (bird of birds; track $index) {
-      <svg viewBox="0 0 32 18" [style.animation-delay.s]="-$index * 0.4">
-        <path d="M2 5 Q10 2 16 14 Q22 2 30 5" />
+      <svg
+        viewBox="0 0 40 24"
+        [style.animation-delay.s]="-$index * 1.7"
+        [style.top.px]="3 + ($index % 3) * 11"
+      >
+        <path
+          class="bird-wings"
+          d="M13 14C10 9 7 5 3 3C11 4 17 8 20 12C23 10 26 9 29 11L35 12L30 14C27 18 21 19 16 17L7 20L11 16L3 15Z"
+        />
       </svg>
     }
   </div>
@@ -13,19 +20,23 @@
   >
   <div class="flock flock-right" aria-hidden="true">
     @for (bird of birds; track $index) {
-      <svg viewBox="0 0 32 18" [style.animation-delay.s]="-$index * 0.6">
-        <path d="M2 5 Q10 2 16 14 Q22 2 30 5" />
+      <svg
+        viewBox="0 0 40 24"
+        [style.animation-delay.s]="-$index * 1.9"
+        [style.top.px]="3 + ($index % 3) * 11"
+      >
+        <path
+          class="bird-wings"
+          d="M13 14C10 9 7 5 3 3C11 4 17 8 20 12C23 10 26 9 29 11L35 12L30 14C27 18 21 19 16 17L7 20L11 16L3 15Z"
+        />
       </svg>
     }
   </div>
 </div>
 <header class="app-header">
   <div class="header-inner">
-    <a class="brand" routerLink="/" aria-label="Garage home"
-      ><svg viewBox="0 0 32 32" aria-hidden="true">
-        <path d="M5 23a7 7 0 0 1 1-13 10 10 0 0 1 19-1 7 7 0 0 1 1 14H5Z" />
-        <path d="m17 10-7 9h6l-1 8 9-12h-7Z" /></svg
-      ><span>Garage</span></a
+    <a class="brand" routerLink="/" aria-label="Cloud Garage home"
+      ><img class="brand-mark" src="brand/garage-final.svg" width="128" height="78" alt="" /><span class="brand-name">Cloud Garage</span></a
     >
     <nav aria-label="Primary navigation">
       <a routerLink="/" fragment="platform">Product <span>⌄</span></a

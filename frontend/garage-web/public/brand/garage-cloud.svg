@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" fill="none">
+  <title>Garage curled cloud</title>
+  <!-- A wind-swept silhouette with open, engraved curls. -->
+  <path d="M5 53c13-14 22 3 34-6-10-3-13-16-5-24 5-5 12-6 18-3C55 3 80 3 86 21c13-2 24 11 19 24 6 5 10 5 15 2-5 12-17 17-29 12-6 14-25 17-36 6-11 7-25 2-28-7C17 59 12 50 5 53Z" fill="#BB96EB"/>
+  <g stroke="#261C35" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M52 23c9-12 28-5 25 8-2 10-17 12-19 3-1-5 5-9 9-6"/>
+    <path d="M39 29c-6 7-1 17 7 15 6-2 5-9 1-10"/>
+    <path d="M85 28c10-2 16 9 10 15-5 5-13 2-12-4"/>
+    <path d="M57 52c3-9 17-11 23-3 7 10-4 23-15 17-6-3-6-11 0-13 4-2 8 2 6 5"/>
+    <path d="M34 51c1 8 12 12 18 6M88 51c9 6 17 5 23 2"/>
+  </g>
+  <g stroke="#F0E2FF" stroke-width="1.1" stroke-linecap="round" opacity=".85">
+    <path d="M58 15c9-6 21-1 23 8M56 12c9-5 21-3 26 5M33 33c-1 6 1 10 5 13M82 58c-2 7-8 11-14 11M87 56c-1 5-3 8-6 10"/>
+  </g>
+  <path d="m103 7 2.3 5.7L111 15l-5.7 2.3L103 23l-2.3-5.7L95 15l5.7-2.3Z" fill="#E3CBFF"/>
+  <circle cx="24" cy="18" r="1.6" fill="#BB96EB"/>
+</svg>
