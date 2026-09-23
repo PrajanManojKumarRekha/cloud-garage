@@ -1,4 +1,11 @@
 @use './app/theme/tokens';
+@font-face {
+  font-family: 'Quicksand';
+  src: url('/fonts/quicksand-variable.ttf') format('truetype');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 *,
 *::before,
@@ -51,5 +58,23 @@ button:focus-visible {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+// Keep the name understated so the illustrated mark carries the identity.
+.brand-name {
+  font-family: 'Quicksand', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: 0.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+@media (max-width: 480px) {
+  .brand-name {
+    font-size: 12px;
+    letter-spacing: 0.2px;
   }
 }
