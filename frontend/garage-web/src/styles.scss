@@ -7,7 +7,7 @@
 }
 
 html {
-  color-scheme: light;
+  color-scheme: dark;
   font-family:
     Inter,
     ui-sans-serif,
@@ -33,4 +33,23 @@ textarea {
 
 button {
   cursor: pointer;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid #c5a3f1;
+  outline-offset: 4px;
+}
+::selection {
+  background: #78519d;
+  color: white;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

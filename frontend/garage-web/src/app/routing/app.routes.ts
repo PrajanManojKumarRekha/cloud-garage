@@ -4,7 +4,8 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    redirectTo: 'projects',
+    title: 'Garage | A clearer view of your cloud',
+    loadComponent: () => import('../landing/landing').then((component) => component.Landing),
   },
   {
     path: 'projects',

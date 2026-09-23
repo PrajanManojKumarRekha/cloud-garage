@@ -1,21 +1,41 @@
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="announcement">
+  <div class="flock flock-left" aria-hidden="true">
+    @for (bird of birds; track $index) {
+      <svg viewBox="0 0 32 18" [style.animation-delay.s]="-$index * 0.4">
+        <path d="M2 5 Q10 2 16 14 Q22 2 30 5" />
+      </svg>
+    }
+  </div>
+  <span
+    >A clearer view of your cloud <span class="announcement-dot">·</span>
+    <a routerLink="/" fragment="platform">Meet Garage ↗</a></span
+  >
+  <div class="flock flock-right" aria-hidden="true">
+    @for (bird of birds; track $index) {
+      <svg viewBox="0 0 32 18" [style.animation-delay.s]="-$index * 0.6">
+        <path d="M2 5 Q10 2 16 14 Q22 2 30 5" />
+      </svg>
+    }
+  </div>
+</div>
 <header class="app-header">
-  <a class="brand" routerLink="/" aria-label="Garage home">
-    <span class="brand-mark" aria-hidden="true">G</span>
-    <span>Garage</span>
-  </a>
-
-  <nav aria-label="Primary navigation">
-    <a
-      routerLink="/projects/new"
-      routerLinkActive="active"
-      [routerLinkActiveOptions]="{ exact: true }"
+  <div class="header-inner">
+    <a class="brand" routerLink="/" aria-label="Garage home"
+      ><svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M5 23a7 7 0 0 1 1-13 10 10 0 0 1 19-1 7 7 0 0 1 1 14H5Z" />
+        <path d="m17 10-7 9h6l-1 8 9-12h-7Z" /></svg
+      ><span>Garage</span></a
     >
-      New project
-    </a>
-    <a routerLink="/user/profile" routerLinkActive="active">Profile</a>
-  </nav>
+    <nav aria-label="Primary navigation">
+      <a routerLink="/" fragment="platform">Product <span>⌄</span></a
+      ><a routerLink="/projects" routerLinkActive="active">Projects</a
+      ><a routerLink="/" fragment="about">About</a>
+    </nav>
+    <div class="header-actions">
+      <a class="profile-link" routerLink="/user/profile">Profile</a
+      ><a class="dashboard-link" routerLink="/projects">Dashboard <span>↗</span></a>
+    </div>
+  </div>
 </header>
-
-<main class="app-content">
-  <router-outlet />
-</main>
+<main id="main-content" class="app-content" tabindex="-1"><router-outlet /></main>
