@@ -239,6 +239,32 @@ nav span {
     font-size: 11px;
   }
 }
+@media (max-width: 480px) {
+  .header-inner {
+    gap: 18px;
+  }
+  .header-actions {
+    margin-left: auto;
+  }
+  nav a:not([href='/projects']) {
+    display: none;
+  }
+  .dashboard-link {
+    padding: 7px 9px;
+  }
+  .dashboard-link span {
+    display: none;
+  }
+  nav {
+    gap: 0;
+  }
+  .announcement > span {
+    padding: 0 8px;
+  }
+  .announcement-dot {
+    padding: 0 6px;
+  }
+}
 
 @media (max-width: 480px) {
   .brand-mark {
