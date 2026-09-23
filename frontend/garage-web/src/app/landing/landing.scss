@@ -9,7 +9,7 @@
   align-items: center;
 }
 .eyebrow {
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 2px;
   color: #a5a0ae;
   margin: 0 0 24px;
@@ -23,10 +23,10 @@
   margin-right: 8px;
 }
 h1 {
-  font-size: clamp(36px, 4.6vw, 62px);
+  font-size: clamp(32px, 4vw, 54px);
   font-weight: 500;
   line-height: 1.06;
-  letter-spacing: -2.5px;
+  letter-spacing: -2px;
   margin: 0 0 30px;
 }
 h1 span,
@@ -43,7 +43,7 @@ h1 span,
   gap: 22px;
   padding: 10px 16px;
   border-radius: 5px;
-  font-size: 12px;
+  font-size: 15px;
   text-decoration: none;
   font-weight: 500;
 }
@@ -67,13 +67,13 @@ h1 span,
 .hero-description {
   position: relative;
   color: #c5c1ca;
-  font-size: 14px;
+  font-size: 18px;
   line-height: 1.65;
   padding-top: 12px;
 }
 .muted {
-  color: #787580;
-  font-size: 12px;
+  color: #a29aa9;
+  font-size: 15px;
 }
 .little-star {
   position: absolute;
@@ -85,13 +85,10 @@ h1 span,
 .section-caption {
   display: flex;
   justify-content: space-between;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 1.5px;
-  color: #75717e;
+  color: #a29aa9;
   margin-bottom: 15px;
-}
-.preview {
-  color: #a48cbe;
 }
 .feature-grid {
   display: grid;
@@ -105,14 +102,14 @@ h1 span,
   position: relative;
   overflow: hidden;
   padding: 25px 23px;
-  min-height: 302px;
+  min-height: 370px;
   transition: border-color 0.2s;
 }
 .feature:hover {
   border-color: #69517f;
 }
 .feature h2 {
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 500;
   margin: 0 0 19px;
   letter-spacing: -0.2px;
@@ -123,9 +120,9 @@ h1 span,
   font-size: 18px;
 }
 .feature p {
-  font-size: 12px;
+  font-size: 15px;
   line-height: 1.6;
-  color: #95919d;
+  color: #aaa3b2;
   margin: 0;
   position: relative;
   z-index: 1;
@@ -136,17 +133,17 @@ h1 span,
 }
 .project-feature {
   grid-column: span 2;
-  min-height: 330px;
+  min-height: 400px;
 }
 .project-feature p {
-  max-width: 245px;
+  max-width: 55%;
 }
 .project-feature ul {
   padding: 0;
   list-style: none;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.9;
-  margin-top: 51px;
+  margin-top: 40px;
   position: relative;
   z-index: 1;
 }
@@ -158,7 +155,7 @@ h1 span,
 .card-link {
   position: relative;
   color: #c09aef;
-  font-size: 11px;
+  font-size: 14px;
   text-decoration: none;
   z-index: 1;
 }
@@ -167,151 +164,73 @@ h1 span,
 }
 .cloud-art {
   position: absolute;
-  width: 245px;
-  right: 1px;
-  bottom: 42px;
-  color: #8e819e;
+  width: 46%;
+  right: 0;
+  bottom: 75px;
+  pointer-events: none;
+}
+.cloud-art img {
+  object-fit: contain;
+}
+.cloud-art img,
+.cloud-art svg,
+.orbit-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.drifting-cloud {
+  animation: cloud-drift 7s ease-in-out infinite;
+}
+@keyframes cloud-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
 }
 .planned {
   display: inline-block;
-  font-size: 8px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 1.1px;
-  color: #82798f;
+  color: #a79ab5;
   margin-top: 12px;
 }
 .service-map {
-  margin: 24px -3px -25px;
-  position: relative;
+  height: 225px;
+  margin: 22px -23px -25px;
+  mask-image: radial-gradient(ellipse, #000 32%, transparent 74%);
 }
-.service {
-  font: 10px monospace;
-  border: 1px solid #39323f;
-  border-radius: 5px;
-  padding: 11px 13px;
-  color: #a8a1af;
-  background: #1c1b1e;
-  display: flex;
-  justify-content: space-between;
-}
-.service i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #77717f;
-  margin-top: 3px;
-}
-.problem {
-  border-color: #8867ad;
-  color: #d0b3f6;
-  box-shadow: 0 0 22px #ad76ff0c;
-}
-.connector {
-  height: 14px;
-  border-left: 1px dashed #5f506b;
-  margin-left: 50%;
-}
-.map-label {
+.service-map img {
   display: block;
-  text-align: center;
-  font: 7px monospace;
-  letter-spacing: 2px;
-  color: #726879;
-  margin: 14px;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .orbit-art {
-  position: absolute;
-  bottom: -28px;
-  height: 210px;
-  left: 0;
-  right: 0;
-  overflow: hidden;
-}
-.orbit {
-  position: absolute;
-  inset: 24px -20px;
-  border: 1px solid #47404f;
-  border-radius: 50%;
-  transform: rotate(-30deg);
-}
-.orbit.two {
-  inset: 5px 45px;
-  transform: rotate(35deg);
-}
-.orbit.three {
-  inset: 45px -20px;
-  transform: rotate(30deg);
-}
-.orbit-core {
-  position: absolute;
-  top: 85px;
-  left: 45%;
-  font-size: 35px;
-  color: #bda2dc;
-}
-.planet {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  background: #c6a1f1;
-  border-radius: 50%;
-  box-shadow: 0 0 12px #a882de;
-}
-.p1 {
-  top: 38px;
-  left: 28%;
-}
-.p2 {
-  top: 130px;
-  left: 80%;
-}
-.p3 {
-  top: 162px;
-  left: 15%;
-}
-.repo-tag {
-  position: absolute;
-  top: 5px;
-  left: 18px;
-  font: 9px monospace;
-  background: #1b1a1d;
-  border: 1px solid #3f3749;
-  border-radius: 20px;
-  padding: 7px 14px;
-  color: #bc9be4;
+  position: relative;
+  height: 220px;
+  margin: 20px -8px 0;
+  padding: 12px 0;
+  pointer-events: none;
 }
 .chart-art {
-  margin: 30px 0 -12px;
+  height: 185px;
+  margin: 14px -15px -18px;
 }
-.chart-label,
-.chart-baseline {
-  font: 8px monospace;
-  letter-spacing: 1px;
-  color: #726a7c;
+.chart-art img,
+.orbit-art img,
+.constellation img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
-.chart-label span {
-  float: right;
-}
-.bars {
-  height: 112px;
-  display: flex;
-  gap: 8px;
-  align-items: end;
-  border-bottom: 1px solid #45394e;
-  background: repeating-linear-gradient(to top, transparent 0, transparent 27px, #ffffff06 28px);
-}
-.bars i {
-  flex: 1;
-  background: linear-gradient(#5c4b70, #28232f);
-  border-top: 1px solid #897299;
-}
-.bars .highlight {
-  background: linear-gradient(#b18bdc, #53356d);
-  border-color: #d6b4fa;
-}
-.chart-baseline {
-  margin-top: 10px;
-  font-size: 7px;
+.little-star img {
+  display: block;
 }
 .history-art {
   margin: 26px -4px -20px;
@@ -321,7 +240,7 @@ h1 span,
   gap: 14px;
   padding: 12px 0;
   color: #aca3b7;
-  font-size: 10px;
+  font-size: 13px;
   position: relative;
 }
 .history-art i {
@@ -334,7 +253,7 @@ h1 span,
 .history-art small {
   display: block;
   color: #615b69;
-  font-size: 9px;
+  font-size: 12px;
   margin-top: 5px;
 }
 .history-art b {
@@ -350,7 +269,7 @@ h1 span,
   border-left: 1px solid #46384f;
 }
 .constellation {
-  height: 170px;
+  height: 215px;
   margin: 2px -15px -25px;
 }
 .constellation svg {
@@ -359,7 +278,7 @@ h1 span,
 }
 .access-art {
   margin: 26px -10px -20px;
-  font: 9px monospace;
+  font: 11px monospace;
 }
 .access-art div {
   display: flex;
@@ -389,7 +308,7 @@ h1 span,
   color: #bbaccb;
 }
 .platform-note {
-  font-size: 12px;
+  font-size: 15px;
   color: #89838f;
   margin: 22px 0;
 }
@@ -409,7 +328,7 @@ h1 span,
   position: relative;
 }
 .closing h2 {
-  font-size: 44px;
+  font-size: 50px;
   letter-spacing: -1.8px;
   font-weight: 400;
   line-height: 1.1;
@@ -417,7 +336,7 @@ h1 span,
 }
 .closing > p:not(.eyebrow) {
   color: #8e8798;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.7;
   margin-bottom: 25px;
 }
@@ -440,7 +359,7 @@ footer {
   align-items: center;
   border-top: 1px solid #2b272e;
   padding: 27px 0;
-  font-size: 10px;
+  font-size: 13px;
   color: #706976;
 }
 footer a {
@@ -451,7 +370,12 @@ footer a:last-child {
   margin-left: auto;
 }
 .footer-brand {
-  font-size: 17px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 22px;
   font-weight: 600;
 }
 @media (min-width: 1450px) {
@@ -460,10 +384,10 @@ footer a:last-child {
     padding-bottom: 85px;
   }
   .feature {
-    min-height: 330px;
+    min-height: 400px;
   }
   .project-feature {
-    min-height: 360px;
+    min-height: 420px;
   }
 }
 @media (max-width: 1000px) {
@@ -477,14 +401,13 @@ footer a:last-child {
     gap: 10px;
   }
   .cloud-art {
-    width: 195px;
-    opacity: 0.7;
+    width: 43%;
   }
   .project-feature p {
-    max-width: 210px;
+    max-width: 55%;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 1050px) {
   .hero {
     grid-template-columns: 1fr;
     padding: 48px 0 35px;
@@ -500,13 +423,13 @@ footer a:last-child {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .project-feature {
-    min-height: 310px;
+    min-height: 370px;
   }
   .cloud-art {
-    width: 240px;
+    width: 44%;
   }
   .section-caption {
-    font-size: 8px;
+    font-size: 11px;
     letter-spacing: 0.5px;
   }
   .closing {
@@ -528,31 +451,99 @@ footer a:last-child {
     grid-column: auto;
   }
   .cloud-art {
-    width: 175px;
-    opacity: 0.45;
+    position: relative;
+    width: 100%;
+    height: 190px;
+    bottom: auto;
+    margin: 8px 0;
   }
   .project-feature p {
-    max-width: 230px;
+    max-width: none;
   }
   .feature {
-    min-height: 310px;
+    min-height: 370px;
   }
   .hero-actions {
     gap: 7px;
   }
   .button {
-    font-size: 11px;
+    font-size: 14px;
     padding: 10px 12px;
     gap: 10px;
-  }
-  .preview {
-    display: none;
   }
   footer > span {
     order: 3;
     width: 100%;
   }
   .closing h2 {
-    font-size: 38px;
+    font-size: 44px;
   }
+}
+
+.hero-actions {
+  flex-wrap: wrap;
+}
+.section-caption {
+  gap: 15px;
+  flex-wrap: wrap;
+}
+@media (min-width: 431px) and (max-width: 600px) {
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+  .project-feature {
+    grid-column: auto;
+  }
+  .cloud-art {
+    position: relative;
+    width: 100%;
+    height: 200px;
+    bottom: auto;
+  }
+  .project-feature p {
+    max-width: none;
+  }
+}
+
+// Artwork rests in silver-grey and reveals its lavender palette only on hover.
+.feature
+  :is(.cloud-art, .orbit-art, .constellation, .chart-art, .history-art, .access-art, .service-map) {
+  filter: grayscale(1);
+  opacity: 0.78;
+  transition:
+    filter 0.5s ease,
+    opacity 0.5s ease;
+}
+@media (hover: hover) {
+  .feature:hover
+    :is(
+      .cloud-art,
+      .orbit-art,
+      .constellation,
+      .chart-art,
+      .history-art,
+      .access-art,
+      .service-map
+    ) {
+    filter: grayscale(0);
+    opacity: 1;
+  }
+}
+
+.star-field i:nth-child(3n) {
+  width: 9px;
+  height: 15px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 60% 42%, 100% 50%, 60% 58%, 50% 100%, 40% 58%, 0 50%, 40% 42%);
+  background: #c9a7ee;
+}
+
+.hero-actions .button {
+  font-size: 13px;
+  padding: 9px 14px;
+  gap: 15px;
+}
+
+.feature .cloud-art {
+  opacity: 1;
 }
