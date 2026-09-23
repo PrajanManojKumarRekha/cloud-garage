@@ -11,3 +11,10 @@ spring:
               uri: ${PROJECT_SERVICE_URI:http://project-service:8080}
               predicates:
                 - Path=/api/v1/projects/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@clientIdentityKeyResolver}"
+                    redis-rate-limiter.replenishRate: ${PROJECT_RATE_LIMIT_REPLENISH_RATE:10}
+                    redis-rate-limiter.burstCapacity: ${PROJECT_RATE_LIMIT_BURST_CAPACITY:20}
+                    redis-rate-limiter.requestedTokens: 1
