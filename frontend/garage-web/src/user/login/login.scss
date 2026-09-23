@@ -1,0 +1,116 @@
+// Palette is taken from the Garage landing design rather than the current theme
+// tokens, which are still the older blue set on this branch.
+
+// Breaks out of the shell's centred, padded content column so the page fills
+// the viewport instead of sitting in it as a card.
+:host {
+  background: radial-gradient(ellipse at 50% 35%, #7b3bb918, transparent 62%), #121213;
+  display: grid;
+  margin-block: calc(-1 * clamp(2rem, 6vw, 5rem));
+  margin-inline: calc(50% - 50vw);
+  min-height: calc(100dvh - 4rem);
+  padding: clamp(2rem, 8vh, 5rem) 1.25rem;
+  place-items: center;
+}
+
+.login {
+  background: #181819;
+  border: 1px solid #2b292e;
+  border-radius: 12px;
+  color: #eeebf2;
+  max-width: 30rem;
+  padding: clamp(2rem, 5vw, 2.75rem);
+  transition: border-color 0.2s;
+  width: 100%;
+}
+
+.login:hover {
+  border-color: #69517f;
+}
+
+.eyebrow {
+  color: #a5a0ae;
+  font-size: 12px;
+  letter-spacing: 1.6px;
+  margin: 0 0 1rem;
+}
+
+.eyebrow span {
+  background: #bd99fa;
+  border-radius: 50%;
+  display: inline-block;
+  height: 5px;
+  margin-right: 8px;
+  width: 5px;
+}
+
+h1 {
+  font-size: clamp(30px, 4vw, 38px);
+  font-weight: 500;
+  letter-spacing: -1.4px;
+  line-height: 1.1;
+  margin: 0 0 1rem;
+}
+
+h1 span {
+  color: #b995f2;
+}
+
+.lede {
+  color: #aaa3b2;
+  font-size: 15px;
+  line-height: 1.65;
+  margin: 0 0 1.75rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.button {
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 11px 16px;
+  text-decoration: none;
+}
+
+.primary {
+  background: #a882de;
+  border: 1px solid #c49ff8;
+  box-shadow: inset 0 1px #ffffff25;
+  color: #140e1e;
+}
+
+.primary:hover {
+  background: #c6a5f6;
+}
+
+.secondary {
+  background: #19191b;
+  border: 1px solid #363438;
+  color: #e0dee4;
+}
+
+.secondary:hover {
+  border-color: #a882de;
+}
+
+.status {
+  color: #aca3b7;
+  font-size: 14px;
+  margin: 0 0 1.25rem;
+}
+
+.status strong {
+  color: #e2dfe7;
+  font-weight: 500;
+}
+
+.auth-error {
+  color: #e98b8b;
+  font-size: 13px;
+  margin: 1rem 0 0;
+}
