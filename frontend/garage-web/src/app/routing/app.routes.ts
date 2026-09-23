@@ -4,7 +4,15 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    redirectTo: 'projects/new',
+    redirectTo: 'projects',
+  },
+  {
+    path: 'projects',
+    title: 'Projects | Garage',
+    loadComponent: () =>
+      import('../../project/project-list/project-list').then(
+        (component) => component.ProjectListPage,
+      ),
   },
   {
     path: 'projects/new',
@@ -46,6 +54,6 @@ export const routes: Routes = [
   },
   {
     path: '**',
-    redirectTo: 'projects/new',
+    redirectTo: 'projects',
   },
 ];
