@@ -1,0 +1,35 @@
+package com.garage.projectservice.updateproject.service;
+
+import com.garage.projectservice.api.dto.ProjectResponse;
+import com.garage.projectservice.domain.model.Project;
+import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
+import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
+import com.garage.projectservice.updateproject.repository.UpdateProjectRepository;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class UpdateProjectService {
+
+  private final UpdateProjectRepository repository;
+
+  public UpdateProjectService(UpdateProjectRepository repository) {
+    this.repository = repository;
+  }
+
+  @Transactional
+  public ProjectResponse update(UUID projectId, UpdateProjectRequest request) {
+    Project project =
+        repository
+            .findByProjectIdAndDeletedAtIsNull(projectId)
+            .orElseThrow(() -> new ProjectNotFoundException(projectId));
+    project.update(
+        request.isNamePresent() ? request.getName() : project.getName(),
+        request.isDescriptionPresent() ? request.getDescription() : project.getDescription(),
+        request.isArchitectureTypePresent()
+            ? request.getArchitectureType()
+            : project.getArchitectureType());
+    return ProjectResponse.from(repository.save(project));
+  }
+}

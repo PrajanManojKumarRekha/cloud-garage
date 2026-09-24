@@ -1,0 +1,26 @@
+package com.garage.projectservice.getproject.service;
+
+import com.garage.projectservice.api.dto.ProjectResponse;
+import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class GetProjectService {
+
+  private final GetProjectRepository repository;
+
+  public GetProjectService(GetProjectRepository repository) {
+    this.repository = repository;
+  }
+
+  @Transactional(readOnly = true)
+  public ProjectResponse get(UUID projectId) {
+    return repository
+        .findByProjectIdAndDeletedAtIsNull(projectId)
+        .map(ProjectResponse::from)
+        .orElseThrow(() -> new ProjectNotFoundException(projectId));
+  }
+}
