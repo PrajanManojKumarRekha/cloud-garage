@@ -1,5 +1,6 @@
 package com.garage.projectservice.api;
 
+import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -24,6 +25,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(ProjectNotFoundException.class)
   ResponseEntity<ProblemDetail> handleNotFound(ProjectNotFoundException exception) {
     return response(HttpStatus.NOT_FOUND, "Project not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(InvalidRequestException.class)
+  ResponseEntity<ProblemDetail> handleInvalidRequest(InvalidRequestException exception) {
+    return response(HttpStatus.BAD_REQUEST, "Invalid request", exception.getMessage());
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
