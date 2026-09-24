@@ -6,11 +6,14 @@ import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
+import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
+import com.garage.projectservice.updateproject.service.UpdateProjectService;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -26,14 +29,17 @@ public class ProjectController {
   private final CreateProjectService createProjectService;
   private final GetProjectService getProjectService;
   private final ListProjectsService listProjectsService;
+  private final UpdateProjectService updateProjectService;
 
   public ProjectController(
       CreateProjectService createProjectService,
       GetProjectService getProjectService,
-      ListProjectsService listProjectsService) {
+      ListProjectsService listProjectsService,
+      UpdateProjectService updateProjectService) {
     this.createProjectService = createProjectService;
     this.getProjectService = getProjectService;
     this.listProjectsService = listProjectsService;
+    this.updateProjectService = updateProjectService;
   }
 
   @PostMapping(version = "1")
@@ -55,5 +61,11 @@ public class ProjectController {
       @RequestParam(defaultValue = "20") int size,
       @RequestParam(defaultValue = "id,asc") String sort) {
     return listProjectsService.list(page, size, sort);
+  }
+
+  @PatchMapping(value = "/{projectId}", version = "1")
+  ProjectResponse update(
+      @PathVariable UUID projectId, @Valid @RequestBody UpdateProjectRequest request) {
+    return updateProjectService.update(projectId, request);
   }
 }
