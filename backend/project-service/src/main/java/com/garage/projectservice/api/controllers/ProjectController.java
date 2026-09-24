@@ -4,6 +4,7 @@ import com.garage.projectservice.api.dto.PageResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
+import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
@@ -12,6 +13,7 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,16 +32,19 @@ public class ProjectController {
   private final GetProjectService getProjectService;
   private final ListProjectsService listProjectsService;
   private final UpdateProjectService updateProjectService;
+  private final DeleteProjectService deleteProjectService;
 
   public ProjectController(
       CreateProjectService createProjectService,
       GetProjectService getProjectService,
       ListProjectsService listProjectsService,
-      UpdateProjectService updateProjectService) {
+      UpdateProjectService updateProjectService,
+      DeleteProjectService deleteProjectService) {
     this.createProjectService = createProjectService;
     this.getProjectService = getProjectService;
     this.listProjectsService = listProjectsService;
     this.updateProjectService = updateProjectService;
+    this.deleteProjectService = deleteProjectService;
   }
 
   @PostMapping(version = "1")
@@ -67,5 +72,11 @@ public class ProjectController {
   ProjectResponse update(
       @PathVariable UUID projectId, @Valid @RequestBody UpdateProjectRequest request) {
     return updateProjectService.update(projectId, request);
+  }
+
+  @DeleteMapping(value = "/{projectId}", version = "1")
+  ResponseEntity<Void> delete(@PathVariable UUID projectId) {
+    deleteProjectService.delete(projectId);
+    return ResponseEntity.noContent().build();
   }
 }
