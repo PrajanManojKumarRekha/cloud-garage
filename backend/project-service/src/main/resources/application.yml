@@ -4,11 +4,6 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
-  mvc:
-    apiversion:
-      use:
-        path-segment: 1
-      supported: [1]
   lifecycle:
     timeout-per-shutdown-phase: 20s
   data:
