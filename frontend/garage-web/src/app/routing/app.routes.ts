@@ -4,6 +4,7 @@ import { provideState } from '@ngrx/store';
 
 import { CreateProjectEffects } from '../../project/store/create-project/create-project.effects';
 import { createProjectFeature } from '../../project/store/create-project/create-project.reducer';
+import { userProfileFeature } from '../../user/store/user-profile/user-profile.reducer';
 
 export const routes: Routes = [
   {
@@ -39,6 +40,7 @@ export const routes: Routes = [
   {
     path: 'user/profile',
     title: 'Profile | Garage',
+    providers: [provideState(userProfileFeature)],
     loadComponent: () =>
       import('../../user/user-profile/user-profile').then((component) => component.UserProfilePage),
   },
