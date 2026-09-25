@@ -1,4 +1,4 @@
-import { Component, inject, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { ProjectDraft } from '../../../shared/project-types';
@@ -13,6 +13,7 @@ export class ProjectForm {
   private readonly formBuilder = inject(FormBuilder);
 
   readonly projectSubmitted = output<ProjectDraft>();
+  readonly submitting = input(false);
   readonly projectForm = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(80)]],
     description: ['', Validators.maxLength(500)],
