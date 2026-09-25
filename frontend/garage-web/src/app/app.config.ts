@@ -1,8 +1,13 @@
 import { provideHttpClient, withFetch } from '@angular/common/http';
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import {
+  ApplicationConfig,
+  isDevMode,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideStore } from '@ngrx/store';
+import { provideStoreDevtools } from '@ngrx/store-devtools';
 
 import { HttpProjectApiClient } from '../project/shared/http-project-api-client';
 import { PROJECT_API_CLIENT } from '../project/shared/project-api-client';
@@ -16,6 +21,11 @@ export const appConfig: ApplicationConfig = {
     // Feature reducers are registered close to their routes; this initializes the root store.
     provideStore(),
     provideEffects(),
+    provideStoreDevtools({
+      maxAge: 25,
+      logOnly: !isDevMode(),
+      autoPause: true,
+    }),
     {
       provide: PROJECT_API_CLIENT,
       useClass: HttpProjectApiClient,
