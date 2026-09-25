@@ -2,6 +2,8 @@ package com.garage.projectservice.domain.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -27,8 +29,9 @@ public class Project {
 
   private String description;
 
+  @Enumerated(EnumType.STRING)
   @Column(nullable = false)
-  private String architectureType;
+  private ArchitectureType architectureType;
 
   @Column(nullable = false, updatable = false)
   private Instant createdAt;
@@ -40,7 +43,8 @@ public class Project {
 
   protected Project() {}
 
-  public Project(UUID ownerUserId, String name, String description, String architectureType) {
+  public Project(
+      UUID ownerUserId, String name, String description, ArchitectureType architectureType) {
     this.ownerUserId = ownerUserId;
     this.name = name;
     this.description = description;
@@ -58,7 +62,7 @@ public class Project {
     updatedAt = Instant.now();
   }
 
-  public void update(String name, String description, String architectureType) {
+  public void update(String name, String description, ArchitectureType architectureType) {
     this.name = name;
     this.description = description;
     this.architectureType = architectureType;
@@ -84,7 +88,7 @@ public class Project {
     return description;
   }
 
-  public String getArchitectureType() {
+  public ArchitectureType getArchitectureType() {
     return architectureType;
   }
 
