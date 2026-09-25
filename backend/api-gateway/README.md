@@ -14,8 +14,9 @@ Maven is provided by the wrapper.
 
 The gateway routes purely by static, declarative config — it never decides which backend to call
 based on request content. Each backend service owns exactly one file under
-`src/main/resources/routes/`, auto-imported by `application.yml`. Adding or removing a service
-means adding or removing that one file; no other file in this module changes. See
+`src/main/resources/routes/`. For the MVP, each route file must also be explicitly listed under
+`spring.config.import` in `application.yml`. Adding or removing a service therefore requires
+adding or removing its route file and the corresponding import entry. See
 `src/main/resources/routes/README.md`.
 
 CORS, rate limiting, and auth token validation are scoped to a separate ticket and are
