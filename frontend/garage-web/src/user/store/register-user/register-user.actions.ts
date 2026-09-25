@@ -1,12 +1,13 @@
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
+
 import { RegisterUserRequest, User } from '../../shared/user-types';
 
-export const registerUserActions = {
-  submitted: (request: RegisterUserRequest) => ({ type: 'submitted', request }) as const,
-  succeeded: (user: User) => ({ type: 'succeeded', user }) as const,
-  failed: (error: string) => ({ type: 'failed', error }) as const,
-  reset: () => ({ type: 'reset' }) as const,
-};
-
-export type RegisterUserAction = ReturnType<
-  (typeof registerUserActions)[keyof typeof registerUserActions]
->;
+export const registerUserActions = createActionGroup({
+  source: 'Register User',
+  events: {
+    Submitted: props<{ request: RegisterUserRequest }>(),
+    Succeeded: props<{ user: User }>(),
+    Failed: props<{ error: string }>(),
+    Reset: emptyProps(),
+  },
+});
