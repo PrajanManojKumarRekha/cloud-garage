@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
+import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
 
+import { CreateProjectEffects } from '../../project/store/create-project/create-project.effects';
 import { createProjectFeature } from '../../project/store/create-project/create-project.reducer';
 
 export const routes: Routes = [
@@ -12,7 +14,7 @@ export const routes: Routes = [
   {
     path: 'projects/new',
     title: 'Create project | Garage',
-    providers: [provideState(createProjectFeature)],
+    providers: [provideState(createProjectFeature), provideEffects(CreateProjectEffects)],
     loadComponent: () =>
       import('../../project/create-project/create-project').then(
         (component) => component.CreateProjectPage,
