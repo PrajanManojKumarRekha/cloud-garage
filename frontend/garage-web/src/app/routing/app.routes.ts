@@ -5,6 +5,7 @@ import { provideState } from '@ngrx/store';
 import { CreateProjectEffects } from '../../project/store/create-project/create-project.effects';
 import { createProjectFeature } from '../../project/store/create-project/create-project.reducer';
 import { registerUserFeature } from '../../user/store/register-user/register-user.reducer';
+import { userPreferencesFeature } from '../../user/store/user-preferences/user-preferences.reducer';
 import { userProfileFeature } from '../../user/store/user-profile/user-profile.reducer';
 
 export const routes: Routes = [
@@ -49,6 +50,7 @@ export const routes: Routes = [
   {
     path: 'user/preferences',
     title: 'Preferences | Garage',
+    providers: [provideState(userPreferencesFeature)],
     loadComponent: () =>
       import('../../user/user-preferences/user-preferences').then(
         (component) => component.UserPreferencesPage,
