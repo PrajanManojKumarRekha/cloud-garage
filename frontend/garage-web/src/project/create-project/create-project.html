@@ -3,10 +3,17 @@
   description="Add an application that Garage can inspect for performance and scalability bottlenecks."
 />
 
-@if (store.saved()) {
+@if (createdProject(); as project) {
   <p class="success" role="status">
-    “{{ store.draft()?.name }}” is ready to connect to the project service.
+    “{{ project.name }}” was created successfully.
   </p>
 }
 
-<app-project-form (projectSubmitted)="createProject($event)" />
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+
+<app-project-form
+  [submitting]="isCreating()"
+  (projectSubmitted)="createProject($event)"
+/>
