@@ -1,15 +1,15 @@
+import { createActionGroup, emptyProps, props } from '@ngrx/store';
+
 import { UserPreferences } from '../../shared/user-types';
 
-export const userPreferencesActions = {
-  loadRequested: () => ({ type: 'loadRequested' }) as const,
-  loadSucceeded: (preferences: UserPreferences) =>
-    ({ type: 'loadSucceeded', preferences }) as const,
-  changed: (changes: Partial<UserPreferences>) => ({ type: 'changed', changes }) as const,
-  saveRequested: () => ({ type: 'saveRequested' }) as const,
-  saveSucceeded: () => ({ type: 'saveSucceeded' }) as const,
-  failed: (error: string) => ({ type: 'failed', error }) as const,
-};
-
-export type UserPreferencesAction = ReturnType<
-  (typeof userPreferencesActions)[keyof typeof userPreferencesActions]
->;
+export const userPreferencesActions = createActionGroup({
+  source: 'User Preferences',
+  events: {
+    'Load Requested': emptyProps(),
+    'Load Succeeded': props<{ preferences: UserPreferences }>(),
+    Changed: props<{ changes: Partial<UserPreferences> }>(),
+    'Save Requested': emptyProps(),
+    'Save Succeeded': emptyProps(),
+    Failed: props<{ error: string }>(),
+  },
+});
