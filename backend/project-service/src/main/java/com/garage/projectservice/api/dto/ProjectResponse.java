@@ -10,6 +10,6 @@ public record ProjectResponse(UUID id, String name, String description, String a
         project.getProjectId(),
         project.getName(),
         project.getDescription(),
-        project.getArchitectureType());
+        project.getArchitectureType().toValue());
   }
 }
