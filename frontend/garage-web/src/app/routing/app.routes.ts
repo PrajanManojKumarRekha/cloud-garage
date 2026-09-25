@@ -1,4 +1,7 @@
 import { Routes } from '@angular/router';
+import { provideState } from '@ngrx/store';
+
+import { createProjectFeature } from '../../project/store/create-project/create-project.reducer';
 
 export const routes: Routes = [
   {
@@ -9,6 +12,7 @@ export const routes: Routes = [
   {
     path: 'projects/new',
     title: 'Create project | Garage',
+    providers: [provideState(createProjectFeature)],
     loadComponent: () =>
       import('../../project/create-project/create-project').then(
         (component) => component.CreateProjectPage,
