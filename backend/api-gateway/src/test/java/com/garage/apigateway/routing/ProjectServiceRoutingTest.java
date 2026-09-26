@@ -11,46 +11,11 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import com.garage.apigateway.support.AbstractGatewayTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.reactive.server.WebTestClient;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class ProjectServiceRoutingTest {
-
-  private static final WireMockServer BACKEND =
-      new WireMockServer(WireMockConfiguration.options().dynamicPort());
-
-  static {
-    BACKEND.start();
-  }
-
-  @DynamicPropertySource
-  static void backendUri(DynamicPropertyRegistry registry) {
-    registry.add("PROJECT_SERVICE_URI", () -> "http://localhost:" + BACKEND.port());
-  }
-
-  @LocalServerPort private int port;
-
-  private WebTestClient client;
-
-  @BeforeEach
-  void setUp() {
-    client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
-  }
-
-  @AfterEach
-  void resetStubs() {
-    BACKEND.resetAll();
-  }
+class ProjectServiceRoutingTest extends AbstractGatewayTest {
 
   @Test
   void listRequestReachesBackend() {
