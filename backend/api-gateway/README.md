@@ -19,11 +19,11 @@ based on request content. Each backend service owns exactly one file under
 adding or removing its route file and the corresponding import entry. See
 `src/main/resources/routes/README.md`.
 
-CORS, rate limiting, and auth token validation are scoped to a separate ticket and are
-intentionally not implemented in this module yet.
+CORS and Redis-backed rate limiting are implemented at the API Gateway. Rate-limit state is stored in Redis so gateway replicas share consistent token-bucket state.
+Authentication token validation remains scoped to a separate ticket.
 
 ```text
-Frontend request -> route match (routes/<service>.yml) -> backend service
+Frontend request -> CORS policy -> rate limiting -> route match (routes/<service>.yml) -> backend service
 ```
 
 ## Configuration
