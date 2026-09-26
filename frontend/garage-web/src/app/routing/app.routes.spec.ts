@@ -1,0 +1,78 @@
+import { Title } from '@angular/platform-browser';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+
+import { routes } from './app.routes';
+
+describe('application routes', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes)],
+    });
+  });
+
+  it('renders the landing page at the root URL', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/');
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Find the bottleneck.',
+    );
+    expect(TestBed.inject(Title).getTitle()).toBe('Garage | A clearer view of your cloud');
+  });
+
+  it('renders the project list at /projects', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/projects');
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Projects');
+    expect(TestBed.inject(Title).getTitle()).toBe('Projects | Garage');
+  });
+
+  it('matches the create page before the project ID route', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/projects/new');
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Create a project');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Project ID');
+    expect(TestBed.inject(Title).getTitle()).toBe('Create project | Garage');
+  });
+
+  it('provides the project ID to the details page', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/projects/project-42');
+
+    expect(harness.routeNativeElement?.textContent).toContain('project-42');
+    expect(TestBed.inject(Title).getTitle()).toBe('Project details | Garage');
+  });
+
+  it.each([
+    ['/user/register', 'Create your account', 'Register | Garage'],
+    ['/user/profile', 'Your profile', 'Profile | Garage'],
+    ['/user/preferences', 'Preferences', 'Preferences | Garage'],
+  ])('renders the user route %s', async (url, heading, pageTitle) => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(url);
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(heading);
+    expect(TestBed.inject(Title).getTitle()).toBe(pageTitle);
+  });
+
+  it('keeps an unknown URL and renders the not-found page', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/route-that-does-not-exist');
+
+    expect(TestBed.inject(Router).url).toBe('/route-that-does-not-exist');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(
+      'This page drifted out of view.',
+    );
+    expect(TestBed.inject(Title).getTitle()).toBe('Page not found | Garage');
+  });
+});
