@@ -2,13 +2,40 @@ import { Title } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { provideEffects } from '@ngrx/effects';
+import { provideStore } from '@ngrx/store';
 
+import { PROJECT_API_CLIENT } from '../../project/shared/project-api-client';
 import { routes } from './app.routes';
 
 describe('application routes', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes)],
+      providers: [
+        provideRouter(routes),
+        provideStore(),
+        provideEffects(),
+        {
+          provide: PROJECT_API_CLIENT,
+          useValue: {
+            listProjects: vi.fn().mockResolvedValue({
+              content: [],
+              page: 0,
+              size: 20,
+              totalElements: 0,
+              totalPages: 0,
+              last: true,
+            }),
+            createProject: vi.fn(),
+            getProjectById: vi.fn().mockResolvedValue({
+              id: '0f070293-4040-4d38-8730-8085e49226a1',
+              name: 'Payments',
+              description: 'Processes payments',
+              architectureType: 'serverless',
+            }),
+          },
+        },
+      ],
     });
   });
 
@@ -43,11 +70,12 @@ describe('application routes', () => {
   });
 
   it('provides the project ID to the details page', async () => {
+    const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
     const harness = await RouterTestingHarness.create();
 
-    await harness.navigateByUrl('/projects/project-42');
+    await harness.navigateByUrl(`/projects/${projectId}`);
 
-    expect(harness.routeNativeElement?.textContent).toContain('project-42');
+    expect(TestBed.inject(PROJECT_API_CLIENT).getProjectById).toHaveBeenCalledWith(projectId);
     expect(TestBed.inject(Title).getTitle()).toBe('Project details | Garage');
   });
 

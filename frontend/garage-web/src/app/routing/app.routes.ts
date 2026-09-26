@@ -1,15 +1,6 @@
 import { Routes } from '@angular/router';
-import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
 
-import { ProjectDetailsEffects } from '../../project/store/project-details/project-details.effects';
-import { projectDetailsFeature } from '../../project/store/project-details/project-details.reducer';
-
-import { ProjectListEffects } from '../../project/store/project-list/project-list.effects';
-import { projectListFeature } from '../../project/store/project-list/project-list.reducer';
-
-import { CreateProjectEffects } from '../../project/store/create-project/create-project.effects';
-import { createProjectFeature } from '../../project/store/create-project/create-project.reducer';
 import { registerUserFeature } from '../../user/store/register-user/register-user.reducer';
 import { userPreferencesFeature } from '../../user/store/user-preferences/user-preferences.reducer';
 import { userProfileFeature } from '../../user/store/user-profile/user-profile.reducer';
@@ -23,36 +14,8 @@ export const routes: Routes = [
   },
   {
     path: 'projects',
-    children: [
-      {
-        path: '',
-        pathMatch: 'full',
-        title: 'Projects | Garage',
-        providers: [provideState(projectListFeature), provideEffects(ProjectListEffects)],
-        loadComponent: () =>
-          import('../../project/project-list/project-list').then(
-            (component) => component.ProjectListPage,
-          ),
-      },
-      {
-        path: 'new',
-        title: 'Create project | Garage',
-        providers: [provideState(createProjectFeature), provideEffects(CreateProjectEffects)],
-        loadComponent: () =>
-          import('../../project/create-project/create-project').then(
-            (component) => component.CreateProjectPage,
-          ),
-      },
-      {
-        path: ':projectId',
-        title: 'Project details | Garage',
-        providers: [provideState(projectDetailsFeature), provideEffects(ProjectDetailsEffects)],
-        loadComponent: () =>
-          import('../../project/project-details/project-details').then(
-            (component) => component.ProjectDetailsPage,
-          ),
-      },
-    ],
+    loadChildren: () =>
+      import('../../project/project.routes').then((routes) => routes.PROJECT_ROUTES),
   },
   {
     path: 'user',
