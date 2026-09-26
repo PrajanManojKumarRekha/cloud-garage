@@ -50,9 +50,11 @@ Invoke-RestMethod http://localhost:8080/actuator/health/readiness
 
 ## Adding a routed service
 
-Each backend service owns exactly one file under
-`backend/api-gateway/src/main/resources/routes/`. Adding a service means adding a new file there —
-no existing file in the gateway changes. See that directory's own `README.md` for the format.
+Each backend service owns one file under `backend/api-gateway/src/main/resources/routes/`, and
+each file must also be listed under `spring.config.import` in `application.yml` — Spring Boot's
+directory config import only looks for `application.yml`, so per-service file names do not load
+on their own. See that directory's own `README.md` for the format.
+
 
 ## Health behavior
 
