@@ -1,6 +1,6 @@
-# Route definition owned by project-service. This file is self-contained: it is the only file
-# that needs to exist for the gateway to route to project-service, and it does not need any
-# other file (application.yml included) to change when it is added or removed.
+# Route definition owned by project-service. Adding or removing this file also requires the
+# matching entry under spring.config.import in application.yml — Spring Boot's directory
+# config import does not pick up per-service file names on its own.
 spring:
   cloud:
     gateway:
@@ -18,3 +18,11 @@ spring:
                     redis-rate-limiter.replenishRate: ${PROJECT_RATE_LIMIT_REPLENISH_RATE:10}
                     redis-rate-limiter.burstCapacity: ${PROJECT_RATE_LIMIT_BURST_CAPACITY:20}
                     redis-rate-limiter.requestedTokens: 1
+                - name: Retry
+                  args:
+                    retries: 2
+                    methods: GET
+                    series: SERVER_ERROR
+                    backoff:
+                      firstBackoff: 50ms
+                      maxBackoff: 500ms
