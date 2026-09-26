@@ -4,10 +4,10 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 20s
   config:
-    # Every *.yml file under resources/routes/ is loaded automatically. Adding a new backend
-    # service means adding a new file there — this line and every other existing file stay
-    # untouched. See resources/routes/README.md.
-    import: optional:classpath:/routes/
+    # Route files are imported explicitly for the MVP.
+    # See resources/routes/README.md.
+    import:
+      - optional:classpath:/routes/project-service.yml
   cloud:
     gateway:
       server:
