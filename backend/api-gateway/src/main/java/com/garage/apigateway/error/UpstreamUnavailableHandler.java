@@ -1,7 +1,6 @@
 package com.garage.apigateway.error;
 
-import java.net.ConnectException;
-import java.net.UnknownHostException;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeoutException;
 import org.springframework.core.annotation.Order;
@@ -38,9 +37,7 @@ public class UpstreamUnavailableHandler implements WebExceptionHandler {
   private static boolean isUpstreamUnreachable(Throwable throwable) {
     Throwable cause = throwable;
     while (cause != null) {
-      if (cause instanceof ConnectException
-          || cause instanceof UnknownHostException
-          || cause instanceof TimeoutException) {
+      if (cause instanceof IOException || cause instanceof TimeoutException) {
         return true;
       }
       cause = cause.getCause() == cause ? null : cause.getCause();
