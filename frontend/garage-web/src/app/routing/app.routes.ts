@@ -2,6 +2,9 @@ import { Routes } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
 
+import { ProjectListEffects } from '../../project/store/project-list/project-list.effects';
+import { projectListFeature } from '../../project/store/project-list/project-list.reducer';
+
 import { CreateProjectEffects } from '../../project/store/create-project/create-project.effects';
 import { createProjectFeature } from '../../project/store/create-project/create-project.reducer';
 import { registerUserFeature } from '../../user/store/register-user/register-user.reducer';
@@ -18,6 +21,7 @@ export const routes: Routes = [
   {
     path: 'projects',
     title: 'Projects | Garage',
+    providers: [provideState(projectListFeature), provideEffects(ProjectListEffects)],
     loadComponent: () =>
       import('../../project/project-list/project-list').then(
         (component) => component.ProjectListPage,
