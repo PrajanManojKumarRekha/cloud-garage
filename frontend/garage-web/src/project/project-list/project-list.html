@@ -1,42 +1,32 @@
 <app-page-header
-    title="Projects"
-    description="Manage and inspect your registered distributed applications and microservices."
+  title="Projects"
+  description="Manage and inspect your registered distributed applications and microservices."
 />
 
 <div class="header-actions">
-    <a class="btn-primary" routerLink="/projects/new">+ Create New Project</a>
+  <a class="btn-primary" routerLink="/projects/new">+ Create New Project</a>
 </div>
 
 @if (projects().length === 0) {
-    <div class="empty-state">
-        <p>No projects registered yet.</p>
-        <a class="btn-primary" routerLink="/projects/new">Add Your First Project</a>
-    </div>
+  <div class="empty-state">
+    <p>No projects registered yet.</p>
+    <a class="btn-primary" routerLink="/projects/new">Add Your First Project</a>
+  </div>
 } @else {
-    <div class="project-grid">
-        @for (project of projects(); track project.id) {
-            <article class="project-card">
-                <div class="card-header">
-                    <h3>{{ project.name }}</h3>
-                    <span class="badge">Active</span>
-                </div>
+  <div class="project-grid">
+    @for (project of projects(); track project.id) {
+      <article class="project-card">
+        <div class="card-header">
+          <h3>{{ project.name }}</h3>
+          <span class="badge">{{ project.architectureType | titlecase }}</span>
+        </div>
 
-                <p class="description">{{ project.description }}</p>
+        <p class="description">{{ project.description }}</p>
 
-                <div class="card-footer">
-                    <a
-                        class="repo-link"
-                        [href]="project.repositoryUrl"
-                        target="_blank"
-                        rel="noopener"
-                    >
-                        View Repository
-                    </a>
-                    <a class="details-link" [routerLink]="['/projects', project.id]">
-                        Details &rarr;
-                    </a>
-                </div>
-            </article>
-        }
-    </div>
+        <div class="card-footer">
+          <a class="details-link" [routerLink]="['/projects', project.id]"> View project &rarr; </a>
+        </div>
+      </article>
+    }
+  </div>
 }

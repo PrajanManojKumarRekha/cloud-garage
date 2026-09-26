@@ -41,7 +41,12 @@ describe('CreateProjectEffects', () => {
   });
 
   it('creates a project and dispatches success', async () => {
-    const project: Project = { id: 'project-1', ...draft };
+    const project: Project = {
+      id: 'project-1',
+      name: draft.name,
+      description: draft.description,
+      architectureType: 'microservices',
+    };
     projectApiClient.createProject.mockResolvedValue(project);
     const result = firstValueFrom(effects.createProject$);
 
