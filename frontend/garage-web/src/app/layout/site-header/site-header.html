@@ -39,14 +39,66 @@
       <img class="brand-mark" src="brand/garage-final.svg" width="128" height="78" alt="" />
       <span class="brand-name">Cloud Garage</span>
     </a>
-    <nav aria-label="Primary navigation">
-      <a routerLink="/" fragment="platform">Product <span>⌄</span></a>
-      <a routerLink="/projects" routerLinkActive="active">Projects</a>
-      <a routerLink="/" fragment="about">About</a>
+    <button
+      class="menu-toggle"
+      type="button"
+      aria-controls="primary-navigation"
+      [attr.aria-expanded]="menuOpen()"
+      [attr.aria-label]="menuOpen() ? 'Close navigation menu' : 'Open navigation menu'"
+      (click)="toggleMenu()"
+    >
+      <span></span><span></span><span></span>
+    </button>
+    <nav id="primary-navigation" aria-label="Primary navigation" [class.open]="menuOpen()">
+      <a
+        routerLink="/"
+        fragment="platform"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="fragmentMatchOptions"
+        ariaCurrentWhenActive="page"
+        (click)="closeMenu()"
+        >Product <span>⌄</span></a
+      >
+      <a
+        routerLink="/projects"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="closeMenu()"
+        >Projects</a
+      >
+      <a
+        routerLink="/"
+        fragment="about"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="fragmentMatchOptions"
+        ariaCurrentWhenActive="page"
+        (click)="closeMenu()"
+        >About</a
+      >
+      <a
+        class="mobile-profile-link"
+        routerLink="/user/profile"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="closeMenu()"
+        >Profile</a
+      >
     </nav>
     <div class="header-actions">
-      <a class="profile-link" routerLink="/user/profile">Profile</a>
-      <a class="dashboard-link" routerLink="/projects">Dashboard <span>↗</span></a>
+      <a
+        class="profile-link"
+        routerLink="/user/profile"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        >Profile</a
+      >
+      <a
+        class="dashboard-link"
+        routerLink="/projects"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        >Dashboard <span>↗</span></a
+      >
     </div>
   </div>
 </header>

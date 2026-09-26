@@ -94,6 +94,7 @@
 }
 
 .header-inner {
+  position: relative;
   max-width: 1200px;
   margin: auto;
   padding: 0 30px;
@@ -152,6 +153,10 @@ nav span {
   align-items: center;
 }
 
+.profile-link.active {
+  color: #cfadf8;
+}
+
 .dashboard-link {
   border: 1px solid #44394f;
   background: #25202c;
@@ -164,6 +169,16 @@ nav span {
 
 .dashboard-link span {
   margin-left: 12px;
+}
+
+.dashboard-link.active {
+  border-color: #80659a;
+  color: #cfadf8;
+}
+
+.menu-toggle,
+.mobile-profile-link {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -188,7 +203,53 @@ nav span {
     font-size: 24px;
   }
   nav {
-    gap: 12px;
+    position: absolute;
+    z-index: 5;
+    top: 100%;
+    right: 20px;
+    left: 20px;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 8px;
+    border: 1px solid #44394f;
+    border-radius: 6px;
+    background: #18161b;
+    box-shadow: 0 18px 40px #0009;
+  }
+  nav.open {
+    display: flex;
+  }
+  nav a,
+  .mobile-profile-link {
+    display: block;
+    padding: 12px 14px;
+    border-radius: 4px;
+  }
+  nav a:hover,
+  nav a.active {
+    background: #25202c;
+  }
+  .menu-toggle {
+    order: 3;
+    display: grid;
+    width: 40px;
+    height: 40px;
+    padding: 10px;
+    border: 1px solid #44394f;
+    border-radius: 5px;
+    background: #25202c;
+  }
+  .menu-toggle span {
+    display: block;
+    width: 18px;
+    height: 1px;
+    align-self: center;
+    background: #dcd3e7;
+  }
+  .header-actions {
+    order: 2;
   }
   .profile-link {
     display: none;
@@ -205,20 +266,11 @@ nav span {
   .header-inner {
     gap: 12px;
   }
-  .header-actions {
-    margin-left: auto;
-  }
-  nav a:not([href='/projects']) {
-    display: none;
-  }
   .dashboard-link {
     padding: 7px 9px;
   }
   .dashboard-link span {
     display: none;
-  }
-  nav {
-    gap: 0;
   }
   .announcement > span {
     padding: 0 8px;
