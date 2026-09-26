@@ -1,0 +1,35 @@
+<a class="back-link" routerLink="/projects">← Back to Projects</a>
+<app-page-header
+  [title]="status() === 'success' ? (project()?.name ?? 'Project details') : 'Project details'"
+  description="Your project overview."
+/>
+
+<section
+  class="details-card"
+  aria-label="Project overview"
+  [attr.aria-busy]="status() === 'loading'"
+>
+  @if (status() === 'idle' || status() === 'loading') {
+    <p role="status">Loading project…</p>
+  } @else if (status() === 'not-found') {
+    <h2>Project not found</h2>
+    <p>This link may be incorrect, or the project may have been removed.</p>
+    <a class="action" routerLink="/projects">Browse projects</a>
+  } @else if (status() === 'error') {
+    <p role="alert">{{ error() }}</p>
+    <button class="action" type="button" (click)="retry()">Try again</button>
+  } @else if (project(); as current) {
+    <dl>
+      <div class="detail-row">
+        <dt>Architecture</dt>
+        <dd>
+          <span class="badge">{{ current.architectureType | titlecase }}</span>
+        </dd>
+      </div>
+      <div class="detail-row">
+        <dt>Description</dt>
+        <dd class="description">{{ current.description || 'No description provided.' }}</dd>
+      </div>
+    </dl>
+  }
+</section>
