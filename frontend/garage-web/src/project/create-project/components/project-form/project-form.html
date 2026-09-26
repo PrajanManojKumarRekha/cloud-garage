@@ -31,5 +31,7 @@
     placeholder="What does this system do?"
   ></textarea>
 
-  <button type="submit">Create project</button>
+  <button type="submit" [disabled]="submitting()">
+    {{ submitting() ? 'Creating project…' : 'Create project' }}
+  </button>
 </form>

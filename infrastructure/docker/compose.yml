@@ -1,6 +1,36 @@
 name: garage
 
 services:
+  api-gateway:
+    build:
+      context: ../../backend/api-gateway
+      dockerfile: Dockerfile
+    image: garage/api-gateway:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      PROJECT_SERVICE_URI: http://project-service:8080
+      SPRING_DATA_REDIS_HOST: gateway-redis
+      SPRING_DATA_REDIS_PORT: 6379
+    ports:
+      - "8080:8080"
+    depends_on:
+      project-service:
+        condition: service_healthy
+      gateway-redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - http://localhost:8080/actuator/health/readiness
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
   project-service:
     build:
       context: ../../backend/project-service
@@ -28,6 +58,20 @@ services:
       retries: 3
       start_period: 30s
     restart: unless-stopped
+
+  gateway-redis:
+    image: redis:7.4-alpine  
+    ports:
+      - "${GATEWAY_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped  
 
   project-postgres:
     image: postgres:17-alpine

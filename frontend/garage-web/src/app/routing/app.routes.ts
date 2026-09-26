@@ -1,4 +1,12 @@
 import { Routes } from '@angular/router';
+import { provideEffects } from '@ngrx/effects';
+import { provideState } from '@ngrx/store';
+
+import { CreateProjectEffects } from '../../project/store/create-project/create-project.effects';
+import { createProjectFeature } from '../../project/store/create-project/create-project.reducer';
+import { registerUserFeature } from '../../user/store/register-user/register-user.reducer';
+import { userPreferencesFeature } from '../../user/store/user-preferences/user-preferences.reducer';
+import { userProfileFeature } from '../../user/store/user-profile/user-profile.reducer';
 
 export const routes: Routes = [
   {
@@ -18,6 +26,7 @@ export const routes: Routes = [
   {
     path: 'projects/new',
     title: 'Create project | Garage',
+    providers: [provideState(createProjectFeature), provideEffects(CreateProjectEffects)],
     loadComponent: () =>
       import('../../project/create-project/create-project').then(
         (component) => component.CreateProjectPage,
@@ -34,6 +43,7 @@ export const routes: Routes = [
   {
     path: 'user/register',
     title: 'Register | Garage',
+    providers: [provideState(registerUserFeature)],
     loadComponent: () =>
       import('../../user/register-user/register-user').then(
         (component) => component.RegisterUserPage,
@@ -42,12 +52,14 @@ export const routes: Routes = [
   {
     path: 'user/profile',
     title: 'Profile | Garage',
+    providers: [provideState(userProfileFeature)],
     loadComponent: () =>
       import('../../user/user-profile/user-profile').then((component) => component.UserProfilePage),
   },
   {
     path: 'user/preferences',
     title: 'Preferences | Garage',
+    providers: [provideState(userPreferencesFeature)],
     loadComponent: () =>
       import('../../user/user-preferences/user-preferences').then(
         (component) => component.UserPreferencesPage,
