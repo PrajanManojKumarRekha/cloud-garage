@@ -30,7 +30,8 @@
       </div>
     } @else {
       <p class="list-summary" role="status">
-        {{ page.totalElements }} projects · Page {{ page.page + 1 }} of {{ page.totalPages }}
+        {{ page.totalElements }} {{ page.totalElements === 1 ? 'project' : 'projects' }} · Page
+        {{ page.page + 1 }} of {{ page.totalPages }}
       </p>
       <div class="project-grid">
         @for (project of page.content; track project.id) {

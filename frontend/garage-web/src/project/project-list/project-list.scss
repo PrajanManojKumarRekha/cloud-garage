@@ -7,7 +7,7 @@
 .btn-primary {
   display: inline-block;
   background: var(--color-primary, #0284c7);
-  color: #ffffff;
+  color: var(--color-background);
   font-weight: 700;
   text-decoration: none;
   padding: 0.65rem 1.2rem;
@@ -50,8 +50,8 @@
     .badge {
       font-size: 0.75rem;
       font-weight: 600;
-      background: #e0f2fe;
-      color: #0369a1;
+      background: var(--color-primary-soft);
+      color: var(--color-primary-strong);
       padding: 0.25rem 0.6rem;
       border-radius: 9999px;
     }
