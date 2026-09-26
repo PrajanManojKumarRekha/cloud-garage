@@ -39,5 +39,11 @@ describe('App', () => {
 
     expect(menuToggle?.getAttribute('aria-expanded')).toBe('true');
     expect(navigation?.classList.contains('open')).toBe(true);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(menuToggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(navigation?.classList.contains('open')).toBe(false);
   });
 });
