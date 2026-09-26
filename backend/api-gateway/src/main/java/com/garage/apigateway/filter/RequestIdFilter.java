@@ -23,6 +23,7 @@ public class RequestIdFilter implements GlobalFilter, Ordered {
             .mutate()
             .headers(headers -> headers.set(REQUEST_ID_HEADER, requestId))
             .build();
+    exchange.getResponse().getHeaders().set(REQUEST_ID_HEADER, requestId);
     return chain.filter(exchange.mutate().request(request).build());
   }
 
