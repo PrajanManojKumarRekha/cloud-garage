@@ -5,6 +5,8 @@ import type { Auth0DecodedHash, Auth0Error, CheckSessionOptions, WebAuth } from 
 import { environment } from '../../environments/environment';
 import { AuthError, AuthSession, AuthUser } from './auth-types';
 
+// Renew slightly early so a token does not expire while a request is in flight.
+const EXPIRY_SKEW_MS = 30_000;
 // Bounds app start-up when Auth0 is unreachable; checkSession otherwise waits 60 seconds.
 // auth0.js honours `timeout` but its published typings omit it.
 const SILENT_AUTH_OPTIONS: CheckSessionOptions & { timeout: number } = { timeout: 5_000 };
@@ -58,6 +60,21 @@ export class AuthService {
       );
     });
     await this.login(email, password);
+  }
+
+  async logout(): Promise<void> {
+    this.session.set(null);
+    const webAuth = await this.webAuth();
+    webAuth.logout({ clientID: environment.auth0.clientId, returnTo: window.location.origin });
+  }
+
+  /** Returns a valid access token, renewing it silently when it is about to expire. */
+  async getAccessToken(): Promise<string | null> {
+    const current = this.session();
+    if (current && current.expiresAt - EXPIRY_SKEW_MS > Date.now()) {
+      return current.accessToken;
+    }
+    return (await this.renewSession())?.accessToken ?? null;
   }
 
   private webAuth(): Promise<WebAuth> {
