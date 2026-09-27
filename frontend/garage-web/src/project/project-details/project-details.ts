@@ -1,44 +1,43 @@
-import { Component, inject } from '@angular/core';
+import { TitleCasePipe } from '@angular/common';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-
+import { Store } from '@ngrx/store';
+import { distinctUntilChanged, map } from 'rxjs';
 import { PageHeader } from '../../shared/components/ui/page-header/page-header';
+import { projectDetailsActions } from '../store/project-details/project-details.actions';
+import { projectDetailsFeature } from '../store/project-details/project-details.reducer';
 
 @Component({
   selector: 'app-project-details-page',
-  imports: [PageHeader, RouterLink],
-  template: `
-    <app-page-header
-      title="Project details"
-      description="Diagnosis results and project configuration will live here."
-    />
-    <section class="card">
-      <p>Project ID</p>
-      <strong>{{ projectId }}</strong>
-      <a routerLink="/projects/new">Create another project</a>
-    </section>
-  `,
-  styles: `
-    .card {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: 1rem;
-      display: grid;
-      gap: 0.5rem;
-      max-width: 42rem;
-      padding: 2rem;
-    }
-    p {
-      color: var(--color-text-muted);
-      margin: 0;
-    }
-    a {
-      color: var(--color-primary-strong);
-      margin-top: 1rem;
-    }
-  `,
+  imports: [PageHeader, RouterLink, TitleCasePipe],
+  templateUrl: './project-details.html',
+  styleUrl: './project-details.scss',
 })
-export class ProjectDetailsPage {
+export class ProjectDetailsPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly store = inject(Store);
+  private readonly destroyRef = inject(DestroyRef);
+  private projectId = '';
 
-  protected readonly projectId = this.route.snapshot.paramMap.get('projectId') ?? 'Unknown';
+  protected readonly project = this.store.selectSignal(projectDetailsFeature.selectProject);
+  protected readonly status = this.store.selectSignal(projectDetailsFeature.selectStatus);
+  protected readonly error = this.store.selectSignal(projectDetailsFeature.selectError);
+
+  ngOnInit(): void {
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('projectId') ?? ''),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((id) => {
+        this.projectId = id;
+        this.retry();
+      });
+  }
+
+  protected retry(): void {
+    this.store.dispatch(projectDetailsActions.loadRequested({ id: this.projectId }));
+  }
 }

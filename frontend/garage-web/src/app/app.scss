@@ -2,65 +2,78 @@
   display: block;
   min-height: 100dvh;
 }
-
-.app-header {
-  align-items: center;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  justify-content: space-between;
-  padding: 0.875rem clamp(1rem, 4vw, 4rem);
-}
-
-.brand {
-  align-items: center;
-  color: var(--color-text);
-  display: flex;
-  font-size: 1.125rem;
-  font-weight: 750;
-  gap: 0.625rem;
-  text-decoration: none;
-}
-
-.brand-mark {
-  align-items: center;
-  background: var(--color-primary);
-  border-radius: 0.5rem;
-  color: white;
-  display: inline-flex;
-  height: 2rem;
-  justify-content: center;
-  width: 2rem;
-}
-
-nav {
-  display: flex;
-  gap: 0.5rem;
-}
-
-nav a {
-  border-radius: 0.5rem;
-  color: var(--color-text-muted);
-  padding: 0.5rem 0.75rem;
-  text-decoration: none;
-}
-
-nav a:hover,
-nav a.active {
-  background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
-}
-
 .app-content {
-  margin: 0 auto;
-  max-width: 72rem;
-  padding: clamp(2rem, 6vw, 5rem) clamp(1rem, 4vw, 4rem);
+  max-width: 1200px;
+  padding: 0 30px;
+  margin: auto;
+  outline: none;
+}
+.app-content:has(> :not(app-landing):not(router-outlet)) {
+  padding-top: 45px;
+  padding-bottom: 45px;
+}
+.skip-link {
+  position: fixed;
+  top: -100px;
+  background: #bd99fa;
+  color: #161119;
+  z-index: 10;
+  padding: 10px;
+}
+.skip-link:focus {
+  top: 5px;
+}
+@media (max-width: 760px) {
+  .app-content {
+    padding: 0 20px;
+  }
 }
 
-@media (max-width: 32rem) {
-  .app-header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.75rem;
+@media (max-width: 380px) {
+  .header-inner {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 76px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .announcement {
+    font-size: 11px;
+  }
+}
+@media (max-width: 480px) {
+  .header-inner {
+    gap: 18px;
+  }
+  .header-actions {
+    margin-left: auto;
+  }
+  nav a:not([href='/projects']) {
+    display: none;
+  }
+  .dashboard-link {
+    padding: 7px 9px;
+  }
+  .dashboard-link span {
+    display: none;
+  }
+  nav {
+    gap: 0;
+  }
+  .announcement > span {
+    padding: 0 8px;
+  }
+  .announcement-dot {
+    padding: 0 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-mark {
+    width: 96px;
+    height: 58px;
+  }
+  .brand {
+    gap: 5px;
   }
 }

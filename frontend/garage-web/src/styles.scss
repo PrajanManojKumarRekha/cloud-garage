@@ -1,4 +1,11 @@
 @use './app/theme/tokens';
+@font-face {
+  font-family: 'Quicksand';
+  src: url('/fonts/quicksand-variable.ttf') format('truetype');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 *,
 *::before,
@@ -7,7 +14,7 @@
 }
 
 html {
-  color-scheme: light;
+  color-scheme: dark;
   font-family:
     Inter,
     ui-sans-serif,
@@ -33,4 +40,41 @@ textarea {
 
 button {
   cursor: pointer;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid #c5a3f1;
+  outline-offset: 4px;
+}
+::selection {
+  background: #78519d;
+  color: white;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+// Keep the name understated so the illustrated mark carries the identity.
+.brand-name {
+  font-family: 'Quicksand', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: 0.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+@media (max-width: 480px) {
+  .brand-name {
+    font-size: 12px;
+    letter-spacing: 0.2px;
+  }
 }

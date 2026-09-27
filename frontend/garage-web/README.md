@@ -17,6 +17,27 @@ npm start
 
 Open `http://localhost:4200`.
 
+For live project data, start the backend from the repository root:
+
+```bash
+docker compose -f infrastructure/docker/compose.yml up --build -d
+```
+
+The Angular development server forwards `/api/**` requests to the API Gateway at
+`http://127.0.0.1:8080` using `proxy.conf.json`. Requests keep their original path,
+so `/api/v1/projects` reaches the gateway's project route. Restart `npm start`
+after changing proxy configuration. This proxy applies only to the development
+server; production hosting must route `/api` to the deployed gateway separately.
+
+With both servers running, check the complete local request path:
+
+```bash
+curl 'http://localhost:4200/api/v1/projects?page=0&size=20'
+```
+
+An empty `content` array means the database has no projects. If the gateway is
+unavailable, the dashboard displays an error with a retry button.
+
 Other useful commands:
 
 ```bash

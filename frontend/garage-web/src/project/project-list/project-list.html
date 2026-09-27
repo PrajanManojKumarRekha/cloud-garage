@@ -1,0 +1,78 @@
+<app-page-header
+  title="Projects"
+  description="Manage and inspect your registered applications and services."
+/>
+
+<div class="header-actions">
+  <a class="btn-primary" routerLink="/projects/new">+ Create New Project</a>
+</div>
+
+<section aria-label="Project list" [attr.aria-busy]="status() === 'loading'">
+  @if (status() === 'loading' || status() === 'idle') {
+    <div class="empty-state" role="status"><p>Loading projects…</p></div>
+  } @else if (status() === 'error') {
+    <div class="empty-state">
+      <p role="alert">{{ error() }}</p>
+      <button class="btn-primary" type="button" (click)="retry()">Try again</button>
+    </div>
+  } @else if (result(); as page) {
+    @if (page.content.length === 0) {
+      <div class="empty-state">
+        @if (page.page === 0) {
+          <p>No projects registered yet.</p>
+          <a class="btn-primary" routerLink="/projects/new">Add Your First Project</a>
+        } @else {
+          <p>No projects on this page.</p>
+          <button class="btn-primary" type="button" (click)="loadPage(0)">
+            Back to first page
+          </button>
+        }
+      </div>
+    } @else {
+      <p class="list-summary" role="status">
+        {{ page.totalElements }} {{ page.totalElements === 1 ? 'project' : 'projects' }} · Page
+        {{ page.page + 1 }} of {{ page.totalPages }}
+      </p>
+      <div class="project-grid">
+        @for (project of page.content; track project.id) {
+          <article class="project-card">
+            <div class="card-header">
+              <h2>{{ project.name }}</h2>
+              <span class="badge">{{ project.architectureType | titlecase }}</span>
+            </div>
+            <p class="description">{{ project.description || 'No description provided.' }}</p>
+            <div class="card-footer">
+              <a
+                class="details-link"
+                [routerLink]="['/projects', project.id]"
+                [attr.aria-label]="'View project: ' + project.name"
+                >View project &rarr;</a
+              >
+            </div>
+          </article>
+        }
+      </div>
+      @if (page.totalPages > 1) {
+        <nav class="pagination" aria-label="Project pages">
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="page.page === 0"
+            (click)="loadPage(page.page - 1)"
+          >
+            Previous
+          </button>
+          <span>Page {{ page.page + 1 }} of {{ page.totalPages }}</span>
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="page.last"
+            (click)="loadPage(page.page + 1)"
+          >
+            Next
+          </button>
+        </nav>
+      }
+    }
+  }
+</section>

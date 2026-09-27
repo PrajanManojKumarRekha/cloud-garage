@@ -23,4 +23,27 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.brand')?.textContent).toContain('Garage');
   });
+
+  it('should expose and toggle the mobile navigation menu', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const menuToggle = compiled.querySelector<HTMLButtonElement>('.menu-toggle');
+    const navigation = compiled.querySelector<HTMLElement>('#primary-navigation');
+
+    expect(menuToggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(navigation?.classList.contains('open')).toBe(false);
+
+    menuToggle?.click();
+    fixture.detectChanges();
+
+    expect(menuToggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(navigation?.classList.contains('open')).toBe(true);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(menuToggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(navigation?.classList.contains('open')).toBe(false);
+  });
 });

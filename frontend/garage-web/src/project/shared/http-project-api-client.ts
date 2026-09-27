@@ -3,22 +3,30 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { ProjectApiClient } from './project-api-client';
-import { Project, ProjectDraft } from './project-types';
+import { Project, ProjectDraft, ProjectPage } from './project-types';
 
 @Injectable({
-    providedIn: 'root',
+  providedIn: 'root',
 })
 export class HttpProjectApiClient implements ProjectApiClient {
-    private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
 
   // The base route for projects via the API gateway / backend service
-    private readonly baseUrl = '/api/v1/projects';
+  private readonly baseUrl = '/api/v1/projects';
 
-    async createProject(draft: ProjectDraft): Promise<Project> {
-        return firstValueFrom(this.http.post<Project>(this.baseUrl, draft));
-    }
+  async createProject(draft: ProjectDraft): Promise<Project> {
+    return firstValueFrom(this.http.post<Project>(this.baseUrl, draft));
+  }
 
-    async getProjectById(id: string): Promise<Project> {
-        return firstValueFrom(this.http.get<Project>(`${this.baseUrl}/${id}`));
-    }
+  async listProjects(page = 0, size = 20): Promise<ProjectPage> {
+    return firstValueFrom(
+      this.http.get<ProjectPage>(this.baseUrl, {
+        params: { page, size },
+      }),
+    );
+  }
+
+  async getProjectById(id: string): Promise<Project> {
+    return firstValueFrom(this.http.get<Project>(`${this.baseUrl}/${id}`));
+  }
 }

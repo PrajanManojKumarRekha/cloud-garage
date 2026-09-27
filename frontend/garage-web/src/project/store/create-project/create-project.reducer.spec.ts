@@ -15,7 +15,9 @@ describe('createProjectFeature', () => {
 
   const project: Project = {
     id: 'project-1',
-    ...draft,
+    name: draft.name,
+    description: draft.description,
+    architectureType: 'microservices',
   };
 
   it('marks a create request as loading and clears stale results', () => {
