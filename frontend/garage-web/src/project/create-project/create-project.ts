@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
 
-import { PageHeader } from '../../shared/components/ui/page-header/page-header';
 import { ProjectDraft } from '../shared/project-types';
 import { createProjectActions } from '../store/create-project/create-project.actions';
 import {
@@ -12,7 +11,7 @@ import { ProjectForm } from './components/project-form/project-form';
 
 @Component({
   selector: 'app-create-project-page',
-  imports: [PageHeader, ProjectForm],
+  imports: [ProjectForm],
   templateUrl: './create-project.html',
   styleUrl: './create-project.scss',
 })

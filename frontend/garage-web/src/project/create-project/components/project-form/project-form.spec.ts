@@ -1,8 +1,10 @@
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { ProjectForm } from './project-form';
 
 describe('ProjectForm', () => {
   function setup() {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(ProjectForm);
     const form = fixture.componentInstance;
     const emit = vi.spyOn(form.projectSubmitted, 'emit');
