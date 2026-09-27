@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 170" fill="none">
+  <title>Cloud Garage</title>
+  <defs>
+    <mask id="wrench-counter">
+      <rect width="260" height="170" fill="white"/>
+      <path d="M121 31a7 7 0 0 1 14 0v61q0 3 3 5a14 14 0 0 1 1 21q-2 2-2-1v-8q0-2-2-3l-5-3q-2-1-4 0l-5 3q-2 1-2 3v8q0 3-2 1a14 14 0 0 1 1-21q3-2 3-5Z" fill="black"/>
+    </mask>
+  </defs>
+  <g fill="#C5A3F1">
+    <!-- C: the low left cloud lobe. -->
+    <path d="M68 68V40q-9 12-10 28a45 45 0 1 0 10 88v-24a24 24 0 1 1 0-39Z"/>
+    <!-- A plain L wraps below the central O. -->
+    <path d="M81 27h11q4 0 4 4v93q0 11 11 11h24q11 0 18-6 1 17 13 29H96q-19 0-19-19V31q0-4 4-4Z"/>
+    <!-- Tall O, with the wrench forming its counter. -->
+    <rect x="103" y="6" width="50" height="120" rx="25" mask="url(#wrench-counter)"/>
+    <!-- U forms the right shoulder and descends to the baseline. -->
+    <path d="M161 12q13 4 21 17v98a8 8 0 0 0 16 0V56q0-14 13-14 23 0 25 30h-10q-10 0-10 12v43a27.5 27.5 0 0 1-55 0Z"/>
+    <!-- D: the low right cloud lobe. -->
+    <path fill-rule="evenodd" d="M225 82h3a38 38 0 0 1 0 76h-20q17-12 17-31Zm13 22v32a19 19 0 0 0 0-32Z"/>
+  </g>
+</svg>

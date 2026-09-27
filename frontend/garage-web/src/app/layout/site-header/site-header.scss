@@ -98,7 +98,7 @@
   max-width: 1200px;
   margin: auto;
   padding: 0 30px;
-  height: 108px;
+  height: 72px;
   display: flex;
   align-items: center;
   gap: 48px;
@@ -106,8 +106,8 @@
 
 .brand {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  flex-direction: row;
+  gap: 10px;
   align-items: center;
   color: #efecf3;
   text-decoration: none;
@@ -117,10 +117,11 @@
 }
 
 .brand-mark {
-  width: 128px;
-  height: 78px;
+  width: 76px;
+  height: 50px;
   flex-shrink: 0;
-  object-fit: contain;
+  display: block;
+  overflow: hidden;
 }
 
 nav {
@@ -197,7 +198,7 @@ nav span {
   .header-inner {
     padding: 0 20px;
     gap: 25px;
-    height: 104px;
+    height: 64px;
   }
   .brand {
     font-size: 24px;
@@ -279,11 +280,11 @@ nav span {
     padding: 0 6px;
   }
   .brand-mark {
-    width: 96px;
-    height: 58px;
+    width: 60px;
+    height: 40px;
   }
   .brand {
-    gap: 5px;
+    gap: 8px;
   }
 }
 
