@@ -26,7 +26,7 @@ describe('CreateProjectPage', () => {
     const draft: ProjectDraft = {
       name: 'Payments API',
       description: 'Processes customer payments',
-      repositoryUrl: 'https://github.com/example/payments-api',
+      architectureType: 'microservices',
     };
     const dispatch = vi.spyOn(store, 'dispatch');
     const page = TestBed.createComponent(CreateProjectPage).componentInstance;

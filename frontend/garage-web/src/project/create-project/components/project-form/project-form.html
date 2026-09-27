@@ -4,32 +4,62 @@
     id="project-name"
     type="text"
     formControlName="name"
-    placeholder="Payments API"
+    placeholder="Enter a project name"
     autocomplete="off"
+    required
+    maxlength="80"
+    aria-describedby="project-name-error"
+    [attr.aria-invalid]="projectForm.controls.name.touched && projectForm.controls.name.invalid"
   />
-  @if (projectForm.controls.name.touched && projectForm.controls.name.invalid) {
-    <p class="error">Enter a project name (80 characters or fewer).</p>
-  }
+  <div id="project-name-error">
+    @if (projectForm.controls.name.touched && projectForm.controls.name.invalid) {
+      <p class="error">Enter a project name (80 characters or fewer).</p>
+    }
+  </div>
 
-  <label for="repository-url">Repository URL</label>
-  <input
-    id="repository-url"
-    type="url"
-    formControlName="repositoryUrl"
-    placeholder="https://github.com/example/payments-api"
-    autocomplete="url"
-  />
-  @if (projectForm.controls.repositoryUrl.touched && projectForm.controls.repositoryUrl.invalid) {
-    <p class="error">Enter a complete URL beginning with http:// or https://.</p>
-  }
-
-  <label for="project-description">Description <span>(optional)</span></label>
+  <label for="project-description">Description</label>
   <textarea
     id="project-description"
     formControlName="description"
     rows="4"
-    placeholder="What does this system do?"
+    placeholder="What does this project do?"
+    required
+    maxlength="500"
+    aria-describedby="project-description-error"
+    [attr.aria-invalid]="
+      projectForm.controls.description.touched && projectForm.controls.description.invalid
+    "
   ></textarea>
+  <div id="project-description-error">
+    @if (projectForm.controls.description.touched && projectForm.controls.description.invalid) {
+      <p class="error">Describe your project (500 characters or fewer).</p>
+    }
+  </div>
+
+  <label for="architecture-type">Architecture type</label>
+  <select
+    id="architecture-type"
+    formControlName="architectureType"
+    required
+    aria-describedby="architecture-type-error"
+    [attr.aria-invalid]="
+      projectForm.controls.architectureType.touched && projectForm.controls.architectureType.invalid
+    "
+  >
+    <option value="" disabled>Select an architecture type</option>
+    <option value="monolith">Monolith</option>
+    <option value="microservices">Microservices</option>
+    <option value="serverless">Serverless</option>
+    <option value="hybrid">Hybrid</option>
+    <option value="unknown">Unknown / Not sure yet</option>
+  </select>
+  <div id="architecture-type-error">
+    @if (
+      projectForm.controls.architectureType.touched && projectForm.controls.architectureType.invalid
+    ) {
+      <p class="error">Select an architecture type. Choose Unknown if you are not sure.</p>
+    }
+  </div>
 
   <button type="submit" [disabled]="submitting()">
     {{ submitting() ? 'Creating project…' : 'Create project' }}
