@@ -1,8 +1,8 @@
 import { computed, Injectable, signal } from '@angular/core';
-import type { Auth0DecodedHash, WebAuth } from 'auth0-js';
+import type { Auth0DecodedHash, Auth0Error, WebAuth } from 'auth0-js';
 
 import { environment } from '../../environments/environment';
-import { AuthSession, AuthUser } from './auth-types';
+import { AuthError, AuthSession, AuthUser } from './auth-types';
 
 /**
  * Embedded Auth0 login: the Angular sign-in form talks to Auth0 through auth0.js, so the user never
@@ -24,6 +24,26 @@ export class AuthService {
 
   readonly user = computed(() => this.session()?.user ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);
+
+  async login(email: string, password: string): Promise<void> {
+    const webAuth = await this.webAuth();
+    return new Promise((resolve, reject) => {
+      // On success Auth0 redirects the browser back to the app with tokens in the URL hash.
+      webAuth.login({ realm: environment.auth0.connection, username: email, password }, (error) =>
+        error ? reject(toAuthError(error)) : resolve(),
+      );
+    });
+  }
+
+  async signUp(email: string, password: string): Promise<void> {
+    const webAuth = await this.webAuth();
+    await new Promise<void>((resolve, reject) => {
+      webAuth.signup({ connection: environment.auth0.connection, email, password }, (error) =>
+        error ? reject(toAuthError(error)) : resolve(),
+      );
+    });
+    await this.login(email, password);
+  }
 
   private webAuth(): Promise<WebAuth> {
     this.webAuthClient ??= import('auth0-js').then(
@@ -57,4 +77,17 @@ function toSession(result: Auth0DecodedHash): AuthSession | null {
     expiresAt: Date.now() + (result.expiresIn ?? 0) * 1000,
     user,
   };
+}
+
+function toAuthError(error: Auth0Error): AuthError {
+  const detail = error.description ?? error.errorDescription;
+  // On network failures auth0.js reports the failed request as a JSON string, not a message.
+  if (typeof detail === 'string' && detail && !detail.startsWith('{')) {
+    return new AuthError(detail);
+  }
+  return new AuthError(
+    error.code || error.error
+      ? 'Sign-in failed. Check your details and try again.'
+      : 'Could not reach the sign-in service. Try again in a moment.',
+  );
 }
