@@ -21,7 +21,7 @@ export class HttpProjectApiClient implements ProjectApiClient {
   async listProjects(page = 0, size = 20): Promise<ProjectPage> {
     return firstValueFrom(
       this.http.get<ProjectPage>(this.baseUrl, {
-        params: { page, size },
+        params: { page, size, sort: 'name,asc' },
       }),
     );
   }
