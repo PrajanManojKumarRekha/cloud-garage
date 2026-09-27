@@ -1,8 +1,13 @@
-import { computed, Injectable, signal } from '@angular/core';
-import type { Auth0DecodedHash, Auth0Error, WebAuth } from 'auth0-js';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import type { Auth0DecodedHash, Auth0Error, CheckSessionOptions, WebAuth } from 'auth0-js';
 
 import { environment } from '../../environments/environment';
 import { AuthError, AuthSession, AuthUser } from './auth-types';
+
+// Bounds app start-up when Auth0 is unreachable; checkSession otherwise waits 60 seconds.
+// auth0.js honours `timeout` but its published typings omit it.
+const SILENT_AUTH_OPTIONS: CheckSessionOptions & { timeout: number } = { timeout: 5_000 };
 
 /**
  * Embedded Auth0 login: the Angular sign-in form talks to Auth0 through auth0.js, so the user never
@@ -18,12 +23,22 @@ import { AuthError, AuthSession, AuthUser } from './auth-types';
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+  private readonly router = inject(Router);
   private webAuthClient: Promise<WebAuth> | null = null;
 
   private readonly session = signal<AuthSession | null>(null);
+  private restoring: Promise<void> | null = null;
 
   readonly user = computed(() => this.session()?.user ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);
+
+  /** Recovers an existing session. Never rejects; an unauthenticated user is a normal outcome. */
+  restoreSession(): Promise<void> {
+    this.restoring ??= window.location.hash.includes('access_token')
+      ? this.completeRedirect()
+      : this.renewSession().then(() => undefined);
+    return this.restoring;
+  }
 
   async login(email: string, password: string): Promise<void> {
     const webAuth = await this.webAuth();
@@ -58,6 +73,32 @@ export class AuthService {
         }),
     );
     return this.webAuthClient;
+  }
+
+  private async completeRedirect(): Promise<void> {
+    const webAuth = await this.webAuth();
+    await new Promise<void>((resolve) => {
+      webAuth.parseHash({ hash: window.location.hash }, (error, result) => {
+        if (!error && result) {
+          this.session.set(toSession(result));
+        }
+        // Navigating (rather than rewriting history) removes the tokens from the address bar
+        // and keeps the router in step with the URL.
+        void this.router.navigateByUrl('/', { replaceUrl: true });
+        resolve();
+      });
+    });
+  }
+
+  private async renewSession(): Promise<AuthSession | null> {
+    const webAuth = await this.webAuth();
+    return new Promise((resolve) => {
+      webAuth.checkSession(SILENT_AUTH_OPTIONS, (error, result) => {
+        const session = !error && result ? toSession(result) : null;
+        this.session.set(session);
+        resolve(session);
+      });
+    });
   }
 }
 
