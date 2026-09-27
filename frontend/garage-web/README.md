@@ -91,3 +91,55 @@ domain-independent code to the root `shared/` folder.
 The current create-project store uses Angular signals so the initial structure
 does not depend on a state library. If NgRx is adopted, keep its actions,
 reducers, effects, and selectors inside the owning domain's `store/` folder.
+
+## Auth0 configuration
+
+The app signs users in with an in-app form through `auth0-js` (`src/core/auth/auth-service.ts`),
+not the hosted Universal Login page. `AuthService` exposes `login`, `signUp`, `logout`,
+`restoreSession`, `getAccessToken`, and the `user` and `isAuthenticated` signals. Keep Auth0 code in
+`src/core/auth/`.
+
+### Environment settings
+
+Set these in `src/environments/environment.ts` and `environment.development.ts`. The client ID and
+domain are public identifiers, not secrets.
+
+| Setting            | Meaning                                                                                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth0.domain`     | Auth0 tenant domain, or the custom domain (see below)                                                                                                                                        |
+| `auth0.clientId`   | Client ID of the Auth0 application                                                                                                                                                           |
+| `auth0.audience`   | Identifier of the Auth0 API the access token is issued for. Remove it if no API exists                                                                                                       |
+| `auth0.connection` | Name of the Auth0 username/password connection used for sign-in and sign-up. Auth0 hosts these users; Garage has no user database of its own. Defaults to `Username-Password-Authentication` |
+
+### Tenant setup
+
+Create a **Single Page Application** in the Auth0 dashboard, then configure it:
+
+- **Allowed Callback URLs**, **Allowed Logout URLs**, and **Allowed Web Origins**: the app origin,
+  for example `http://localhost:4200` for development and the deployed origin for production.
+- **Allowed Origins (CORS)**: the same origins.
+- **Cross-origin authentication**: enable it for the application. In-app login uses
+  `auth0.js` `webAuth.login()`, which depends on it.
+- **Connections**: enable the connection named in `auth0.connection` for this application. Auth0
+  calls it a "database connection", but the users are stored by Auth0, not in Garage's Postgres.
+- **API**: create an API and use its identifier as `auth0.audience` so access tokens are issued
+  for the Garage API.
+
+Dashboard labels change over time, so check the current Auth0 documentation for the exact names.
+
+### Custom domain
+
+In-app login and silent session recovery use third-party cookies. Safari's tracking prevention and
+some browser settings block them, and login then fails. The fix is an Auth0 custom domain under the
+same top-level domain as the app (for example app at `https://garage.example.com` and Auth0 at
+`https://login.garage.example.com`). Without one, expect sign-in to work in some browsers and fail
+in others. Use the custom domain as `auth0.domain`.
+
+### Behavior to know
+
+- Tokens are kept in memory only. After a page reload the session is recovered with `checkSession`;
+  if Auth0 is unreachable or the session cookie is unavailable the user is treated as signed out.
+- Session recovery starts at app startup and does not delay the first render. `auth0-js` is loaded
+  on first use as a separate chunk (about 175 kB) instead of being part of the initial bundle.
+- Nothing in the app calls `login` yet and no route requires authentication. Routes, the sign-in
+  page, and sending the access token to the API are separate tickets.
