@@ -1,8 +1,11 @@
 package com.garage.apigateway.error;
 
+import com.garage.apigateway.filter.RequestIdFilter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
@@ -16,6 +19,8 @@ import reactor.core.publisher.Mono;
 @Order(-2)
 public class UpstreamUnavailableHandler implements WebExceptionHandler {
 
+  private static final Logger log = LoggerFactory.getLogger(UpstreamUnavailableHandler.class);
+
   private static final byte[] PROBLEM_BODY =
       ("{\"type\":\"about:blank\","
               + "\"title\":\"Service unavailable\","
@@ -28,6 +33,18 @@ public class UpstreamUnavailableHandler implements WebExceptionHandler {
     if (!isUpstreamUnreachable(throwable) || exchange.getResponse().isCommitted()) {
       return Mono.error(throwable);
     }
+
+    String requestId =
+        exchange.getResponse().getHeaders().getFirst(RequestIdFilter.REQUEST_ID_HEADER);
+
+    // Log safe request context without exposing headers, bodies, or exception messages.
+    log.warn(
+        "upstreamFailure requestId={} method={} path={} errorType={}",
+        requestId == null ? "unknown" : requestId,
+        exchange.getRequest().getMethod(),
+        exchange.getRequest().getPath().value(),
+        throwable.getClass().getSimpleName());
+
     exchange.getResponse().setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
     exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_PROBLEM_JSON);
     DataBuffer body = exchange.getResponse().bufferFactory().wrap(PROBLEM_BODY);

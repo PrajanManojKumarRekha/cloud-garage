@@ -1,8 +1,13 @@
 package com.garage.apigateway.error;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -10,6 +15,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
+@ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class UpstreamUnavailableTest {
 
@@ -25,6 +31,27 @@ class UpstreamUnavailableTest {
   @BeforeEach
   void setUp() {
     client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+  }
+
+  // Upstream failures should be traceable to the request that encountered them.
+  @Test
+  void upstreamFailureIsLoggedWithRequestId(CapturedOutput output) {
+    String requestId =
+        client
+            .get()
+            .uri("/api/v1/projects")
+            .exchange()
+            .expectStatus()
+            .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+            .expectHeader()
+            .exists("X-Request-Id")
+            .returnResult(Void.class)
+            .getResponseHeaders()
+            .getFirst("X-Request-Id");
+
+    assertThat(requestId).isNotBlank();
+    assertThat(output.getOut()).contains("requestId=" + requestId);
+    assertThat(output.getOut()).contains("upstream");
   }
 
   @Test
