@@ -4,10 +4,12 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 20s
   config:
-    # Route files are imported explicitly for the MVP.
-    # See resources/routes/README.md.
+    # One entry per backend service. Adding a service means adding its file under
+    # resources/routes/ AND a line here — Spring Boot's directory import only looks for
+    # application.yml, so per-service files must be named explicitly.
     import:
-      - optional:classpath:/routes/project-service.yml
+      - classpath:/routes/project-service.yml
+
   cloud:
     gateway:
       server:

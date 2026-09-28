@@ -19,12 +19,33 @@ based on request content. Each backend service owns exactly one file under
 adding or removing its route file and the corresponding import entry. See
 `src/main/resources/routes/README.md`.
 
+Every request passes through a global `RequestIdFilter`, which stamps a fresh `X-Request-Id` on
+both the forwarded request and the response, and logs route ID, method, path, status and
+duration. A client-supplied `X-Request-Id` is always replaced, never trusted. Unmatched paths are
+rejected before any filter runs, so they do not appear in the access log.
+
+Reads are retried twice on 5xx with exponential backoff; writes are never retried, to avoid
+duplicate resources. The rate limiter runs outside the retry, so a client is charged one token
+per request no matter how many attempts the gateway makes. Transport failures reaching an
+upstream (`IOException`, `TimeoutException`) are translated into an RFC 9457 `503` problem
+detail that does not disclose internal service URIs.
+
+
 CORS and Redis-backed rate limiting are implemented at the API Gateway. Rate-limit state is stored in Redis so gateway replicas share consistent token-bucket state.
 Authentication token validation remains scoped to a separate ticket.
 
 ```text
-Frontend request -> CORS policy -> rate limiting -> route match (routes/<service>.yml) -> backend service
+Frontend request
+  -> CORS policy
+  -> route match              (routes/<service>.yml)
+  -> RequestIdFilter          (correlation id, access log)
+  -> RequestRateLimiter       (Redis token bucket, per client)
+  -> Retry                    (GET only, 2 retries, 50ms-500ms backoff)
+  -> backend service
+       transport failure      -> 503 problem detail
 ```
+
+
 
 ## Configuration
 
