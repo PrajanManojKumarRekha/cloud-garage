@@ -25,9 +25,9 @@ describe('HttpProjectApiClient project reads', () => {
 
   afterEach(() => http.verify());
 
-  it('requests the first page by default and preserves pagination metadata', async () => {
+  it('requests the first page sorted by name and preserves pagination metadata', async () => {
     const result = client.listProjects();
-    const request = http.expectOne('/api/v1/projects?page=0&size=20');
+    const request = http.expectOne('/api/v1/projects?page=0&size=20&sort=name,asc');
     expect(request.request.method).toBe('GET');
     const page: ProjectPage = {
       content: [project],
@@ -41,9 +41,9 @@ describe('HttpProjectApiClient project reads', () => {
     await expect(result).resolves.toEqual(page);
   });
 
-  it('requests a selected page and page size', async () => {
+  it('keeps name sorting when requesting a selected page and page size', async () => {
     const result = client.listProjects(2, 10);
-    http.expectOne('/api/v1/projects?page=2&size=10').flush({
+    http.expectOne('/api/v1/projects?page=2&size=10&sort=name,asc').flush({
       content: [],
       page: 2,
       size: 10,
