@@ -99,6 +99,46 @@ class ProjectServiceRoutingTest extends AbstractGatewayTest {
     client.get().uri("/api/v1/projects?page=0&size=20").exchange().expectStatus().isOk();
   }
 
+  // Backend problem responses should pass through without gateway rewriting.
+  @Test
+  void backendProblemDetailsArePassedThroughUnchanged() {
+    String problemBody =
+        """
+        {
+          "type": "about:blank",
+          "title": "Invalid request",
+          "status": 400,
+          "detail": "The request could not be processed."
+        }
+        """;
+
+    BACKEND.stubFor(
+        post(urlPathEqualTo("/api/v1/projects"))
+            .willReturn(
+                aResponse()
+                    .withStatus(400)
+                    .withHeader("Content-Type", "application/problem+json")
+                    .withBody(problemBody)));
+
+    client
+        .post()
+        .uri("/api/v1/projects")
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue("{\"name\":\"garage\"}")
+        .exchange()
+        .expectStatus()
+        .isBadRequest()
+        .expectHeader()
+        .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+        .expectBody()
+        .jsonPath("$.title")
+        .isEqualTo("Invalid request")
+        .jsonPath("$.status")
+        .isEqualTo(400)
+        .jsonPath("$.detail")
+        .isEqualTo("The request could not be processed.");
+  }
+
   @Test
   void unmatchedPathIsRejectedWithoutContactingBackend() {
     client.get().uri("/api/v1/unknown").exchange().expectStatus().isNotFound();
