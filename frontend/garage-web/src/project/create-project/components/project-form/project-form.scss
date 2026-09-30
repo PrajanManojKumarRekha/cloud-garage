@@ -43,7 +43,7 @@ select:focus {
   margin: 0.6rem 0 0;
 }
 .error {
-  color: #ffb4ab;
+  color: var(--color-danger);
   font-size: 0.8125rem;
   line-height: 1.5;
   margin: 0.5rem 0 0;

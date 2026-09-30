@@ -1,0 +1,6 @@
+<div class="error-panel">
+  <p class="message" role="alert">{{ message() }}</p>
+  @if (showRetry()) {
+    <button class="retry" type="button" (click)="retried.emit()">{{ retryLabel() }}</button>
+  }
+</div>
