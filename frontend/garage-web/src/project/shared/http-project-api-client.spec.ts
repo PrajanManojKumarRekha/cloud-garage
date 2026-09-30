@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { HttpProjectApiClient } from './http-project-api-client';
+import { HttpProjectApiClient, PROJECT_IDENTITY_CONFIG } from './http-project-api-client';
 import { Project, ProjectPage } from './project-types';
 
 describe('HttpProjectApiClient project reads', () => {
@@ -69,5 +69,55 @@ describe('HttpProjectApiClient project reads', () => {
       .expectOne(`/api/v1/projects/${project.id}`)
       .flush({ message: 'Project not found' }, { status: 404, statusText: 'Not Found' });
     await assertion;
+  });
+});
+
+describe('HttpProjectApiClient project creation identity', () => {
+  const ownerId = '00000000-0000-4000-8000-000000000010';
+  const draft = {
+    name: 'Garage',
+    description: 'Cloud diagnostics',
+    architectureType: 'monolith' as const,
+  };
+
+  function setup(production: boolean, mockProjectOwnerId: string | null) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PROJECT_IDENTITY_CONFIG, useValue: { production, mockProjectOwnerId } },
+      ],
+    });
+    return {
+      client: TestBed.inject(HttpProjectApiClient),
+      http: TestBed.inject(HttpTestingController),
+    };
+  }
+
+  it('posts the form through the relative gateway URL with the development owner header', async () => {
+    const { client, http } = setup(false, ownerId);
+    const result = client.createProject(draft);
+    const request = http.expectOne('/api/v1/projects');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('X-User-Id')).toBe(ownerId);
+    expect(request.request.body).toEqual(draft);
+    const project = { id: '0f070293-4040-4d38-8730-8085e49226a1', ...draft };
+    request.flush(project, { status: 201, statusText: 'Created' });
+    await expect(result).resolves.toEqual(project);
+    http.verify();
+  });
+
+  it('never sends the mock owner in production even if configured', async () => {
+    const { client, http } = setup(true, ownerId);
+    await expect(client.createProject(draft)).rejects.toThrow('user identity is configured');
+    http.expectNone('/api/v1/projects');
+    http.verify();
+  });
+
+  it('does not send an incomplete request when the development owner is missing', async () => {
+    const { client, http } = setup(false, null);
+    await expect(client.createProject(draft)).rejects.toThrow('user identity is configured');
+    http.expectNone('/api/v1/projects');
+    http.verify();
   });
 });
