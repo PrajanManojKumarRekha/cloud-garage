@@ -55,6 +55,11 @@ export const routes: Routes = [
     loadComponent: () => import('../../user/login/login').then((component) => component.LoginPage),
   },
   {
+    path: 'login',
+    title: 'Sign in | Garage',
+    loadComponent: () => import('../../user/login/login').then((component) => component.LoginPage),
+  },
+  {
     path: 'user/register',
     title: 'Register | Garage',
     loadComponent: () =>
