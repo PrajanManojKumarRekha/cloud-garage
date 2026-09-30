@@ -1,0 +1,58 @@
+import { provideRouter } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import { ProjectForm } from './project-form';
+
+describe('ProjectForm', () => {
+  function setup() {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(ProjectForm);
+    const form = fixture.componentInstance;
+    const emit = vi.spyOn(form.projectSubmitted, 'emit');
+    return { fixture, form, emit };
+  }
+  it('reveals required errors without submitting an empty form', () => {
+    const { fixture, form, emit } = setup();
+    form.submit();
+    fixture.detectChanges();
+    expect(emit).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelectorAll('.error').length).toBe(3);
+  });
+  it('rejects whitespace-only and oversized text', () => {
+    const { form, emit } = setup();
+    for (const [name, description] of [
+      ['   ', 'Description'],
+      ['Name', '   '],
+      ['a'.repeat(81), 'Description'],
+      ['Name', 'a'.repeat(501)],
+    ]) {
+      form.projectForm.setValue({ name, description, architectureType: 'monolith' });
+      form.submit();
+    }
+    expect(emit).not.toHaveBeenCalled();
+  });
+  it('emits trimmed fields and accepts unknown architecture', () => {
+    const { form, emit } = setup();
+    form.projectForm.setValue({
+      name: '  Garage  ',
+      description: '  Cloud diagnostics  ',
+      architectureType: 'unknown',
+    });
+    form.submit();
+    expect(emit).toHaveBeenCalledWith({
+      name: 'Garage',
+      description: 'Cloud diagnostics',
+      architectureType: 'unknown',
+    });
+  });
+  it('prevents submission while a request is in progress', () => {
+    const { fixture, form, emit } = setup();
+    form.projectForm.setValue({
+      name: 'Garage',
+      description: 'Cloud diagnostics',
+      architectureType: 'microservices',
+    });
+    fixture.componentRef.setInput('submitting', true);
+    form.submit();
+    expect(emit).not.toHaveBeenCalled();
+  });
+});

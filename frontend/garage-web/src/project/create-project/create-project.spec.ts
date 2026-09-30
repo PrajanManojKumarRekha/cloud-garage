@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 
@@ -13,6 +14,7 @@ describe('CreateProjectPage', () => {
     await TestBed.configureTestingModule({
       imports: [CreateProjectPage],
       providers: [
+        provideRouter([]),
         provideMockStore({
           initialState: { createProject: initialCreateProjectState },
         }),
@@ -26,7 +28,7 @@ describe('CreateProjectPage', () => {
     const draft: ProjectDraft = {
       name: 'Payments API',
       description: 'Processes customer payments',
-      repositoryUrl: 'https://github.com/example/payments-api',
+      architectureType: 'microservices',
     };
     const dispatch = vi.spyOn(store, 'dispatch');
     const page = TestBed.createComponent(CreateProjectPage).componentInstance;

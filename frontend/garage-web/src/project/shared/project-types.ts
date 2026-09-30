@@ -16,9 +16,8 @@ export interface ProjectPage {
   last: boolean;
 }
 
-// Existing form input; SCRUM-7 will align creation with the new backend contract.
 export interface ProjectDraft {
   name: string;
   description: string;
-  repositoryUrl: string;
+  architectureType: ArchitectureType;
 }
