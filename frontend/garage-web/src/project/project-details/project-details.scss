@@ -84,3 +84,22 @@ button:focus-visible {
     gap: 0.5rem;
   }
 }
+.skeleton-label {
+  height: 0.9rem;
+  width: 6rem;
+}
+
+.skeleton-badge {
+  height: 1.5rem;
+  width: 7rem;
+  border-radius: 999px;
+}
+
+.skeleton-line {
+  height: 0.85rem;
+}
+
+.skeleton-line + .skeleton-line {
+  margin-top: 0.6rem;
+  width: 60%;
+}
