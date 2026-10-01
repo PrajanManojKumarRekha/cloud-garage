@@ -55,4 +55,14 @@ describe('ProjectForm', () => {
     form.submit();
     expect(emit).not.toHaveBeenCalled();
   });
+  it('locks the fields and marks the form busy while submitting', () => {
+    const { fixture } = setup();
+    fixture.componentRef.setInput('submitting', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector<HTMLFieldSetElement>('fieldset')?.disabled).toBe(true);
+    expect(element.querySelector('#project-name')?.matches(':disabled')).toBe(true);
+    expect(element.querySelector('form')?.getAttribute('aria-busy')).toBe('true');
+  });
 });
