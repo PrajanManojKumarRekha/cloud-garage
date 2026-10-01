@@ -8,5 +8,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ListProjectsRepository extends JpaRepository<Project, UUID> {
 
-  Page<Project> findAllByDeletedAtIsNull(Pageable pageable);
+  Page<Project> findAllByOwnerUserIdAndDeletedAtIsNull(UUID ownerUserId, Pageable pageable);
 }

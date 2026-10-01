@@ -26,24 +26,27 @@ class GetProjectServiceTest {
   @Test
   void returnsActiveProject() {
     UUID projectId = UUID.randomUUID();
-    given(repository.findByProjectIdAndDeletedAtIsNull(projectId))
+    UUID ownerUserId = UUID.randomUUID();
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
         .willReturn(Optional.of(project(projectId)));
 
-    var response = service.get(projectId);
+    var response = service.get(projectId, ownerUserId);
 
     assertThat(response.id()).isEqualTo(projectId);
     assertThat(response.name()).isEqualTo("Cloud Garage");
-    verify(repository).findByProjectIdAndDeletedAtIsNull(projectId);
+    verify(repository).findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId);
   }
 
   @Test
   void throwsWhenProjectDoesNotExist() {
     UUID projectId = UUID.randomUUID();
-    given(repository.findByProjectIdAndDeletedAtIsNull(projectId)).willReturn(Optional.empty());
+    UUID ownerUserId = UUID.randomUUID();
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
+        .willReturn(Optional.empty());
 
-    assertThatThrownBy(() -> service.get(projectId))
+    assertThatThrownBy(() -> service.get(projectId, ownerUserId))
         .isInstanceOf(ProjectNotFoundException.class)
         .hasMessageContaining(projectId.toString());
-    verify(repository).findByProjectIdAndDeletedAtIsNull(projectId);
+    verify(repository).findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId);
   }
 }

@@ -22,6 +22,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class ProjectRepositoryIT extends PostgresTestContainer {
 
+  private static final UUID OWNER_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+  private static final UUID OTHER_OWNER_ID =
+      UUID.fromString("22222222-2222-2222-2222-222222222222");
+
   @Autowired private TestEntityManager entityManager;
 
   @Autowired private GetProjectRepository getProjectRepository;
@@ -38,9 +42,17 @@ class ProjectRepositoryIT extends PostgresTestContainer {
     entityManager.flush();
     entityManager.clear();
 
-    assertThat(getProjectRepository.findByProjectIdAndDeletedAtIsNull(active.getProjectId()))
+    assertThat(
+            getProjectRepository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(
+                active.getProjectId(), OWNER_ID))
         .isPresent();
-    assertThat(getProjectRepository.findByProjectIdAndDeletedAtIsNull(deleted.getProjectId()))
+    assertThat(
+            getProjectRepository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(
+                active.getProjectId(), OTHER_OWNER_ID))
+        .isEmpty();
+    assertThat(
+            getProjectRepository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(
+                deleted.getProjectId(), OWNER_ID))
         .isEmpty();
     assertThat(getProjectRepository.findById(deleted.getProjectId())).isPresent();
   }
@@ -49,13 +61,15 @@ class ProjectRepositoryIT extends PostgresTestContainer {
   void listExcludesDeletedRowsAndReportsPageMetadata() {
     persist("Alpha", ArchitectureType.MONOLITH);
     persist("Beta", ArchitectureType.HYBRID);
+    persist("Other owner", ArchitectureType.SERVERLESS, OTHER_OWNER_ID);
     Project deleted = persist("Deleted", ArchitectureType.UNKNOWN);
     deleted.markDeleted();
     entityManager.flush();
     entityManager.clear();
 
     var page =
-        listProjectsRepository.findAllByDeletedAtIsNull(PageRequest.of(0, 1, Sort.by("name")));
+        listProjectsRepository.findAllByOwnerUserIdAndDeletedAtIsNull(
+            OWNER_ID, PageRequest.of(0, 1, Sort.by("name")));
 
     assertThat(page.getContent()).extracting(Project::getName).containsExactly("Alpha");
     assertThat(page.getTotalElements()).isEqualTo(2);
@@ -73,15 +87,17 @@ class ProjectRepositoryIT extends PostgresTestContainer {
 
     List<UUID> actual =
         listProjectsRepository
-            .findAllByDeletedAtIsNull(PageRequest.of(0, 10, sort))
+            .findAllByOwnerUserIdAndDeletedAtIsNull(OWNER_ID, PageRequest.of(0, 10, sort))
             .getContent()
             .stream()
             .map(Project::getProjectId)
             .toList();
     List<UUID> expected =
         jdbcTemplate.queryForList(
-            "select project_id from projects where deleted_at is null order by name, project_id",
-            UUID.class);
+            "select project_id from projects where owner_user_id = ? and deleted_at is null"
+                + " order by name, project_id",
+            UUID.class,
+            OWNER_ID);
 
     assertThat(actual).containsExactlyElementsOf(expected);
   }
@@ -103,7 +119,11 @@ class ProjectRepositoryIT extends PostgresTestContainer {
   }
 
   private Project persist(String name, ArchitectureType architectureType) {
-    Project project = new Project(UUID.randomUUID(), name, "Description", architectureType);
+    return persist(name, architectureType, OWNER_ID);
+  }
+
+  private Project persist(String name, ArchitectureType architectureType, UUID ownerUserId) {
+    Project project = new Project(ownerUserId, name, "Description", architectureType);
     return entityManager.persistAndFlush(project);
   }
 }

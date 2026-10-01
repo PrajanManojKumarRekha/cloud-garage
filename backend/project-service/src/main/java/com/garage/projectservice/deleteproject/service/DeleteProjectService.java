@@ -17,10 +17,10 @@ public class DeleteProjectService {
   }
 
   @Transactional
-  public void delete(UUID projectId) {
+  public void delete(UUID projectId, UUID ownerUserId) {
     Project project =
         repository
-            .findByProjectIdAndDeletedAtIsNull(projectId)
+            .findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId)
             .orElseThrow(() -> new ProjectNotFoundException(projectId));
     project.markDeleted();
     repository.save(project);

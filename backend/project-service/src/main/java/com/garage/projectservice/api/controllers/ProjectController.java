@@ -56,27 +56,31 @@ public class ProjectController {
   }
 
   @GetMapping(value = "/{projectId}", version = "1")
-  ProjectResponse get(@PathVariable UUID projectId) {
-    return getProjectService.get(projectId);
+  ProjectResponse get(@PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
+    return getProjectService.get(projectId, ownerUserId);
   }
 
   @GetMapping(version = "1")
   PageResponse<ProjectResponse> list(
+      @RequestHeader("X-User-Id") UUID ownerUserId,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size,
       @RequestParam(defaultValue = "id,asc") String sort) {
-    return listProjectsService.list(page, size, sort);
+    return listProjectsService.list(ownerUserId, page, size, sort);
   }
 
   @PatchMapping(value = "/{projectId}", version = "1")
   ProjectResponse update(
-      @PathVariable UUID projectId, @Valid @RequestBody UpdateProjectRequest request) {
-    return updateProjectService.update(projectId, request);
+      @PathVariable UUID projectId,
+      @RequestHeader("X-User-Id") UUID ownerUserId,
+      @Valid @RequestBody UpdateProjectRequest request) {
+    return updateProjectService.update(projectId, ownerUserId, request);
   }
 
   @DeleteMapping(value = "/{projectId}", version = "1")
-  ResponseEntity<Void> delete(@PathVariable UUID projectId) {
-    deleteProjectService.delete(projectId);
+  ResponseEntity<Void> delete(
+      @PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
+    deleteProjectService.delete(projectId, ownerUserId);
     return ResponseEntity.noContent().build();
   }
 }
