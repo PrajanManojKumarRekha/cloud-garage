@@ -1,0 +1,28 @@
+<section class="login" aria-labelledby="login-title">
+  <p class="eyebrow"><span></span> SECURE ACCESS</p>
+  <h1 id="login-title">Welcome back to<br /><span>the Garage.</span></h1>
+  <p class="lede">
+    Sign in with Auth0 to open your workspace and pick your diagnoses back up where you left them.
+  </p>
+
+  @if (isLoading()) {
+    <p class="status" role="status">Checking your session…</p>
+  } @else if (isAuthenticated()) {
+    <p class="status" role="status">
+      Signed in as <strong>{{ user()?.email ?? user()?.name }}</strong>
+    </p>
+    <div class="actions">
+      <a class="button primary" routerLink="/projects/new">Go to your workspace</a>
+      <button class="button secondary" type="button" (click)="signOut()">Sign out</button>
+    </div>
+  } @else {
+    <div class="actions">
+      <button class="button primary" type="button" (click)="signIn()">Continue with Auth0</button>
+      <button class="button secondary" type="button" (click)="signUp()">Create an account</button>
+    </div>
+  }
+
+  @if (error(); as authError) {
+    <p class="auth-error" role="alert">{{ authError.message }}</p>
+  }
+</section>
