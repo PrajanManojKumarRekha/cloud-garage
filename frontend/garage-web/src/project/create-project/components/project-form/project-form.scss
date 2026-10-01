@@ -49,7 +49,7 @@ select:focus {
   margin: 0.5rem 0 0;
 }
 [aria-invalid='true'] {
-  border-color: #ffb4ab;
+  border-color: var(--color-danger);
 }
 .form-actions {
   display: flex;
