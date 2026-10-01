@@ -3,6 +3,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { catchError, defer, map, of, switchMap } from 'rxjs';
 import { PROJECT_API_CLIENT } from '../../shared/project-api-client';
 import { projectListActions } from './project-list.actions';
+import { toUserMessage } from '../../../core/http/api-error-message';
 
 @Injectable()
 export class ProjectListEffects {
@@ -16,10 +17,10 @@ export class ProjectListEffects {
       switchMap(({ page }) =>
         defer(() => this.client.listProjects(page)).pipe(
           map((result) => projectListActions.loadSucceeded({ result })),
-          catchError(() =>
+          catchError((error: unknown) =>
             of(
               projectListActions.loadFailed({
-                error: 'We couldn’t load your projects. Please try again.',
+                error: toUserMessage(error, 'We couldn’t load your projects. Please try again.'),
               }),
             ),
           ),

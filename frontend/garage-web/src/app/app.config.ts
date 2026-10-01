@@ -1,4 +1,4 @@
-import { provideHttpClient, withFetch } from '@angular/common/http';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
   inject,
@@ -15,6 +15,7 @@ import { AuthService } from '../core/auth/auth-service';
 import { HttpProjectApiClient } from '../project/shared/http-project-api-client';
 import { PROJECT_API_CLIENT } from '../project/shared/project-api-client';
 import { routes } from './routing/app.routes';
+import { httpFailureInterceptor } from '../core/http/http-failure.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -23,7 +24,7 @@ export const appConfig: ApplicationConfig = {
       routes,
       withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' }),
     ),
-    provideHttpClient(withFetch()),
+    provideHttpClient(withFetch(), withInterceptors([httpFailureInterceptor])),
     // Starts session recovery without delaying first render; callers await restoreSession().
     provideAppInitializer(() => {
       void inject(AuthService).restoreSession();

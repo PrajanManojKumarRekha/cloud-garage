@@ -4,6 +4,7 @@ import { catchError, exhaustMap, from, map, of } from 'rxjs';
 
 import { PROJECT_API_CLIENT } from '../../shared/project-api-client';
 import { createProjectActions } from './create-project.actions';
+import { toUserMessage } from '../../../core/http/api-error-message';
 
 @Injectable()
 export class CreateProjectEffects {
@@ -19,7 +20,7 @@ export class CreateProjectEffects {
           catchError((error: unknown) =>
             of(
               createProjectActions.createFailed({
-                error: error instanceof Error ? error.message : 'Unable to create project',
+                error: toUserMessage(error, 'We couldn’t create your project. Please try again.'),
               }),
             ),
           ),
