@@ -67,7 +67,7 @@ class ProjectApiIT extends PostgresTestContainer {
           .isBadRequest()
           .expectBody()
           .jsonPath("$.detail")
-          .isEqualTo("The request could not be processed");
+          .isEqualTo("Required request header 'X-User-Id' is missing");
       restClient
           .post()
           .uri("/api/1/projects")
