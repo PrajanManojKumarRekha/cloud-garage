@@ -56,14 +56,16 @@ describe('CreateProjectEffects', () => {
     expect(projectApiClient.createProject).toHaveBeenCalledWith(draft);
   });
 
-  it('dispatches failure when the API request fails', async () => {
+  it('dispatches a readable failure when the API request fails', async () => {
     projectApiClient.createProject.mockRejectedValue(new Error('Gateway unavailable'));
     const result = firstValueFrom(effects.createProject$);
 
     actions$.next(createProjectActions.createRequested({ draft }));
 
     await expect(result).resolves.toEqual(
-      createProjectActions.createFailed({ error: 'Gateway unavailable' }),
+      createProjectActions.createFailed({
+        error: 'We couldn’t create your project. Please try again.',
+      }),
     );
   });
 });

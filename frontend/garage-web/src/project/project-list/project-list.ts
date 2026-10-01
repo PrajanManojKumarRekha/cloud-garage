@@ -6,10 +6,11 @@ import { Store } from '@ngrx/store';
 import { PageHeader } from '../../shared/components/ui/page-header/page-header';
 import { projectListActions } from '../store/project-list/project-list.actions';
 import { projectListFeature } from '../store/project-list/project-list.reducer';
+import { ErrorPanel } from '../../shared/components/ui/error-panel/error-panel';
 
 @Component({
   selector: 'app-project-list-page',
-  imports: [CommonModule, RouterLink, PageHeader],
+  imports: [CommonModule, RouterLink, PageHeader, ErrorPanel],
   templateUrl: './project-list.html',
   styleUrl: './project-list.scss',
 })
@@ -18,6 +19,7 @@ export class ProjectListPage implements OnInit {
   protected readonly result = this.store.selectSignal(projectListFeature.selectResult);
   protected readonly status = this.store.selectSignal(projectListFeature.selectStatus);
   protected readonly error = this.store.selectSignal(projectListFeature.selectError);
+  protected readonly skeletonCards = Array.from({ length: 6 });
   private readonly requestedPage = this.store.selectSignal(projectListFeature.selectRequestedPage);
 
   ngOnInit(): void {

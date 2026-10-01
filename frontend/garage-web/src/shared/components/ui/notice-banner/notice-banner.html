@@ -1,0 +1,6 @@
+@if (message(); as text) {
+  <div class="notice" role="alert">
+    <p>{{ text }}</p>
+    <button type="button" (click)="dismiss()">Dismiss</button>
+  </div>
+}

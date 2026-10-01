@@ -4,6 +4,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { catchError, defer, map, of, switchMap } from 'rxjs';
 import { PROJECT_API_CLIENT } from '../../shared/project-api-client';
 import { projectDetailsActions as actions } from './project-details.actions';
+import { toUserMessage } from '../../../core/http/api-error-message';
 
 @Injectable()
 export class ProjectDetailsEffects {
@@ -24,7 +25,9 @@ export class ProjectDetailsEffects {
             of(
               error instanceof HttpErrorResponse && error.status === 404
                 ? actions.notFound()
-                : actions.loadFailed({ error: 'We couldn’t load this project. Please try again.' }),
+                : actions.loadFailed({
+                    error: toUserMessage(error, 'We couldn’t load this project. Please try again.'),
+                  }),
             ),
           ),
         );

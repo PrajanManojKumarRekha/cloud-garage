@@ -7,10 +7,11 @@ import { distinctUntilChanged, map } from 'rxjs';
 import { PageHeader } from '../../shared/components/ui/page-header/page-header';
 import { projectDetailsActions } from '../store/project-details/project-details.actions';
 import { projectDetailsFeature } from '../store/project-details/project-details.reducer';
+import { ErrorPanel } from '../../shared/components/ui/error-panel/error-panel';
 
 @Component({
   selector: 'app-project-details-page',
-  imports: [PageHeader, RouterLink, TitleCasePipe],
+  imports: [PageHeader, RouterLink, TitleCasePipe, ErrorPanel],
   templateUrl: './project-details.html',
   styleUrl: './project-details.scss',
 })

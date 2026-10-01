@@ -9,12 +9,26 @@
 
 <section aria-label="Project list" [attr.aria-busy]="status() === 'loading'">
   @if (status() === 'loading' || status() === 'idle') {
-    <div class="empty-state" role="status"><p>Loading projects…</p></div>
-  } @else if (status() === 'error') {
-    <div class="empty-state">
-      <p role="alert">{{ error() }}</p>
-      <button class="btn-primary" type="button" (click)="retry()">Try again</button>
+    <p class="visually-hidden" role="status">Loading projects…</p>
+    <div class="project-grid" aria-hidden="true">
+      @for (card of skeletonCards; track $index) {
+        <article class="project-card">
+          <div class="card-header">
+            <span class="skeleton skeleton-title"></span>
+            <span class="skeleton skeleton-badge"></span>
+          </div>
+          <p class="description">
+            <span class="skeleton skeleton-line"></span>
+            <span class="skeleton skeleton-line"></span>
+          </p>
+          <div class="card-footer">
+            <span class="skeleton skeleton-link"></span>
+          </div>
+        </article>
+      }
     </div>
+  } @else if (status() === 'error') {
+    <app-error-panel [message]="error() ?? 'Something went wrong.'" (retried)="retry()" />
   } @else if (result(); as page) {
     @if (page.content.length === 0) {
       <div class="empty-state">

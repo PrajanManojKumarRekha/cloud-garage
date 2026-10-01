@@ -43,13 +43,13 @@ select:focus {
   margin: 0.6rem 0 0;
 }
 .error {
-  color: #ffb4ab;
+  color: var(--color-danger);
   font-size: 0.8125rem;
   line-height: 1.5;
   margin: 0.5rem 0 0;
 }
 [aria-invalid='true'] {
-  border-color: #ffb4ab;
+  border-color: var(--color-danger);
 }
 .form-actions {
   display: flex;
@@ -96,4 +96,14 @@ button:disabled {
   label {
     padding-top: 0;
   }
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+fieldset:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
