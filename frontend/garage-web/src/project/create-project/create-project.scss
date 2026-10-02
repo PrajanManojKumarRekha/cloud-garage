@@ -33,10 +33,10 @@ h1 {
   line-height: 1.5;
 }
 .success {
-  color: #a9dfc1;
+  color: var(--color-success);
 }
 .error {
-  color: #ffb4ab;
+  color: var(--color-danger);
 }
 
 .success a {

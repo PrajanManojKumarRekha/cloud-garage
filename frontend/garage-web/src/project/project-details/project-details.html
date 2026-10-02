@@ -10,14 +10,26 @@
   [attr.aria-busy]="status() === 'loading'"
 >
   @if (status() === 'idle' || status() === 'loading') {
-    <p role="status">Loading project…</p>
+    <p class="visually-hidden" role="status">Loading project…</p>
+    <dl aria-hidden="true">
+      <div class="detail-row">
+        <dt><span class="skeleton skeleton-label"></span></dt>
+        <dd><span class="skeleton skeleton-badge"></span></dd>
+      </div>
+      <div class="detail-row">
+        <dt><span class="skeleton skeleton-label"></span></dt>
+        <dd>
+          <span class="skeleton skeleton-line"></span>
+          <span class="skeleton skeleton-line"></span>
+        </dd>
+      </div>
+    </dl>
   } @else if (status() === 'not-found') {
     <h2>Project not found</h2>
     <p>This link may be incorrect, or the project may have been removed.</p>
     <a class="action" routerLink="/projects">Browse projects</a>
   } @else if (status() === 'error') {
-    <p role="alert">{{ error() }}</p>
-    <button class="action" type="button" (click)="retry()">Try again</button>
+    <app-error-panel [message]="error() ?? 'Something went wrong.'" (retried)="retry()" />
   } @else if (project(); as current) {
     <dl>
       <div class="detail-row">

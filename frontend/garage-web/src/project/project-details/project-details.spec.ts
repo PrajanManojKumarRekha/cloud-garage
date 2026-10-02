@@ -45,7 +45,8 @@ describe('ProjectDetailsPage', () => {
   it('shows loading without stale project information', () => {
     const { element } = setup({ project: null, status: 'loading', error: null });
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Loading project');
-    expect(element.querySelector('dl')).toBeNull();
+    expect(element.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
+    expect(element.querySelector('dl:not([aria-hidden])')).toBeNull();
   });
   it('displays backend project fields and the back link', () => {
     const { element } = setup({

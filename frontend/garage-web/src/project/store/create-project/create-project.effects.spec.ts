@@ -59,14 +59,16 @@ describe('CreateProjectEffects', () => {
     expect(projectApiClient.createProject).toHaveBeenCalledWith(draft);
   });
 
-  it('dispatches failure when the API request fails', async () => {
+  it('dispatches a readable failure when the API request fails', async () => {
     projectApiClient.createProject.mockRejectedValue(new Error('Gateway unavailable'));
     const result = firstValueFrom(effects.createProject$);
 
     actions$.next(createProjectActions.createRequested({ draft }));
 
     await expect(result).resolves.toEqual(
-      createProjectActions.createFailed({ error: 'Gateway unavailable' }),
+      createProjectActions.createFailed({
+        error: 'Gateway unavailable',
+      }),
     );
   });
 
@@ -123,4 +125,28 @@ describe('CreateProjectEffects', () => {
       }),
     );
   });
+  it.each([
+    [401, 'Your session has expired. Please sign in again.'],
+    [403, 'You don’t have permission to do that.'],
+    [429, 'Too many requests. Please wait a moment, then try again.'],
+  ])('uses shared error guidance for status %s', async (status, message) => {
+    projectApiClient.createProject.mockRejectedValue(new HttpErrorResponse({ status }));
+    const result = firstValueFrom(effects.createProject$);
+    actions$.next(createProjectActions.createRequested({ draft }));
+    await expect(result).resolves.toEqual(createProjectActions.createFailed({ error: message }));
+  });
+
+  it('warns about uncertain creation after a timeout', async () => {
+    const error = new Error('Timed out');
+    error.name = 'TimeoutError';
+    projectApiClient.createProject.mockRejectedValue(error);
+    const result = firstValueFrom(effects.createProject$);
+    actions$.next(createProjectActions.createRequested({ draft }));
+    await expect(result).resolves.toEqual(
+      createProjectActions.createFailed({
+        error: 'Could not confirm project creation. Check Projects before retrying to avoid a duplicate.',
+      }),
+    );
+  });
+
 });

@@ -6,6 +6,7 @@ import com.garage.projectservice.listprojects.repository.ListProjectsRepository;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -26,7 +27,8 @@ public class ListProjectsService {
   }
 
   @Transactional(readOnly = true)
-  public PageResponse<ProjectResponse> list(int page, int size, String sortValue) {
+  public PageResponse<ProjectResponse> list(
+      UUID ownerUserId, int page, int size, String sortValue) {
     String[] sortParts = sortValue.split(",", -1);
     if (sortParts.length != 2) {
       throw new InvalidRequestException("sort must use the format field,direction");
@@ -42,7 +44,7 @@ public class ListProjectsService {
     }
     Page<ProjectResponse> projects =
         repository
-            .findAllByDeletedAtIsNull(PageRequest.of(page, size, sort))
+            .findAllByOwnerUserIdAndDeletedAtIsNull(ownerUserId, PageRequest.of(page, size, sort))
             .map(ProjectResponse::from);
     return PageResponse.from(projects);
   }

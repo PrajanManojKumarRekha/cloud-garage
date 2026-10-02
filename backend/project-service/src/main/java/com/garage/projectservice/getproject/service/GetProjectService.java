@@ -17,9 +17,9 @@ public class GetProjectService {
   }
 
   @Transactional(readOnly = true)
-  public ProjectResponse get(UUID projectId) {
+  public ProjectResponse get(UUID projectId, UUID ownerUserId) {
     return repository
-        .findByProjectIdAndDeletedAtIsNull(projectId)
+        .findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId)
         .map(ProjectResponse::from)
         .orElseThrow(() -> new ProjectNotFoundException(projectId));
   }

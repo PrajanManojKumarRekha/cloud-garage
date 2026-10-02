@@ -6,6 +6,7 @@ import { catchError, defer, EMPTY, exhaustMap, map, of } from 'rxjs';
 
 import { PROJECT_API_CLIENT } from '../../shared/project-api-client';
 import { createProjectActions } from './create-project.actions';
+import { toUserMessage } from '../../../core/http/api-error-message';
 
 @Injectable()
 export class CreateProjectEffects {
@@ -47,16 +48,19 @@ export class CreateProjectEffects {
 }
 
 function creationErrorMessage(error: unknown): string {
-  if (error instanceof HttpErrorResponse) {
-    if (error.status === 0 || error.status >= 500) {
-      return 'Could not confirm project creation. Check Projects before retrying to avoid a duplicate.';
-    }
-    if (error.status === 400)
-      return 'The project could not be accepted. Check your details and try again.';
-    if (error.status === 401 || error.status === 403)
-      return 'You do not have permission to create this project.';
-    if (error.status === 429) return 'Too many requests. Wait a moment before trying again.';
-    return 'Unable to create the project. Please try again.';
+  // A lost response does not prove that the server failed to save the project.
+  if (
+    (error instanceof Error && error.name === 'TimeoutError') ||
+    (error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500))
+  ) {
+    return 'Could not confirm project creation. Check Projects before retrying to avoid a duplicate.';
   }
-  return error instanceof Error ? error.message : 'Unable to create the project. Please try again.';
+  if (error instanceof HttpErrorResponse && error.status === 400) {
+    return 'The project could not be accepted. Check your details and try again.';
+  }
+  const fallback =
+    error instanceof Error && !(error instanceof HttpErrorResponse)
+      ? error.message
+      : 'Unable to create the project. Please try again.';
+  return toUserMessage(error, fallback);
 }

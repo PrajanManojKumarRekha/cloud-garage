@@ -50,6 +50,38 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'login',
+    title: 'Sign in | Garage',
+    loadComponent: () => import('../../user/login/login').then((component) => component.LoginPage),
+  },
+  {
+    path: 'login',
+    title: 'Sign in | Garage',
+    loadComponent: () => import('../../user/login/login').then((component) => component.LoginPage),
+  },
+  {
+    path: 'user/register',
+    title: 'Register | Garage',
+    loadComponent: () =>
+      import('../../user/register-user/register-user').then(
+        (component) => component.RegisterUserPage,
+      ),
+  },
+  {
+    path: 'user/profile',
+    title: 'Profile | Garage',
+    loadComponent: () =>
+      import('../../user/user-profile/user-profile').then((component) => component.UserProfilePage),
+  },
+  {
+    path: 'user/preferences',
+    title: 'Preferences | Garage',
+    loadComponent: () =>
+      import('../../user/user-preferences/user-preferences').then(
+        (component) => component.UserPreferencesPage,
+      ),
+  },
+  {
     path: '**',
     title: 'Page not found | Garage',
     loadComponent: () => import('./not-found/not-found').then((component) => component.NotFound),

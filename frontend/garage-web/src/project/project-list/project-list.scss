@@ -139,3 +139,28 @@
   justify-content: center;
   margin-top: 1.5rem;
 }
+.skeleton-title {
+  height: 1.15rem;
+  width: 55%;
+}
+
+.skeleton-badge {
+  height: 1.35rem;
+  width: 5.5rem;
+  flex: none;
+  border-radius: 9999px;
+}
+
+.skeleton-line {
+  height: 0.75rem;
+}
+
+.skeleton-line + .skeleton-line {
+  margin-top: 0.5rem;
+  width: 70%;
+}
+
+.skeleton-link {
+  height: 0.85rem;
+  width: 7rem;
+}
