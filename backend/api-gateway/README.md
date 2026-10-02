@@ -24,28 +24,54 @@ both the forwarded request and the response, and logs route ID, method, path, st
 duration. A client-supplied `X-Request-Id` is always replaced, never trusted. Unmatched paths are
 rejected before any filter runs, so they do not appear in the access log.
 
+The gateway is also the authentication boundary. It validates standard Bearer JWTs, removes any
+client-supplied `X-User-Id`, and forwards the validated JWT `sub` claim as `X-User-Id`. The subject
+must be the Garage user UUID expected by the Project Service.
+
 Reads are retried twice on 5xx with exponential backoff; writes are never retried, to avoid
 duplicate resources. The rate limiter runs outside the retry, so a client is charged one token
 per request no matter how many attempts the gateway makes. Transport failures reaching an
 upstream (`IOException`, `TimeoutException`) are translated into an RFC 9457 `503` problem
 detail that does not disclose internal service URIs.
 
+CORS and Redis-backed rate limiting are implemented at the API Gateway. Rate-limit state is
+stored in Redis so gateway replicas share consistent token-bucket state.
 
-CORS and Redis-backed rate limiting are implemented at the API Gateway. Rate-limit state is stored in Redis so gateway replicas share consistent token-bucket state.
-Authentication token validation remains scoped to a separate ticket.
+## Security
+
+- `/api/**` requires a valid Bearer JWT.
+- `/actuator/health` and its child endpoints remain public for infrastructure probes.
+- CORS preflight requests remain public; the CORS policy still decides which browser origins and
+  methods are allowed.
+- All other unmatched paths are denied.
+- The JWT issuer and audience are configured generically; the gateway has no Auth0-specific code.
+
+Set both values before starting the gateway. The issuer must expose standard OpenID Connect
+metadata and signing keys.
+
+```bash
+export JWT_ISSUER_URI='https://identity.example.com/'
+export JWT_AUDIENCE='garage-api'
+export SPRING_PROFILES_ACTIVE='dev'
+./mvnw spring-boot:run
+```
+
+This increment validates access tokens only. Registration, password storage, token creation, and
+refresh tokens belong in a dedicated identity service and should not be implemented in the API
+Gateway.
 
 ```text
 Frontend request
   -> CORS policy
+  -> JWT validation           (issuer, audience, signature and expiry)
   -> route match              (routes/<service>.yml)
   -> RequestIdFilter          (correlation id, access log)
+  -> UserIdHeaderFilter       (trusted JWT subject replaces X-User-Id)
   -> RequestRateLimiter       (Redis token bucket, per client)
   -> Retry                    (GET only, 2 retries, 50ms-500ms backoff)
   -> backend service
        transport failure      -> 503 problem detail
 ```
-
-
 
 ## Configuration
 
