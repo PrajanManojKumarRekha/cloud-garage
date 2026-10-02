@@ -102,7 +102,9 @@ not the hosted Universal Login page. `AuthService` exposes `login`, `signUp`, `l
 ### Environment settings
 
 Set these in `src/environments/environment.ts` and `environment.development.ts`. The client ID and
-domain are public identifiers, not secrets.
+domain are public identifiers, not secrets. The team is using one shared Auth0 tenant for both
+environments for now, so both files should point at the same tenant and Application — not separate
+dev/prod tenants.
 
 | Setting            | Meaning                                                                                                                                                                                      |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
