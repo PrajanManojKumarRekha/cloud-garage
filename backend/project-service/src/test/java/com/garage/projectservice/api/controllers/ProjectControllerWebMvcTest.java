@@ -20,14 +20,18 @@ import com.garage.projectservice.updateproject.service.UpdateProjectService;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+@ExtendWith(OutputCaptureExtension.class)
 @WebMvcTest(ProjectController.class)
 class ProjectControllerWebMvcTest {
 
@@ -79,12 +83,18 @@ class ProjectControllerWebMvcTest {
   }
 
   @Test
-  void rejectsMissingOrMalformedOwnerHeader() {
-    assertInvalidHttpInput(
+  void rejectsAndLogsMissingOwnerHeader(CapturedOutput output) {
+    assertMissingOwnerHeader(
         mvc.post()
             .uri("/api/1/projects")
             .contentType(MediaType.APPLICATION_JSON)
             .content(validCreateJson()));
+    assertThat(output.getAll()).contains("Required request header is missing: X-User-Id");
+    verify(createProjectService, never()).create(any(), any());
+  }
+
+  @Test
+  void rejectsMalformedOwnerHeader() {
     assertInvalidHttpInput(
         mvc.post()
             .uri("/api/1/projects")
@@ -92,6 +102,18 @@ class ProjectControllerWebMvcTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(validCreateJson()));
     verify(createProjectService, never()).create(any(), any());
+  }
+
+  @Test
+  void requiresOwnerHeaderForOwnedProjectOperations() {
+    assertMissingOwnerHeader(mvc.get().uri("/api/1/projects/{projectId}", PROJECT_ID));
+    assertMissingOwnerHeader(mvc.get().uri("/api/1/projects"));
+    assertMissingOwnerHeader(
+        mvc.patch()
+            .uri("/api/1/projects/{projectId}", PROJECT_ID)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Renamed\"}"));
+    assertMissingOwnerHeader(mvc.delete().uri("/api/1/projects/{projectId}", PROJECT_ID));
   }
 
   @Test
@@ -155,10 +177,13 @@ class ProjectControllerWebMvcTest {
 
   @Test
   void getsProject() {
-    given(getProjectService.get(PROJECT_ID))
+    given(getProjectService.get(PROJECT_ID, OWNER_ID))
         .willReturn(response("Cloud Garage", "Description", "monolith"));
 
-    assertThat(mvc.get().uri("/api/1/projects/{projectId}", PROJECT_ID))
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects/{projectId}", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
         .hasStatusOk()
         .bodyJson()
         .convertTo(ProjectResponse.class)
@@ -167,14 +192,18 @@ class ProjectControllerWebMvcTest {
               assertThat(body.id()).isEqualTo(PROJECT_ID);
               assertThat(body.name()).isEqualTo("Cloud Garage");
             });
-    verify(getProjectService).get(PROJECT_ID);
+    verify(getProjectService).get(PROJECT_ID, OWNER_ID);
   }
 
   @Test
   void returnsProblemDetailWhenProjectIsNotFound() {
-    given(getProjectService.get(PROJECT_ID)).willThrow(new ProjectNotFoundException(PROJECT_ID));
+    given(getProjectService.get(PROJECT_ID, OWNER_ID))
+        .willThrow(new ProjectNotFoundException(PROJECT_ID));
 
-    assertThat(mvc.get().uri("/api/1/projects/{projectId}", PROJECT_ID))
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects/{projectId}", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
         .hasStatus(HttpStatus.NOT_FOUND)
         .bodyJson()
         .satisfies(
@@ -189,8 +218,9 @@ class ProjectControllerWebMvcTest {
 
   @Test
   void rejectsMalformedProjectId() {
-    assertInvalidHttpInput(mvc.get().uri("/api/1/projects/not-a-uuid"));
-    verify(getProjectService, never()).get(any());
+    assertInvalidHttpInput(
+        mvc.get().uri("/api/1/projects/not-a-uuid").header("X-User-Id", OWNER_ID.toString()));
+    verify(getProjectService, never()).get(any(), any());
   }
 
   @Test
@@ -198,27 +228,31 @@ class ProjectControllerWebMvcTest {
     PageResponse<ProjectResponse> page =
         new PageResponse<>(
             List.of(response("Garage", "Description", "monolith")), 0, 20, 1, 1, true);
-    given(listProjectsService.list(0, 20, "id,asc")).willReturn(page);
-    given(listProjectsService.list(1, 5, "name,desc"))
+    given(listProjectsService.list(OWNER_ID, 0, 20, "id,asc")).willReturn(page);
+    given(listProjectsService.list(OWNER_ID, 1, 5, "name,desc"))
         .willReturn(new PageResponse<>(List.of(), 1, 5, 6, 2, true));
 
-    assertThat(mvc.get().uri("/api/1/projects"))
+    assertThat(mvc.get().uri("/api/1/projects").header("X-User-Id", OWNER_ID.toString()))
         .hasStatusOk()
         .bodyJson()
         .extractingPath("$.totalElements")
         .isEqualTo(1);
-    assertThat(mvc.get().uri("/api/1/projects?page=1&size=5&sort=name,desc")).hasStatusOk();
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects?page=1&size=5&sort=name,desc")
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatusOk();
 
-    verify(listProjectsService).list(0, 20, "id,asc");
-    verify(listProjectsService).list(1, 5, "name,desc");
+    verify(listProjectsService).list(OWNER_ID, 0, 20, "id,asc");
+    verify(listProjectsService).list(OWNER_ID, 1, 5, "name,desc");
   }
 
   @Test
   void mapsInvalidListRequestToProblemDetail() {
-    given(listProjectsService.list(0, 0, "id,asc"))
+    given(listProjectsService.list(OWNER_ID, 0, 0, "id,asc"))
         .willThrow(new InvalidRequestException("size must be between 1 and 100"));
 
-    assertThat(mvc.get().uri("/api/1/projects?size=0"))
+    assertThat(mvc.get().uri("/api/1/projects?size=0").header("X-User-Id", OWNER_ID.toString()))
         .hasStatus(HttpStatus.BAD_REQUEST)
         .bodyJson()
         .satisfies(
@@ -232,12 +266,17 @@ class ProjectControllerWebMvcTest {
 
   @Test
   void patchesProjectAndPreservesPresenceInformation() {
-    given(updateProjectService.update(org.mockito.ArgumentMatchers.eq(PROJECT_ID), any()))
+    given(
+            updateProjectService.update(
+                org.mockito.ArgumentMatchers.eq(PROJECT_ID),
+                org.mockito.ArgumentMatchers.eq(OWNER_ID),
+                any()))
         .willReturn(response("Renamed", "Description", "monolith"));
 
     assertThat(
             mvc.patch()
                 .uri("/api/1/projects/{projectId}", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Renamed\"}"))
         .hasStatusOk()
@@ -248,7 +287,10 @@ class ProjectControllerWebMvcTest {
     ArgumentCaptor<UpdateProjectRequest> requestCaptor =
         ArgumentCaptor.forClass(UpdateProjectRequest.class);
     verify(updateProjectService)
-        .update(org.mockito.ArgumentMatchers.eq(PROJECT_ID), requestCaptor.capture());
+        .update(
+            org.mockito.ArgumentMatchers.eq(PROJECT_ID),
+            org.mockito.ArgumentMatchers.eq(OWNER_ID),
+            requestCaptor.capture());
     assertThat(requestCaptor.getValue().isNamePresent()).isTrue();
     assertThat(requestCaptor.getValue().isDescriptionPresent()).isFalse();
   }
@@ -263,63 +305,86 @@ class ProjectControllerWebMvcTest {
     assertBadRequest(
         mvc.patch()
             .uri("/api/1/projects/{projectId}", PROJECT_ID)
+            .header("X-User-Id", OWNER_ID.toString())
             .contentType(MediaType.APPLICATION_JSON)
             .content("{"));
     assertBadRequest(
         mvc.patch()
             .uri("/api/1/projects/{projectId}", PROJECT_ID)
+            .header("X-User-Id", OWNER_ID.toString())
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"name\":\"Renamed\",\"unexpected\":true}"));
-    verify(updateProjectService, never()).update(any(), any());
+    verify(updateProjectService, never()).update(any(), any(), any());
   }
 
   @Test
   void mapsPatchNotFoundAndMalformedId() {
-    given(updateProjectService.update(org.mockito.ArgumentMatchers.eq(PROJECT_ID), any()))
+    given(
+            updateProjectService.update(
+                org.mockito.ArgumentMatchers.eq(PROJECT_ID),
+                org.mockito.ArgumentMatchers.eq(OWNER_ID),
+                any()))
         .willThrow(new ProjectNotFoundException(PROJECT_ID));
 
     assertThat(
             mvc.patch()
                 .uri("/api/1/projects/{projectId}", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Renamed\"}"))
         .hasStatus(HttpStatus.NOT_FOUND);
     assertInvalidHttpInput(
         mvc.patch()
             .uri("/api/1/projects/not-a-uuid")
+            .header("X-User-Id", OWNER_ID.toString())
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"name\":\"Renamed\"}"));
   }
 
   @Test
   void deletesProject() {
-    assertThat(mvc.delete().uri("/api/1/projects/{projectId}", PROJECT_ID))
+    assertThat(
+            mvc.delete()
+                .uri("/api/1/projects/{projectId}", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
         .hasStatus(HttpStatus.NO_CONTENT)
         .hasBodyTextEqualTo("");
-    verify(deleteProjectService).delete(PROJECT_ID);
+    verify(deleteProjectService).delete(PROJECT_ID, OWNER_ID);
   }
 
   @Test
   void mapsDeleteNotFoundAndMalformedId() {
     org.mockito.BDDMockito.willThrow(new ProjectNotFoundException(PROJECT_ID))
         .given(deleteProjectService)
-        .delete(PROJECT_ID);
+        .delete(PROJECT_ID, OWNER_ID);
 
-    assertThat(mvc.delete().uri("/api/1/projects/{projectId}", PROJECT_ID))
+    assertThat(
+            mvc.delete()
+                .uri("/api/1/projects/{projectId}", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
         .hasStatus(HttpStatus.NOT_FOUND);
-    assertInvalidHttpInput(mvc.delete().uri("/api/1/projects/not-a-uuid"));
+    assertInvalidHttpInput(
+        mvc.delete().uri("/api/1/projects/not-a-uuid").header("X-User-Id", OWNER_ID.toString()));
   }
 
   @Test
   void mapsUnexpectedFailuresAndRejectsUnsupportedApiVersion() {
-    given(getProjectService.get(PROJECT_ID)).willThrow(new IllegalStateException("failure"));
+    given(getProjectService.get(PROJECT_ID, OWNER_ID))
+        .willThrow(new IllegalStateException("failure"));
 
-    assertThat(mvc.get().uri("/api/1/projects/{projectId}", PROJECT_ID))
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects/{projectId}", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
         .hasStatus5xxServerError()
         .bodyJson()
         .extractingPath("$.title")
         .isEqualTo("Internal server error");
-    assertThat(mvc.get().uri("/api/2/projects/{projectId}", PROJECT_ID)).hasStatus4xxClientError();
+    assertThat(
+            mvc.get()
+                .uri("/api/2/projects/{projectId}", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus4xxClientError();
   }
 
   private static ProjectResponse response(
@@ -341,6 +406,7 @@ class ProjectControllerWebMvcTest {
     assertThat(
             mvc.patch()
                 .uri("/api/1/projects/{projectId}", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(content))
         .hasStatus(HttpStatus.BAD_REQUEST)
@@ -363,5 +429,13 @@ class ProjectControllerWebMvcTest {
         .bodyJson()
         .extractingPath("$.detail")
         .isEqualTo("The request could not be processed");
+  }
+
+  private static void assertMissingOwnerHeader(MockMvcTester.MockMvcRequestBuilder request) {
+    assertThat(request)
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .extractingPath("$.detail")
+        .isEqualTo("Required request header 'X-User-Id' is missing");
   }
 }

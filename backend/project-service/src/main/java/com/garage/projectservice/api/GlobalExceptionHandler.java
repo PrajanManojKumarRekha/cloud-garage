@@ -55,10 +55,17 @@ public class GlobalExceptionHandler {
     return response(HttpStatus.BAD_REQUEST, "Invalid request", "Request body is not valid JSON");
   }
 
-  @ExceptionHandler({
-    MethodArgumentTypeMismatchException.class,
-    MissingRequestHeaderException.class
-  })
+  @ExceptionHandler(MissingRequestHeaderException.class)
+  ResponseEntity<ProblemDetail> handleMissingRequestHeader(
+      MissingRequestHeaderException exception) {
+    log.warn("Required request header is missing: {}", exception.getHeaderName());
+    return response(
+        HttpStatus.BAD_REQUEST,
+        "Invalid request",
+        "Required request header '" + exception.getHeaderName() + "' is missing");
+  }
+
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   ResponseEntity<ProblemDetail> handleInvalidHttpInput(Exception exception) {
     return response(
         HttpStatus.BAD_REQUEST, "Invalid request", "The request could not be processed");

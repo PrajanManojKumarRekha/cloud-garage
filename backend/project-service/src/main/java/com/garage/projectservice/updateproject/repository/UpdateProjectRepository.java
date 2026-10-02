@@ -7,5 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UpdateProjectRepository extends JpaRepository<Project, UUID> {
 
-  Optional<Project> findByProjectIdAndDeletedAtIsNull(UUID projectId);
+  Optional<Project> findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(
+      UUID projectId, UUID ownerUserId);
 }

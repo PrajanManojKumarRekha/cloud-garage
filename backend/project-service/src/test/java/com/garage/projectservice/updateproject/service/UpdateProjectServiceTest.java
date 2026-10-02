@@ -31,11 +31,13 @@ class UpdateProjectServiceTest {
   @InjectMocks private UpdateProjectService service;
 
   private UUID projectId;
+  private UUID ownerUserId;
   private Project existing;
 
   @BeforeEach
   void setUp() {
     projectId = UUID.randomUUID();
+    ownerUserId = UUID.randomUUID();
     existing = project(projectId);
   }
 
@@ -45,7 +47,7 @@ class UpdateProjectServiceTest {
     request.setName("Renamed");
     stubExistingProject();
 
-    service.update(projectId, request);
+    service.update(projectId, ownerUserId, request);
 
     assertThat(existing.getName()).isEqualTo("Renamed");
     assertThat(existing.getDescription()).isEqualTo("Project description");
@@ -59,7 +61,7 @@ class UpdateProjectServiceTest {
     request.setDescription("");
     stubExistingProject();
 
-    service.update(projectId, request);
+    service.update(projectId, ownerUserId, request);
 
     assertThat(existing.getName()).isEqualTo("Cloud Garage");
     assertThat(existing.getDescription()).isEmpty();
@@ -72,7 +74,7 @@ class UpdateProjectServiceTest {
     request.setArchitectureType("serverless");
     stubExistingProject();
 
-    service.update(projectId, request);
+    service.update(projectId, ownerUserId, request);
 
     assertThat(existing.getArchitectureType()).isEqualTo(ArchitectureType.SERVERLESS);
     assertThat(existing.getName()).isEqualTo("Cloud Garage");
@@ -86,7 +88,7 @@ class UpdateProjectServiceTest {
     request.setArchitectureType("hybrid");
     stubExistingProject();
 
-    var response = service.update(projectId, request);
+    var response = service.update(projectId, ownerUserId, request);
 
     assertThat(response.name()).isEqualTo("Renamed");
     assertThat(response.description()).isEqualTo("Updated");
@@ -95,9 +97,10 @@ class UpdateProjectServiceTest {
 
   @Test
   void throwsWhenProjectDoesNotExist() {
-    given(repository.findByProjectIdAndDeletedAtIsNull(projectId)).willReturn(Optional.empty());
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
+        .willReturn(Optional.empty());
 
-    assertThatThrownBy(() -> service.update(projectId, new UpdateProjectRequest()))
+    assertThatThrownBy(() -> service.update(projectId, ownerUserId, new UpdateProjectRequest()))
         .isInstanceOf(ProjectNotFoundException.class)
         .hasMessageContaining(projectId.toString());
     verify(repository, never()).save(any());
@@ -107,15 +110,16 @@ class UpdateProjectServiceTest {
   void rejectsInvalidArchitectureBeforeSaving() {
     UpdateProjectRequest request = new UpdateProjectRequest();
     request.setArchitectureType("invalid");
-    given(repository.findByProjectIdAndDeletedAtIsNull(projectId))
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
         .willReturn(Optional.of(existing));
 
-    assertThatIllegalArgumentException().isThrownBy(() -> service.update(projectId, request));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> service.update(projectId, ownerUserId, request));
     verify(repository, never()).save(any());
   }
 
   private void stubExistingProject() {
-    given(repository.findByProjectIdAndDeletedAtIsNull(projectId))
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
         .willReturn(Optional.of(existing));
     given(repository.save(existing)).willReturn(existing);
   }

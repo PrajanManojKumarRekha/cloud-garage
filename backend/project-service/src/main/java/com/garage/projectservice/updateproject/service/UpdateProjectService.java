@@ -20,10 +20,10 @@ public class UpdateProjectService {
   }
 
   @Transactional
-  public ProjectResponse update(UUID projectId, UpdateProjectRequest request) {
+  public ProjectResponse update(UUID projectId, UUID ownerUserId, UpdateProjectRequest request) {
     Project project =
         repository
-            .findByProjectIdAndDeletedAtIsNull(projectId)
+            .findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId)
             .orElseThrow(() -> new ProjectNotFoundException(projectId));
     project.update(
         request.isNamePresent() ? request.getName() : project.getName(),

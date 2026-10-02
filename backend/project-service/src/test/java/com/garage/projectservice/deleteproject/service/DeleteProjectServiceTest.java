@@ -29,22 +29,26 @@ class DeleteProjectServiceTest {
   @Test
   void softDeletesActiveProject() {
     UUID projectId = UUID.randomUUID();
+    UUID ownerUserId = UUID.randomUUID();
     Project project = project(projectId);
-    given(repository.findByProjectIdAndDeletedAtIsNull(projectId)).willReturn(Optional.of(project));
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
+        .willReturn(Optional.of(project));
 
-    service.delete(projectId);
+    service.delete(projectId, ownerUserId);
 
     assertThat(project.getDeletedAt()).isNotNull();
-    verify(repository).findByProjectIdAndDeletedAtIsNull(projectId);
+    verify(repository).findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId);
     verify(repository).save(project);
   }
 
   @Test
   void throwsWhenProjectDoesNotExist() {
     UUID projectId = UUID.randomUUID();
-    given(repository.findByProjectIdAndDeletedAtIsNull(projectId)).willReturn(Optional.empty());
+    UUID ownerUserId = UUID.randomUUID();
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
+        .willReturn(Optional.empty());
 
-    assertThatThrownBy(() -> service.delete(projectId))
+    assertThatThrownBy(() -> service.delete(projectId, ownerUserId))
         .isInstanceOf(ProjectNotFoundException.class)
         .hasMessageContaining(projectId.toString());
     verify(repository, never()).save(any());

@@ -67,7 +67,7 @@ class ProjectApiIT extends PostgresTestContainer {
           .isBadRequest()
           .expectBody()
           .jsonPath("$.detail")
-          .isEqualTo("The request could not be processed");
+          .isEqualTo("Required request header 'X-User-Id' is missing");
       restClient
           .post()
           .uri("/api/1/projects")
@@ -109,6 +109,7 @@ class ProjectApiIT extends PostgresTestContainer {
       restClient
           .get()
           .uri("/api/1/projects/{projectId}", project.getProjectId())
+          .header("X-User-Id", OWNER_ID.toString())
           .exchange()
           .expectStatus()
           .isOk()
@@ -122,11 +123,18 @@ class ProjectApiIT extends PostgresTestContainer {
 
     @Test
     void returnsNotFoundForUnknownAndDeletedProjects() {
-      assertGetNotFound(UUID.randomUUID());
+      assertGetNotFound(UUID.randomUUID(), OWNER_ID);
       Project deleted = persist("Deleted", "Description", ArchitectureType.MONOLITH, OWNER_ID);
       deleted.markDeleted();
       repository.saveAndFlush(deleted);
-      assertGetNotFound(deleted.getProjectId());
+      assertGetNotFound(deleted.getProjectId(), OWNER_ID);
+    }
+
+    @Test
+    void cannotRetrieveAnotherOwnersProject() {
+      Project project = persist("Private", "Description", ArchitectureType.MONOLITH, OWNER_ID);
+
+      assertGetNotFound(project.getProjectId(), SECOND_OWNER_ID);
     }
   }
 
@@ -140,6 +148,7 @@ class ProjectApiIT extends PostgresTestContainer {
       restClient
           .patch()
           .uri("/api/1/projects/{projectId}", project.getProjectId())
+          .header("X-User-Id", OWNER_ID.toString())
           .contentType(MediaType.APPLICATION_JSON)
           .body("{\"name\":\"After\"}")
           .exchange()
@@ -166,6 +175,7 @@ class ProjectApiIT extends PostgresTestContainer {
       restClient
           .patch()
           .uri("/api/1/projects/{projectId}", project.getProjectId())
+          .header("X-User-Id", OWNER_ID.toString())
           .contentType(MediaType.APPLICATION_JSON)
           .body("{\"description\":\"\"}")
           .exchange()
@@ -186,11 +196,30 @@ class ProjectApiIT extends PostgresTestContainer {
       restClient
           .patch()
           .uri("/api/1/projects/{projectId}", UUID.randomUUID())
+          .header("X-User-Id", OWNER_ID.toString())
           .contentType(MediaType.APPLICATION_JSON)
           .body("{\"name\":\"After\"}")
           .exchange()
           .expectStatus()
           .isNotFound();
+    }
+
+    @Test
+    void cannotUpdateAnotherOwnersProject() {
+      Project project = persist("Before", "Description", ArchitectureType.MONOLITH, OWNER_ID);
+
+      restClient
+          .patch()
+          .uri("/api/1/projects/{projectId}", project.getProjectId())
+          .header("X-User-Id", SECOND_OWNER_ID.toString())
+          .contentType(MediaType.APPLICATION_JSON)
+          .body("{\"name\":\"Unauthorized\"}")
+          .exchange()
+          .expectStatus()
+          .isNotFound();
+
+      assertThat(repository.findById(project.getProjectId()).orElseThrow().getName())
+          .isEqualTo("Before");
     }
   }
 
@@ -202,17 +231,26 @@ class ProjectApiIT extends PostgresTestContainer {
       Project project = persist("Garage", "Description", ArchitectureType.MONOLITH, OWNER_ID);
       UUID projectId = project.getProjectId();
 
-      restTestDelete(projectId).expectStatus().isNoContent();
+      restTestDelete(projectId, OWNER_ID).expectStatus().isNoContent();
 
       Project deleted = repository.findById(projectId).orElseThrow();
       assertThat(deleted.getDeletedAt()).isNotNull();
-      assertGetNotFound(projectId);
-      restTestDelete(projectId).expectStatus().isNotFound();
+      assertGetNotFound(projectId, OWNER_ID);
+      restTestDelete(projectId, OWNER_ID).expectStatus().isNotFound();
     }
 
     @Test
     void returnsNotFoundForUnknownProject() {
-      restTestDelete(UUID.randomUUID()).expectStatus().isNotFound();
+      restTestDelete(UUID.randomUUID(), OWNER_ID).expectStatus().isNotFound();
+    }
+
+    @Test
+    void cannotDeleteAnotherOwnersProject() {
+      Project project = persist("Private", "Description", ArchitectureType.MONOLITH, OWNER_ID);
+
+      restTestDelete(project.getProjectId(), SECOND_OWNER_ID).expectStatus().isNotFound();
+
+      assertThat(repository.findById(project.getProjectId()).orElseThrow().getDeletedAt()).isNull();
     }
   }
 
@@ -230,14 +268,15 @@ class ProjectApiIT extends PostgresTestContainer {
       restClient
           .get()
           .uri("/api/1/projects?sort=name,asc&size=10")
+          .header("X-User-Id", OWNER_ID.toString())
           .exchange()
           .expectStatus()
           .isOk()
           .expectBody()
           .jsonPath("$.content.length()")
-          .isEqualTo(2)
+          .isEqualTo(1)
           .jsonPath("$.totalElements")
-          .isEqualTo(2)
+          .isEqualTo(1)
           .jsonPath("$.page")
           .isEqualTo(0)
           .jsonPath("$.size")
@@ -251,6 +290,7 @@ class ProjectApiIT extends PostgresTestContainer {
       restClient
           .get()
           .uri("/api/1/projects")
+          .header("X-User-Id", OWNER_ID.toString())
           .exchange()
           .expectStatus()
           .isOk()
@@ -260,6 +300,7 @@ class ProjectApiIT extends PostgresTestContainer {
       restClient
           .get()
           .uri("/api/1/projects?size=0")
+          .header("X-User-Id", OWNER_ID.toString())
           .exchange()
           .expectStatus()
           .isBadRequest()
@@ -271,19 +312,22 @@ class ProjectApiIT extends PostgresTestContainer {
     }
 
     @Test
-    void storesProjectsForDifferentOwnersInTheGlobalList() {
+    void listsOnlyProjectsForSuppliedOwner() {
       createProject(OWNER_ID, "Owner A", "Description", "monolith");
       createProject(SECOND_OWNER_ID, "Owner B", "Description", "serverless");
 
       restClient
           .get()
           .uri("/api/1/projects")
+          .header("X-User-Id", OWNER_ID.toString())
           .exchange()
           .expectStatus()
           .isOk()
           .expectBody()
           .jsonPath("$.totalElements")
-          .isEqualTo(2);
+          .isEqualTo(1)
+          .jsonPath("$.content[0].name")
+          .isEqualTo("Owner A");
       assertThat(
               jdbcTemplate.queryForObject(
                   "select count(distinct owner_user_id) from projects", Integer.class))
@@ -336,6 +380,7 @@ class ProjectApiIT extends PostgresTestContainer {
     restClient
         .patch()
         .uri("/api/1/projects/{projectId}", projectId)
+        .header("X-User-Id", OWNER_ID.toString())
         .contentType(MediaType.APPLICATION_JSON)
         .body(body)
         .exchange()
@@ -343,10 +388,11 @@ class ProjectApiIT extends PostgresTestContainer {
         .isBadRequest();
   }
 
-  private void assertGetNotFound(UUID projectId) {
+  private void assertGetNotFound(UUID projectId, UUID ownerUserId) {
     restClient
         .get()
         .uri("/api/1/projects/{projectId}", projectId)
+        .header("X-User-Id", ownerUserId.toString())
         .exchange()
         .expectStatus()
         .isNotFound()
@@ -357,8 +403,12 @@ class ProjectApiIT extends PostgresTestContainer {
         .isEqualTo("about:blank");
   }
 
-  private RestTestClient.ResponseSpec restTestDelete(UUID projectId) {
-    return restClient.delete().uri("/api/1/projects/{projectId}", projectId).exchange();
+  private RestTestClient.ResponseSpec restTestDelete(UUID projectId, UUID ownerUserId) {
+    return restClient
+        .delete()
+        .uri("/api/1/projects/{projectId}", projectId)
+        .header("X-User-Id", ownerUserId.toString())
+        .exchange();
   }
 
   private static String validCreateJson() {
