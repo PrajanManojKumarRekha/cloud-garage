@@ -38,3 +38,8 @@ h1 {
 .error {
   color: var(--color-danger);
 }
+
+.success a {
+  color: inherit;
+  text-underline-offset: 3px;
+}

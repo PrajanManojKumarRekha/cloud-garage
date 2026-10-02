@@ -143,3 +143,16 @@ in others. Use the custom domain as `auth0.domain`.
   on first use as a separate chunk (about 175 kB) instead of being part of the initial bundle.
 - Nothing in the app calls `login` yet and no route requires authentication. Routes, the sign-in
   page, and sending the access token to the API are separate tickets.
+
+### Temporary project owner for local development (SCRUM-10)
+
+The development configuration supplies `mockProjectOwnerId` as
+`00000000-0000-4000-8000-000000000010`. Project creation sends it in `X-User-Id`
+through the existing `/api/**` development proxy to the gateway. Run `npm start`
+with the local Docker services running to use this configuration.
+
+All projects created this way share one test owner. This is not an authenticated
+Auth0 identity, and no Auth0 subject-to-UUID mapping is performed. The production
+configuration has no mock owner, and the client rejects creation in production
+even if a mock ID is accidentally configured. Replace this temporary behavior
+with the team's agreed user identity contract when it is available.

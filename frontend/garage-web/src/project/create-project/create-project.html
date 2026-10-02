@@ -5,7 +5,10 @@
   </header>
 
   @if (createdProject(); as project) {
-    <p class="success" role="status">“{{ project.name }}” was created successfully.</p>
+    <p class="success" role="status">
+      “{{ project.name }}” was created successfully.
+      <a [routerLink]="['/projects', project.id]">View project</a>
+    </p>
   }
 
   @if (error(); as message) {

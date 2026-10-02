@@ -37,4 +37,11 @@ describe('CreateProjectPage', () => {
 
     expect(dispatch).toHaveBeenCalledWith(createProjectActions.createRequested({ draft }));
   });
+
+  it('resets previous submission state when the page opens', () => {
+    const dispatch = vi.spyOn(store, 'dispatch');
+    const fixture = TestBed.createComponent(CreateProjectPage);
+    fixture.detectChanges();
+    expect(dispatch).toHaveBeenCalledWith(createProjectActions.reset());
+  });
 });
