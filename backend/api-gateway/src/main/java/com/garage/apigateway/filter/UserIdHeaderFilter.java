@@ -1,5 +1,6 @@
 package com.garage.apigateway.filter;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -15,16 +16,26 @@ public class UserIdHeaderFilter implements GlobalFilter, Ordered {
 
   public static final String USER_ID_HEADER = "X-User-Id";
 
+  private final String overrideUserId;
+
+  public UserIdHeaderFilter(@Value("${garage.identity.override-user-id:}") String overrideUserId) {
+    this.overrideUserId = overrideUserId;
+  }
+
   @Override
   public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
     return exchange
         .getPrincipal()
         .filter(JwtAuthenticationToken.class::isInstance)
         .cast(JwtAuthenticationToken.class)
-        .map(authentication -> authentication.getToken().getSubject())
-        .filter(subject -> subject != null && !subject.isBlank())
+        .map(authentication -> resolveUserId(authentication.getToken().getSubject()))
+        .filter(userId -> userId != null && !userId.isBlank())
         .defaultIfEmpty("")
-        .flatMap(subject -> forward(exchange, chain, subject));
+        .flatMap(userId -> forward(exchange, chain, userId));
+  }
+
+  private String resolveUserId(String authenticatedUserId) {
+    return overrideUserId.isBlank() ? authenticatedUserId : overrideUserId;
   }
 
   private Mono<Void> forward(
@@ -41,6 +52,7 @@ public class UserIdHeaderFilter implements GlobalFilter, Ordered {
                   }
                 })
             .build();
+
     return chain.filter(exchange.mutate().request(request).build());
   }
 
