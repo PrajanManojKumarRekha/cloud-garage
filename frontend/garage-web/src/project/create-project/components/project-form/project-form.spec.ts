@@ -44,6 +44,40 @@ describe('ProjectForm', () => {
       architectureType: 'unknown',
     });
   });
+  it('accepts text at the maximum allowed lengths', () => {
+    const { form, emit } = setup();
+
+    const name = 'a'.repeat(80);
+    const description = 'b'.repeat(500);
+
+    form.projectForm.setValue({
+      name,
+      description,
+      architectureType: 'monolith',
+    });
+
+    form.submit();
+
+    expect(emit).toHaveBeenCalledWith({
+      name,
+      description,
+      architectureType: 'monolith',
+    });
+  });
+  it('requires an architecture type before submitting', () => {
+    const { form, emit } = setup();
+
+    form.projectForm.setValue({
+      name: 'Garage',
+      description: 'Cloud diagnostics',
+      architectureType: '',
+    });
+
+    form.submit();
+
+    expect(form.projectForm.controls.architectureType.hasError('required')).toBe(true);
+    expect(emit).not.toHaveBeenCalled();
+  });
   it('prevents submission while a request is in progress', () => {
     const { fixture, form, emit } = setup();
     form.projectForm.setValue({
