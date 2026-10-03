@@ -3,9 +3,8 @@ export const environment = {
   // Temporary project owner until the user identity contract is implemented.
   mockProjectOwnerId: '00000000-0000-4000-8000-000000000010' as string | null,
   auth0: {
-    domain: 'TODO_TENANT.eu.auth0.com',
-    clientId: 'TODO_CLIENT_ID',
-    audience: 'TODO_API_IDENTIFIER', // remove if no API was created
-    connection: 'Username-Password-Authentication',
+    domain: 'dev-o6bi0egy5euafjnh.us.auth0.com',
+    clientId: 'fAJFG3JhyzLeixmd6xbnPW9L05E4x83g',
+    audience: 'https://garage-project-service',
   },
 };
