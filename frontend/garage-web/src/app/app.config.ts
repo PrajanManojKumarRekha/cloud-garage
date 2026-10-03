@@ -10,6 +10,7 @@ import { provideRouter, withInMemoryScrolling, withNavigationErrorHandler } from
 import { provideEffects } from '@ngrx/effects';
 import { provideStore } from '@ngrx/store';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
+import { authHttpInterceptorFn } from '@auth0/auth0-angular';
 
 import { provideGarageAuth } from '../core/auth/auth.providers';
 import { HttpProjectApiClient } from '../project/shared/http-project-api-client';
@@ -30,7 +31,10 @@ export const appConfig: ApplicationConfig = {
         inject(AppNotice).show('We couldn’t open that page. Check your connection, then reload.');
       }),
     ),
-    provideHttpClient(withFetch(), withInterceptors([httpFailureInterceptor])),
+    provideHttpClient(
+      withFetch(),
+      withInterceptors([authHttpInterceptorFn, httpFailureInterceptor]),
+    ),
     provideGarageAuth(),
     // Feature reducers are registered close to their routes; this initializes the root store.
     provideStore(),

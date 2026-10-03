@@ -16,5 +16,10 @@ export function provideGarageAuth(): EnvironmentProviders {
     // Survives a page refresh so a reload does not bounce the user back to Auth0.
     cacheLocation: 'localstorage',
     useRefreshTokens: true,
+    // Scopes token-attaching to our own gateway; authHttpInterceptorFn in app.config.ts
+    // is what actually applies this list to outgoing requests.
+    httpInterceptor: {
+      allowedList: ['/api/*'],
+    },
   });
 }
