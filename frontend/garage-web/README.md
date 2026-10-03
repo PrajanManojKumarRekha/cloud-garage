@@ -139,12 +139,13 @@ in others. Use the custom domain as `auth0.domain`.
 
 ### Behavior to know
 
-- Tokens are kept in memory only. After a page reload the session is recovered with `checkSession`;
-  if Auth0 is unreachable or the session cookie is unavailable the user is treated as signed out.
-- Session recovery starts at app startup and does not delay the first render. `auth0-js` is loaded
-  on first use as a separate chunk (about 175 kB) instead of being part of the initial bundle.
-- Nothing in the app calls `login` yet and no route requires authentication. Routes, the sign-in
-  page, and sending the access token to the API are separate tickets.
+- The session is cached in `localStorage` with refresh tokens (`cacheLocation: 'localstorage'`,
+  `useRefreshTokens: true` in `src/core/auth/auth.providers.ts`), so a page reload keeps the user
+  signed in instead of bouncing them to the sign-in page.
+- `/projects` and every route under it require authentication. `authenticatedGuard`
+  (`src/core/auth/authenticated.guard.ts`) sends a signed-out visitor to `/login` with a
+  `returnUrl` query parameter, and the sign-in page returns them there after Auth0 redirects
+  back. Routes outside `/projects` stay public, including `/user/register`.
 
 ### Temporary project owner for local development (SCRUM-10)
 

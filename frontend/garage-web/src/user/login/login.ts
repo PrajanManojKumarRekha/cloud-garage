@@ -1,9 +1,9 @@
 import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '@auth0/auth0-angular';
 
-const POST_LOGIN_ROUTE = '/projects';
+const DEFAULT_POST_LOGIN_ROUTE = '/projects';
 
 @Component({
   selector: 'app-login-page',
@@ -13,6 +13,7 @@ const POST_LOGIN_ROUTE = '/projects';
 })
 export class LoginPage {
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
 
   // The application runs zoneless, so Auth0's observables are bridged into signals.
   protected readonly isLoading = toSignal(this.auth.isLoading$, { initialValue: true });
@@ -22,13 +23,24 @@ export class LoginPage {
   protected readonly user = toSignal(this.auth.user$, { initialValue: null });
   protected readonly error = toSignal(this.auth.error$, { initialValue: null });
 
+  /**
+   * Where the guard was taking the visitor before sign-in interrupted them. Only in-app paths are
+   * accepted, so a crafted `returnUrl` cannot turn the sign-in link into an off-site redirect.
+   */
+  private postLoginTarget(): string {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    return returnUrl?.startsWith('/') && !returnUrl.startsWith('//')
+      ? returnUrl
+      : DEFAULT_POST_LOGIN_ROUTE;
+  }
+
   signIn(): void {
-    this.auth.loginWithRedirect({ appState: { target: POST_LOGIN_ROUTE } });
+    this.auth.loginWithRedirect({ appState: { target: this.postLoginTarget() } });
   }
 
   signUp(): void {
     this.auth.loginWithRedirect({
-      appState: { target: POST_LOGIN_ROUTE },
+      appState: { target: this.postLoginTarget() },
       authorizationParams: { screen_hint: 'signup' },
     });
   }

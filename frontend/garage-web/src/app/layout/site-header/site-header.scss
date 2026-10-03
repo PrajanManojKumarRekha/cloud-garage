@@ -177,6 +177,21 @@ nav span {
   color: #cfadf8;
 }
 
+/* Matches .profile-link, but as a button because signing out is an action, not navigation. */
+.sign-out {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: #bbb5c2;
+  cursor: pointer;
+}
+
+.sign-out:hover {
+  color: #cfadf8;
+}
+
 .menu-toggle,
 .mobile-profile-link {
   display: none;
