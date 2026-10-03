@@ -4,13 +4,15 @@ import {
   ErrorHandler,
   inject,
   isDevMode,
+  provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+
 import { provideRouter, withInMemoryScrolling, withNavigationErrorHandler } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideStore } from '@ngrx/store';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
-import { authHttpInterceptorFn } from '@auth0/auth0-angular';
+import { AuthService, authHttpInterceptorFn } from '@auth0/auth0-angular';
 
 import { provideGarageAuth } from '../core/auth/auth.providers';
 import { HttpProjectApiClient } from '../project/shared/http-project-api-client';
@@ -36,6 +38,9 @@ export const appConfig: ApplicationConfig = {
       withInterceptors([authHttpInterceptorFn, httpFailureInterceptor]),
     ),
     provideGarageAuth(),
+    provideAppInitializer(() => {
+    inject(AuthService);
+      }),
     // Feature reducers are registered close to their routes; this initializes the root store.
     provideStore(),
     provideEffects(),
