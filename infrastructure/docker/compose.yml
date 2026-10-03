@@ -11,6 +11,8 @@ services:
       PROJECT_SERVICE_URI: http://project-service:8080
       SPRING_DATA_REDIS_HOST: gateway-redis
       SPRING_DATA_REDIS_PORT: 6379
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
     ports:
       - "8080:8080"
     depends_on:
