@@ -59,13 +59,15 @@
         (click)="closeMenu()"
         >Product <span>⌄</span></a
       >
-      <a
-        routerLink="/projects"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        (click)="closeMenu()"
-        >Projects</a
-      >
+      @if (isAuthenticated()) {
+        <a
+          routerLink="/projects"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
+          >Projects</a
+        >
+      }
       <a
         routerLink="/"
         fragment="about"
@@ -75,30 +77,39 @@
         (click)="closeMenu()"
         >About</a
       >
-      <a
-        class="mobile-profile-link"
-        routerLink="/user/profile"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        (click)="closeMenu()"
-        >Profile</a
-      >
+      @if (isAuthenticated()) {
+        <a
+          class="mobile-profile-link"
+          routerLink="/user/profile"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
+          >Profile</a
+        >
+      }
     </nav>
     <div class="header-actions">
-      <a
-        class="profile-link"
-        routerLink="/user/profile"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        >Profile</a
-      >
-      <a
-        class="dashboard-link"
-        routerLink="/projects"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        >Dashboard <span>↗</span></a
-      >
+      @if (isAuthenticated()) {
+        <a
+          class="profile-link"
+          routerLink="/user/profile"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >Profile</a
+        >
+        <a
+          class="dashboard-link"
+          routerLink="/projects"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >Dashboard <span>↗</span></a
+        >
+        <button class="sign-out" type="button" (click)="signOut()">Sign out</button>
+      } @else {
+        <a class="dashboard-link" routerLink="/login" routerLinkActive="active"
+          >Sign in <span>↗</span></a
+        >
+      }
     </div>
   </div>
 </header>
