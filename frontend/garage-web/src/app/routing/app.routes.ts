@@ -4,6 +4,7 @@ import { provideState } from '@ngrx/store';
 import { registerUserFeature } from '../../user/store/register-user/register-user.reducer';
 import { userPreferencesFeature } from '../../user/store/user-preferences/user-preferences.reducer';
 import { userProfileFeature } from '../../user/store/user-profile/user-profile.reducer';
+import { authenticatedGuard } from '../../core/auth/authenticated.guard';
 
 export const routes: Routes = [
   {
@@ -14,6 +15,7 @@ export const routes: Routes = [
   },
   {
     path: 'projects',
+    canActivate: [authenticatedGuard],
     loadChildren: () =>
       import('../../project/project.routes').then((routes) => routes.PROJECT_ROUTES),
   },
