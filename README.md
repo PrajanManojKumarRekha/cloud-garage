@@ -26,6 +26,8 @@ Our team consists of:
 - Komal Adhikari
 - Himson Chapagain
 
+
+
 ### What are we creating?
 
 We are creating **Garage**, a diagnostic platform that helps developers identify and understand bottlenecks in distributed and microservice-based applications.
@@ -62,9 +64,13 @@ By doing so, Garage aims to:
 - Improve application performance and reliability
 - Provide a better experience for the users of those applications
 
+
+
 ### Vision Statement
 
 > **Team Jawa is building Garage, a diagnostic platform for distributed and cloud-based systems that helps developers identify bottlenecks, understand their system-wide effects, and make informed improvements so they can build faster, more scalable, and more reliable applications.**
+
+
 
 ## General Info
 
@@ -103,16 +109,22 @@ Different backend components may use different languages when appropriate becaus
 - **MongoDB** — Flexible or semi-structured application and project information
 - **MongoDB Atlas Vector Search** — Vector-based storage and retrieval used for AI-related context and retrieval
 
+
+
 ### Cloud and Deployment
 
 - **Microsoft Azure** — Cloud provider
 - **Kubernetes** — Container orchestration
 - **Minikube** — Local Kubernetes development and testing
 
+
+
 ### Authentication
 
 - **Auth0** — Authentication service
 - **OAuth** — Authentication and authorization flow used by the application
+
+
 
 ### AI and LLM Technologies
 
@@ -129,6 +141,8 @@ The team has discussed using multiple LLM providers so that another provider can
 - **Git** — Version control
 - **Bitbucket** — Team source-code repository
 - **Jira** — Project and sprint management
+
+
 
 ## Features
 
@@ -266,3 +280,58 @@ Allows a user to link a GitHub repository to a Garage project through the GitHub
 **Who or what uses it:**
 
 Developers use this feature when they want Garage to analyze information from a repository connected to one of their projects.
+
+# Sprint 1 🏃 (Sep 21st - Oct 2nd)
+
+Sprint 1 focused on laying the foundation for the application architecture, including:
+
+- Building the initial frontend interface
+- Creating the API Gateway with basic authentication and routing
+- Establishing the Project Service foundation
+- Implementing basic project CRUD functionality
+
+![Sprint 1](assets/sprint-1.png)
+
+# Contributions
+
+Trey: “Developed the initial Project Service with a basic API for creating and managing projects within the application.”
+
+### Jira Task [SCRUM-60](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-60): [Add Jira Task Title]
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-60](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-60)
+- Pull Request Link: No Pull Request
+
+### Jira Task [SCRUM-62](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-62): Implement Project CRUD Operations
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-62](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-62)
+- Pull Request Link: [https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/2](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/2)
+
+### Jira Task [SCRUM-63](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-63): Add Validation and Error Handling
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-63](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-63)
+- Pull Request Link: No Pull Request
+
+### Jira Task [SCRUM-64](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-64): Add Project Service Testing
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-64](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-64)
+- Pull Request Link: [https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/14](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/14)
+
+### Jira Task [SCRUM-80](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-80): [Add Jira Task Title]
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-80](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-80)
+- Pull Request Link: [https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/18](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/18)
+
+# Sprint 2 plan
+
+Sprint 2 will focus on collecting the remaining project and user metadata needed by Garage and laying the foundation for asynchronous AI-powered diagnosis.
+
+The main areas are:
+
+- Frontend product and setup flows
+- Project Service expansion (Adding more api endpoints for gathering information about clients projects and sharing the information with other services)
+- Repository OAuth integrations
+- User Service creation
+- Diagnosis Service foundation
+- Azure Service Bus worker flow
+- Local vs production credential handling
+
