@@ -294,12 +294,12 @@ Sprint 1 focused on laying the foundation for the application architecture, incl
 
 # Contributions
 
-Trey: “Developed the initial Project Service with a basic API for creating and managing projects within the application.”
+## Trey: “Developed the initial Project Service with a basic API for creating and managing projects within the application.”
 
 ### Jira Task [SCRUM-60](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-60): Initialize Project Service Repository and Scaffold Framework
 
 - Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-60](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-60)
-- Pull Request Link: No Pull Request
+- Commit Link: [85b2f55](https://bitbucket.org/cs3398-jawa-f26/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/85b2f5595dc7d22eeb255d01b994ce827eb02054)
 
 ### Jira Task [SCRUM-62](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-62): Implement CRUD REST Endpoints for Project Management
 
@@ -309,7 +309,7 @@ Trey: “Developed the initial Project Service with a basic API for creating and
 ### Jira Task [SCRUM-63](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-63): Implement Data Validation and Error Handling
 
 - Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-63](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-63)
-- Pull Request Link: No Pull Request
+- Commit Link: [9392cf8](https://bitbucket.org/cs3398-jawa-f26/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/9392cf8116fcdc31d748af15c5b055312fba113e)
 
 ### Jira Task [SCRUM-64](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-64): Write Unit and Integration Tests for Project Service
 
@@ -321,7 +321,7 @@ Trey: “Developed the initial Project Service with a basic API for creating and
 - Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-80](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-80)
 - Pull Request Link: [https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/18](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/18)
 
-Komal: “Set up the Angular frontend, configured NgRx state management, implemented the application layout and routing, and developed authentication and security middleware.”
+## Komal: “Set up the Angular frontend, configured NgRx state management, implemented the application layout and routing, and developed authentication and security middleware.”
 
 ### Jira Task [SCRUM-66](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-66?atlOrigin=eyJpIjoiYjFhOWM1NjRiNTIwNGM5Mzk5MWNiODNhZDVlMjA4MGYiLCJwIjoiaiJ9): Setup Angular Application
 
@@ -353,7 +353,7 @@ Komal: “Set up the Angular frontend, configured NgRx state management, impleme
 - Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-56?atlOrigin=eyJpIjoiYzE1OTYxNGIxYTNiNGFjOTlhYzI4ZWU4NWUwZDAyZjUiLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-56?atlOrigin=eyJpIjoiYzE1OTYxNGIxYTNiNGFjOTlhYzI4ZWU4NWUwZDAyZjUiLCJwIjoiaiJ9)
 - Pull Request Link: [https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/22](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/22)
 
-Prajan: “Initialized the API Gateway, defined the Project Service database schema and data models, and built the Auth0 authentication flow for the frontend, including login and attaching the access token to gateway requests.”
+## Prajan: “Initialized the API Gateway, defined the Project Service database schema and data models, and built the Auth0 authentication flow for the frontend, including login and attaching the access token to gateway requests.”
 
 ### Jira Task [SCRUM-54](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-54): Initialize API Gateway Framework and Base Configuration
 
