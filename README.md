@@ -358,7 +358,7 @@ Prajan: “Initialized the API Gateway, defined the Project Service database sch
 ### Jira Task [SCRUM-54](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-54): Initialize API Gateway Framework and Base Configuration
 
 - Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-54](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-54)
-- Pull Request Link: No Pull Request
+- Commits Link: https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/d8aabcb5597fa249699d60fc1b3b33ab43ea0bd0
 
 ### Jira Task [SCRUM-61](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-61): Define Database Schema and Data Models for Projects
 
