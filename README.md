@@ -321,6 +321,46 @@ Trey: “Developed the initial Project Service with a basic API for creating and
 - Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-80](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-80)
 - Pull Request Link: [https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/18](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/18)
 
+Komal: “Set up the Angular frontend, configured NgRx state management, implemented the application layout and routing, and developed authentication and security middleware.”
+
+### Jira Task [SCRUM-66](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-66?atlOrigin=eyJpIjoiYjFhOWM1NjRiNTIwNGM5Mzk5MWNiODNhZDVlMjA4MGYiLCJwIjoiaiJ9): Setup Angular Application
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-66?atlOrigin=eyJpIjoiYjFhOWM1NjRiNTIwNGM5Mzk5MWNiODNhZDVlMjA4MGYiLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-66?atlOrigin=eyJpIjoiYjFhOWM1NjRiNTIwNGM5Mzk5MWNiODNhZDVlMjA4MGYiLCJwIjoiaiJ9)
+- Branch Link: [https://bitbucket.org/cs3398-jawa-f26/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/branch/feature/SCRUM-66-setup-angular-application](https://bitbucket.org/cs3398-jawa-f26/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/branch/feature/SCRUM-66-setup-angular-application)
+
+### Jira Task [SCRUM-77](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-77?atlOrigin=eyJpIjoiZTdkMGIxMjg4OTY0NGQxMDhkOWRkNjYwN2NhZGU3MWQiLCJwIjoiaiJ9): Research About NgRx State Management Tool
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-77?atlOrigin=eyJpIjoiZTdkMGIxMjg4OTY0NGQxMDhkOWRkNjYwN2NhZGU3MWQiLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-77?atlOrigin=eyJpIjoiZTdkMGIxMjg4OTY0NGQxMDhkOWRkNjYwN2NhZGU3MWQiLCJwIjoiaiJ9)
+- Pull Request Link: No Pull Request
+
+### Jira Task [SCRUM-68](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-68?atlOrigin=eyJpIjoiYmJmN2I1Y2JlN2VlNDI2NDlhYTJlMWVjZjFiYjUyYzQiLCJwIjoiaiJ9): Configure NgRx State Management for Projects
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-68?atlOrigin=eyJpIjoiYmJmN2I1Y2JlN2VlNDI2NDlhYTJlMWVjZjFiYjUyYzQiLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-68?atlOrigin=eyJpIjoiYmJmN2I1Y2JlN2VlNDI2NDlhYTJlMWVjZjFiYjUyYzQiLCJwIjoiaiJ9)
+- Pull Request Link: [https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/3](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/3)
+
+### Jira Task [SCRUM-67](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-67?atlOrigin=eyJpIjoiMzE0YjQ3MTdlNjI0NDkxZjgxOWRjN2YxZTE2MDcwYzciLCJwIjoiaiJ9): Implement the Application Layout, Navigation, and Routing
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-67?atlOrigin=eyJpIjoiMzE0YjQ3MTdlNjI0NDkxZjgxOWRjN2YxZTE2MDcwYzciLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-67?atlOrigin=eyJpIjoiMzE0YjQ3MTdlNjI0NDkxZjgxOWRjN2YxZTE2MDcwYzciLCJwIjoiaiJ9)
+- Pull Request Link: [https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/8](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/8)
+
+### Jira Task [SCRUM-78](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-78?atlOrigin=eyJpIjoiOGZkZmUzNmMwYzYxNDJmYTgwNmZhNzI0MjMxM2E2MDEiLCJwIjoiaiJ9): Study About Authentication and Rate Limiting
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-78?atlOrigin=eyJpIjoiOGZkZmUzNmMwYzYxNDJmYTgwNmZhNzI0MjMxM2E2MDEiLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-78?atlOrigin=eyJpIjoiOGZkZmUzNmMwYzYxNDJmYTgwNmZhNzI0MjMxM2E2MDEiLCJwIjoiaiJ9)
+- Pull Request Link: No Pull Request
+
+### Jira Task [SCRUM-27](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-56?atlOrigin=eyJpIjoiYzE1OTYxNGIxYTNiNGFjOTlhYzI4ZWU4NWUwZDAyZjUiLCJwIjoiaiJ9): Develop Authentication and Security Middleware
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-56?atlOrigin=eyJpIjoiYzE1OTYxNGIxYTNiNGFjOTlhYzI4ZWU4NWUwZDAyZjUiLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-56?atlOrigin=eyJpIjoiYzE1OTYxNGIxYTNiNGFjOTlhYzI4ZWU4NWUwZDAyZjUiLCJwIjoiaiJ9)
+- Pull Request Link: [https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/22](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/22)
+
+
+
+
+
+
+
+
+
 # Sprint 2 plan
 
 Sprint 2 will focus on collecting the remaining project and user metadata needed by Garage and laying the foundation for asynchronous AI-powered diagnosis.
