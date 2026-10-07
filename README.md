@@ -380,27 +380,43 @@ Sprint 1 focused on laying the foundation for the application architecture, incl
 - Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-76](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-76)
 - Pull Request Link: [https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/20](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/20)
 
-## Himson: “Created login/logout UI, Added loading and error handling across the interface, Implemented Rverse Proxy and Request Routing Logic, Protected authenticated frontend routes.”
+## Mohit: “Implemented API Gateway CORS and Redis-backed rate limiting, centralized gateway logging and error handling, project form validation tests, and frontend/backend integration.”
 
-### Jira Task [SCRUM-74](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-74): Create Login/Logout UI
+### Jira Task [SCRUM-57](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-57): Configure CORS and Rate Limiting
 
-- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-74](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-74)
-- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/15](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/15)
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-57](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-57)
+- Branch: `feature/SCRUM-57-cors-rate-limiting`
+- Pull Request Link: [PR #5](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/5)
+- Commit: [d05a3e4 - Configure global CORS policy for frontend clients](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/d05a3e4)
+- Commit: [678b2b5 - Add Redis-backed rate limiting to API Gateway](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/678b2b5)
+- Commit: [0002b98 - Add Kubernetes Redis support for Gateway rate limiting](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0002b98)
+- Commit: [86384bd - Document CORS and Redis rate limiting](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/86384bd)
+- Additional Fix Branch: `fix/SCRUM-57-gateway-foundation-blockers`
+- Additional Fix Pull Request: [PR #4](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/4)
+- Commit: [0a82c86 - Align Spring Cloud with Spring Boot 4.1.1](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0a82c86)
+- Commit: [b6db274 - Fix API Gateway route configuration loading](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/b6db274)
 
-### Jira Task [SCRUM-55](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-55): Implement Rverse Proxy and Request Routing Logic
+### Jira Task [SCRUM-58](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-58): Centralized Logging and Error Handling
 
-- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-55](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-55)
-- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/6](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/6)
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-58](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-58)
+- Branch: `feature/SCRUM-58-centralized-logging-error-handling`
+- Pull Request Link: [PR #13](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/13)
+- Commit: [364fa18 - Add correlated upstream failure logging](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/364fa18)
+- Commit: [61418fd - Add standardized unexpected Gateway error handling](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/61418fd)
 
-### Jira Task [SCRUM-71](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-71): Adding loading and error handling across the interface
+### Jira Task [SCRUM-12](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-12): Project Form Unit Tests
 
-- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-71](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-71)
-- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/17](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/17)
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-12](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-12)
+- Branch: `feature/SCRUM-12-project-form-unit-tests`
+- Pull Request Link: [PR #21](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/21)
+- Commit: [5ddbbda - Add project form validation unit tests](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5ddbbda)
 
-### Jira Task [SCRUM-75](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-75): Protect authenticated frontend routes
+### Jira Task [SCRUM-72](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-72): Test and Integrate Frontend with Backend
 
-- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-75](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-75)
-- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/23](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/23)
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-72](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-72)
+- Branch: `feature/SCRUM-72-test-integrate-backend`
+- Pull Request Link: [PR #24](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/24)
+- Commit: [61625b6 - Integrate frontend with Project Service](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/61625b6)
 
 
 
@@ -422,7 +438,6 @@ The main areas are:
 - Expand the Project Service with additional APIs for collecting and managing client project metadata.
 - Add support for project repositories, components, and client database information.
 - Create aggregate endpoints for loading complete project details and providing project context to other services.
-- Implement secure credential handling for repository integrations using environment-specific storage.
 ### Komal
 - Design the User Service metadata schema with an internal UUID, Auth0 `sub`, username, email, connection and identity metadata, and optional first and last names editable through Profile Settings.
 - Implement user CRUD endpoints for creating, retrieving, updating, and deleting users.
@@ -434,3 +449,10 @@ The main areas are:
 - Implement endpoints to start a diagnosis for a project, check its status, retrieve its results, and list a project's diagnosis history.
 - Build the analysis pipeline that loads project context from the Project Service, sends it to an LLM through a provider-agnostic interface, and parses the response into structured bottleneck findings.
 - Add a follow-up conversation endpoint so users can question a diagnosis finding, answered from the stored evidence, with tests that use a mocked LLM.
+### Mohit
+- Implement the repository integration layer for connecting Garage projects to external source-control providers.
+- Create a `CredentialStore` abstraction for securely storing and retrieving repository OAuth credentials.
+- Implement development credential storage using Kubernetes Secrets.
+- Implement GitHub and Bitbucket OAuth authorization flows and repository discovery.
+- Add integration and failure-case tests for repository authentication and credential handling.
+- If time permits, extend repository integrations to Azure Repos and implement Azure Key Vault credential storage for production.
