@@ -443,6 +443,29 @@ Sprint 1 focused on laying the foundation for the application architecture, incl
 
 
 
+## Kripa: “Developed the frontend project dashboard and details pages, designed the project creation form, and connected project workflows to the backend API.”
+
+### Jira Task [SCRUM-69](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-69): Implement the API service for gateway communication
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-69](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-69)
+- Commit Link: [61ebeaf](https://bitbucket.org/cs3398-jawa-f26/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/61ebeaf7de57584cab26dbb92e4d57014ad889ad)
+
+### Jira Task [SCRUM-70](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-70): Build the project pages
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-70](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-70)
+- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/7](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/7)
+- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/10](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/10)
+
+### Jira Task [SCRUM-7](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-7): Design project creation form
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-7](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-7)
+- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/12](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/12)
+
+### Jira Task [SCRUM-10](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-10): Connect frontend form to backend API
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-10](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-10)
+- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/16](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/16)
+
 # Sprint 2 plan
 
 Sprint 2 will focus on collecting the remaining project and user metadata needed by Garage and laying the foundation for asynchronous AI-powered diagnosis.
