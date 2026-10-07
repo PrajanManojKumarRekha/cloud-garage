@@ -375,3 +375,9 @@ The main areas are:
 - Azure Service Bus worker flow
 - Local vs production credential handling
 
+### Komal
+- Design the User Service metadata schema with an internal UUID, Auth0 `sub`, username, email, connection and identity metadata, and optional first and last names editable through Profile Settings.
+- Implement user CRUD endpoints for creating, retrieving, updating, and deleting users.
+- Add an internal User Service endpoint that resolves an Auth0 `sub` to the corresponding Garage UUID.
+- Update the API Gateway to validate every JWT, extract the Auth0 `sub`, resolve and cache only the `auth0_sub` to internal UUID mapping in Redis, attach the UUID as `X-User-Id`, and forward the request to downstream services.
+
