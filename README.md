@@ -479,3 +479,12 @@ The main areas are:
 - Implement GitHub and Bitbucket OAuth authorization flows and repository discovery.
 - Add integration and failure-case tests for repository authentication and credential handling.
 - If time permits, extend repository integrations to Azure Repos and implement Azure Key Vault credential storage for production.
+### Himson
+- Implement the Diagnosis Service API as the boundary between the frontend, the diagnosis/job database, and Azure Service Bus.
+- Define the diagnosis and diagnosis job schemas, including persistent job state (`QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, `FAILED`).
+- Implement diagnosis create/read APIs and status retrieval endpoints.
+- Create diagnosis and job records on request and publish jobs to Azure Service Bus.
+- Define the shared Service Bus message contract (`jobId`, `diagnosisId`, `projectId`) with the Diagnosis Worker owner.
+- Implement job state management and valid state transitions as the worker reports progress.
+- Add page-specific WebSocket updates so the frontend receives live diagnosis status changes.
+- Add integration and failure-case tests for job creation, message publishing, and state transitions.
