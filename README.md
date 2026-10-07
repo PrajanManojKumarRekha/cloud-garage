@@ -511,3 +511,11 @@ The main areas are:
 - Implement job state management and valid state transitions as the worker reports progress.
 - Add page-specific WebSocket updates so the frontend receives live diagnosis status changes.
 - Add integration and failure-case tests for job creation, message publishing, and state transitions.
+
+
+### Kripa
+- Develop backend integration tests for Project Service metadata APIs, covering data persistence, input validation, and project ownership restrictions.
+- Verify that the project details and diagnosis context endpoints return consistent metadata for frontend and diagnosis workflows.
+- Build the frontend client database configuration interface and connect it to the Project Service APIs.
+- Extend the project overview to display available component, repository, and database metadata, including loading, empty, and error states.
+- Add frontend tests for configuration submissions and project metadata display, and coordinate API integration with Trey.
