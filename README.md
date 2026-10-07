@@ -419,6 +419,29 @@ Sprint 1 focused on laying the foundation for the application architecture, incl
 - Commit: [61625b6 - Integrate frontend with Project Service](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/61625b6)
 
 
+## Himson: “Created login/logout UI, Added loading and error handling across the interface, Implemented Rverse Proxy and Request Routing Logic, Protected authenticated frontend routes.”
+
+### Jira Task [SCRUM-74](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-74): Create Login/Logout UI
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-74](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-74)
+- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/15](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/15)
+
+### Jira Task [SCRUM-55](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-55): Implement Rverse Proxy and Request Routing Logic
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-55](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-55)
+- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/6](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/6)
+
+### Jira Task [SCRUM-71](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-71): Adding loading and error handling across the interface
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-71](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-71)
+- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/17](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/17)
+
+### Jira Task [SCRUM-75](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-75): Protect authenticated frontend routes
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-75](https://cs3398-jawa-f26.atlassian.net/jira/software/projects/SCRUM/boards/1?filter=&groupBy=assignee&selectedIssue=SCRUM-75)
+- Pull Request Link: [https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/23](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/23)
+
+
 
 # Sprint 2 plan
 
