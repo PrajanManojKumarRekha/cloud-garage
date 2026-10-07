@@ -406,4 +406,9 @@ The main areas are:
 - Implement user CRUD endpoints for creating, retrieving, updating, and deleting users.
 - Add an internal User Service endpoint that resolves an Auth0 `sub` to the corresponding Garage UUID.
 - Update the API Gateway to validate every JWT, extract the Auth0 `sub`, resolve and cache only the `auth0_sub` to internal UUID mapping in Redis, attach the UUID as `X-User-Id`, and forward the request to downstream services.
-
+### Prajan
+- Create the Diagnosis Service as a standalone service with health endpoints, environment configuration, a Docker setup, and an API Gateway route.
+- Design the Diagnosis Service data model for diagnosis runs and findings, including each bottleneck's severity, affected component, evidence, and recommendation.
+- Implement endpoints to start a diagnosis for a project, check its status, retrieve its results, and list a project's diagnosis history.
+- Build the analysis pipeline that loads project context from the Project Service, sends it to an LLM through a provider-agnostic interface, and parses the response into structured bottleneck findings.
+- Add a follow-up conversation endpoint so users can question a diagnosis finding, answered from the stored evidence, with tests that use a mocked LLM.
