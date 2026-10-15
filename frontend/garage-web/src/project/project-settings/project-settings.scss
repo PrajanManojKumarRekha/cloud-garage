@@ -1,0 +1,22 @@
+:host {
+  display: block;
+}
+
+.placeholder {
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: 1rem;
+  max-width: 52rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
+}
+
+p {
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  margin: 0;
+}
