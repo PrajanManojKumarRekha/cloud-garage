@@ -56,17 +56,7 @@ describe('application routes', () => {
             ),
             createProject: vi.fn(),
             getProjectById: vi.fn().mockReturnValue(of(project)),
-            getProjectContext: vi.fn().mockReturnValue(
-              of({
-                project,
-                repositories: [],
-                components: [],
-                relationships: [],
-                environments: [],
-                integrations: [],
-                databaseMetadata: [],
-              }),
-            ),
+            getProjectContext: vi.fn(),
           },
         },
       ],
@@ -133,6 +123,7 @@ describe('application routes', () => {
     await harness.navigateByUrl(`/projects/${projectId}`);
 
     expect(TestBed.inject(ProjectService).getProjectById).toHaveBeenCalledWith(projectId);
+    expect(TestBed.inject(ProjectService).getProjectContext).not.toHaveBeenCalled();
     expect(TestBed.inject(Title).getTitle()).toBe('Project details | Garage');
   });
 

@@ -1,16 +1,7 @@
-import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { BehaviorSubject } from 'rxjs';
-import {
-  ProjectContextResponse,
-  RepositoryDto,
-} from '../../shared/data-access/project/project.types';
-import { projectContextActions } from '../store/project-context/project-context.actions';
-import {
-  initialProjectContextState,
-  ProjectContextState,
-} from '../store/project-context/project-context.reducer';
 import { projectDetailsActions as actions } from '../store/project-details/project-details.actions';
 import {
   initialProjectDetailsState,
@@ -27,68 +18,22 @@ const project = {
 };
 const loaded: ProjectDetailsState = { status: 'success', error: null, project };
 
-// jsdom has no ResizeObserver; Foblex uses it to measure nodes.
-class NoopResizeObserver {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-}
-
-function repository(name: string): RepositoryDto {
-  return {
-    id: `${name}-id`,
-    name,
-    repositoryUrl: `https://gitlab.com/garage/${name}`,
-    provider: 'gitlab',
-    defaultBranch: 'develop',
-  };
-}
-
-function contextWith(repositories: RepositoryDto[]): ProjectContextState {
-  const context: ProjectContextResponse = {
-    project,
-    repositories,
-    components: [
-      {
-        id: 'api',
-        repositoryId: null,
-        name: 'api',
-        componentType: 'SERVICE',
-        description: null,
-        technology: null,
-        sourcePath: null,
-      },
-    ],
-    relationships: [],
-    environments: [],
-    integrations: [],
-    databaseMetadata: [],
-  };
-  return { projectId: id, context, status: 'success', error: null };
-}
-
 describe('ProjectDetailsPage', () => {
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   beforeEach(() => {
     params = new BehaviorSubject(convertToParamMap({ projectId: id }));
-    return TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [ProjectDetailsPage],
-      deferBlockBehavior: DeferBlockBehavior.Manual,
       providers: [
         provideRouter([]),
-        provideMockStore({
-          initialState: {
-            projectDetails: initialProjectDetailsState,
-            projectContext: initialProjectContextState,
-          },
-        }),
+        provideMockStore({ initialState: { projectDetails: initialProjectDetailsState } }),
         { provide: ActivatedRoute, useValue: { paramMap: params } },
       ],
-    }).compileComponents();
+    });
   });
-  function setup(state: ProjectDetailsState, context = initialProjectContextState) {
+  function setup(state: ProjectDetailsState) {
     const store = TestBed.inject(MockStore);
-    store.setState({ projectDetails: state, projectContext: context });
+    store.setState({ projectDetails: state });
     const dispatch = vi.spyOn(store, 'dispatch');
     const fixture = TestBed.createComponent(ProjectDetailsPage);
     fixture.detectChanges();
@@ -100,20 +45,12 @@ describe('ProjectDetailsPage', () => {
     ) as HTMLElement;
   }
 
-  it('requests the context on entry and when the project changes, but not the project itself', () => {
+  it('does not request project context on entry or when the project changes', () => {
     const { fixture, dispatch } = setup(initialProjectDetailsState);
-    expect(dispatch).toHaveBeenCalledWith(projectContextActions.loadRequested({ projectId: id }));
-    params.next(convertToParamMap({ projectId: 'another-id' }));
-    expect(dispatch).toHaveBeenLastCalledWith(
-      projectContextActions.loadRequested({ projectId: 'another-id' }),
-    );
-    expect(dispatch).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: actions.loadRequested.type }),
-    );
-    fixture.destroy();
-    dispatch.mockClear();
-    params.next(convertToParamMap({ projectId: 'after-destroy' }));
     expect(dispatch).not.toHaveBeenCalled();
+    params.next(convertToParamMap({ projectId: 'another-id' }));
+    expect(dispatch).not.toHaveBeenCalled();
+    fixture.destroy();
   });
   it('retries the latest project ID after the route parameter changes', () => {
     const { element, dispatch } = setup({ project: null, status: 'error', error: 'Offline' });
@@ -150,85 +87,18 @@ describe('ProjectDetailsPage', () => {
     const note = element.querySelector(`#${run.getAttribute('aria-describedby')}`);
     expect(note?.textContent).toContain('Coming soon');
   });
-  it('shows only repository and architecture cards, never invented diagnosis results', () => {
-    const { element } = setup(loaded, contextWith([repository('payments')]));
+  it('shows repository and architecture cards without context errors or a diagram', () => {
+    const { element } = setup(loaded);
     const labels = Array.from(element.querySelectorAll('app-info-item .label')).map(
       (label) => label.textContent,
     );
     expect(labels).toEqual(['Repository', 'Architecture']);
+    expect(card(element, 'Architecture').querySelector('.value')?.textContent).toBe('Serverless');
+    expect(element.querySelector('#architecture-heading')?.textContent).toBe('System Architecture');
     expect(element.textContent).not.toMatch(/healthy|bottleneck|last diagnosis/i);
-  });
-  it('keeps the architecture type visible while the context loads', () => {
-    const { element } = setup(loaded, { ...initialProjectContextState, status: 'loading' });
-    expect(card(element, 'Repository').querySelector('[role="status"]')).not.toBeNull();
-    expect(card(element, 'Architecture').querySelector('.value')?.textContent).toBe('Serverless');
-    expect(card(element, 'Architecture').querySelector('.caption')?.textContent).toContain(
-      'Loading',
-    );
-  });
-  it('summarizes the primary repository and the architecture size', () => {
-    const { element } = setup(loaded, contextWith([repository('payments')]));
-    const repo = card(element, 'Repository');
-    expect(repo.querySelector('.value')?.textContent).toBe('payments');
-    expect(repo.querySelector('.caption')?.textContent).toBe('GitLab · develop');
-    expect(card(element, 'Architecture').querySelector('.caption')?.textContent).toBe(
-      '1 component · 0 relationships',
-    );
-  });
-  it('mentions additional repositories', () => {
-    const { element } = setup(
-      loaded,
-      contextWith([repository('payments'), repository('web'), repository('ops')]),
-    );
-    expect(card(element, 'Repository').querySelector('.caption')?.textContent).toBe(
-      'GitLab · develop · +2 more',
-    );
-  });
-  it('says when no repositories are connected', () => {
-    const { element } = setup(loaded, contextWith([]));
-    const repo = card(element, 'Repository');
-    expect(repo.querySelector('.value')?.textContent).toBe('No repositories connected');
-    expect(repo.querySelector('.caption')).toBeNull();
-  });
-  it('keeps the header and architecture type when only the context fails, and retries it', () => {
-    const { element, dispatch } = setup(loaded, {
-      projectId: id,
-      context: null,
-      status: 'error',
-      error: 'Architecture details are unavailable.',
-    });
-    expect(element.querySelector('h1')?.textContent).toContain('Payments');
-    expect(card(element, 'Architecture').querySelector('.value')?.textContent).toBe('Serverless');
-    expect(card(element, 'Architecture').querySelector('.caption')).toBeNull();
-    expect(card(element, 'Repository').querySelector('.caption.error')).not.toBeNull();
-    const alerts = element.querySelectorAll('[role="alert"]');
-    expect(alerts).toHaveLength(1);
-    expect(alerts[0].textContent).toContain('Architecture details are unavailable.');
-    element.querySelector<HTMLButtonElement>('.context-error button')!.click();
-    expect(dispatch).toHaveBeenLastCalledWith(
-      projectContextActions.reloadRequested({ projectId: id }),
-    );
-    expect(element.querySelector('.architecture-panel')?.textContent).toContain(
-      'The architecture diagram is unavailable.',
-    );
-  });
-  it('shows a loading state in the architecture panel until the context arrives', () => {
-    const { element } = setup(loaded, { ...initialProjectContextState, status: 'loading' });
-    const panel = element.querySelector('.architecture-panel')!;
-    expect(panel.querySelector('[role="status"]')?.textContent).toContain('Loading architecture');
-    expect(panel.querySelector('app-architecture-diagram')).toBeNull();
-  });
-  it('renders the architecture diagram from the loaded context', async () => {
-    vi.stubGlobal('ResizeObserver', NoopResizeObserver);
-    const { fixture, element } = setup(loaded, contextWith([]));
-    const panel = element.querySelector('.architecture-panel')!;
-    expect(panel.querySelector('.diagram-skeleton')).not.toBeNull();
-
-    const [diagram] = await fixture.getDeferBlocks();
-    await diagram.render(DeferBlockState.Complete);
-
-    expect(panel.querySelector('.architecture-node-name')?.textContent).toBe('api');
-    vi.unstubAllGlobals();
+    expect(element.textContent).not.toMatch(/unable to load project context|architecture details/i);
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+    expect(element.querySelector('app-architecture-diagram')).toBeNull();
   });
   it('reserves labeled sections for teammate-owned features', () => {
     const { element } = setup(loaded);
@@ -236,7 +106,6 @@ describe('ProjectDetailsPage', () => {
       (heading) => heading.textContent,
     );
     expect(headings).toEqual(['Project Components', 'Database Tables', 'Errors / Findings']);
-    expect(element.querySelector('#architecture-heading')?.textContent).toBe('System Architecture');
   });
   it('offers navigation rather than retry for a missing project', () => {
     const { element } = setup({ project: null, status: 'not-found', error: null });

@@ -5,36 +5,14 @@
     [description]="current.description || null"
   />
 
-  @if (contextStatus() === 'error') {
-    <div class="context-error">
-      <app-error-panel
-        [message]="contextError() ?? 'We couldn’t load this project’s architecture details.'"
-        (retried)="retryContext()"
-      />
-    </div>
-  }
-
   <div class="dashboard-top">
     <section class="info-grid" aria-label="Project summary">
-      <app-info-item
-        label="Repository"
-        [state]="contextItemState()"
-        [value]="repositoryValue()"
-        [caption]="
-          contextItemState() === 'error'
-            ? 'Repository details are unavailable.'
-            : repositoryCaption()
-        "
-      >
+      <app-info-item label="Repository">
         <svg infoIcon viewBox="0 0 24 24">
           <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />
         </svg>
       </app-info-item>
-      <app-info-item
-        label="Architecture"
-        [value]="current.architectureType | titlecase"
-        [caption]="architectureCaption()"
-      >
+      <app-info-item label="Architecture" [value]="current.architectureType | titlecase">
         <svg infoIcon viewBox="0 0 24 24">
           <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" />
           <path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5" />
@@ -44,22 +22,6 @@
 
     <section class="panel architecture-panel" aria-labelledby="architecture-heading">
       <h2 id="architecture-heading">System Architecture</h2>
-      @switch (contextStatus()) {
-        @case ('success') {
-          @defer {
-            <app-architecture-diagram [graph]="architectureGraph()" />
-          } @placeholder {
-            <span class="skeleton diagram-skeleton" aria-hidden="true"></span>
-          }
-        }
-        @case ('error') {
-          <p class="panel-note">The architecture diagram is unavailable.</p>
-        }
-        @default {
-          <p class="visually-hidden" role="status">Loading architecture…</p>
-          <span class="skeleton diagram-skeleton" aria-hidden="true"></span>
-        }
-      }
     </section>
   </div>
 
