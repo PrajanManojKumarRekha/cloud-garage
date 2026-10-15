@@ -1,0 +1,25 @@
+<header class="overview-header">
+  <div class="identity">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <ol>
+        <li><a routerLink="/projects">Projects</a></li>
+        <li aria-current="page">{{ name() }}</li>
+      </ol>
+    </nav>
+    <h1>{{ name() }}</h1>
+    @if (description(); as text) {
+      <p class="description">{{ text }}</p>
+    }
+  </div>
+  <div class="actions">
+    <a class="action secondary" [routerLink]="['/projects', projectId(), 'settings']"
+      >Configuration</a
+    >
+    <div class="pending-action">
+      <button class="action" type="button" disabled aria-describedby="run-diagnosis-status">
+        Run Diagnosis
+      </button>
+      <span id="run-diagnosis-status" class="pending-note">Coming soon</span>
+    </div>
+  </div>
+</header>
