@@ -1,5 +1,5 @@
 import { createActionGroup, props } from '@ngrx/store';
-import { ProjectPage } from '../../shared/project-types';
+import { ProjectPage } from '../../../shared/data-access/project/project.types';
 
 export const projectListActions = createActionGroup({
   source: 'Project List',

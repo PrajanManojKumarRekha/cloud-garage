@@ -2,7 +2,7 @@ import { RouterLink } from '@angular/router';
 import { Component, inject, input, output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { ArchitectureType, ProjectDraft } from '../../../shared/project-types';
+import { ArchitectureType, ProjectDraft } from '../../../../shared/data-access/project/project.types';
 
 @Component({
   selector: 'app-project-form',

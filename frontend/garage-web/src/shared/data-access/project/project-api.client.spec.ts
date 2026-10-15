@@ -1,12 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
 
-import { HttpProjectApiClient, PROJECT_IDENTITY_CONFIG } from './http-project-api-client';
-import { Project, ProjectPage } from './project-types';
+import { PROJECT_IDENTITY_CONFIG, ProjectApiClient } from './project-api.client';
+import { Project, ProjectContextResponse, ProjectPage } from './project.types';
 
-describe('HttpProjectApiClient project reads', () => {
-  let client: HttpProjectApiClient;
+describe('ProjectApiClient project reads', () => {
+  let client: ProjectApiClient;
   let http: HttpTestingController;
   const project: Project = {
     id: '0f070293-4040-4d38-8730-8085e49226a1',
@@ -19,14 +20,14 @@ describe('HttpProjectApiClient project reads', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
-    client = TestBed.inject(HttpProjectApiClient);
+    client = TestBed.inject(ProjectApiClient);
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => http.verify());
 
   it('requests the first page sorted by name and preserves pagination metadata', async () => {
-    const result = client.listProjects();
+    const result = firstValueFrom(client.listProjects());
     const request = http.expectOne('/api/v1/projects?page=0&size=20&sort=name,asc');
     expect(request.request.method).toBe('GET');
     const page: ProjectPage = {
@@ -42,7 +43,7 @@ describe('HttpProjectApiClient project reads', () => {
   });
 
   it('keeps name sorting when requesting a selected page and page size', async () => {
-    const result = client.listProjects(2, 10);
+    const result = firstValueFrom(client.listProjects(2, 10));
     http.expectOne('/api/v1/projects?page=2&size=10&sort=name,asc').flush({
       content: [],
       page: 2,
@@ -55,15 +56,42 @@ describe('HttpProjectApiClient project reads', () => {
   });
 
   it('retrieves a project using its ID', async () => {
-    const result = client.getProjectById(project.id);
+    const result = firstValueFrom(client.getProjectById(project.id));
     const request = http.expectOne(`/api/v1/projects/${project.id}`);
     expect(request.request.method).toBe('GET');
     request.flush(project);
     await expect(result).resolves.toEqual(project);
   });
 
+  it('encodes the project ID so it cannot change the request path', async () => {
+    const result = firstValueFrom(client.getProjectById('a/b'));
+    http.expectOne('/api/v1/projects/a%2Fb').flush(project);
+    await result;
+  });
+
+  it('retrieves the project context through its encoded project URL', async () => {
+    const context: ProjectContextResponse = {
+      project,
+      repositories: [],
+      components: [],
+      relationships: [],
+      environments: [],
+      integrations: [],
+      databaseMetadata: [],
+    };
+    const result = firstValueFrom(client.getProjectContext(project.id));
+    const request = http.expectOne(`/api/v1/projects/${project.id}/context`);
+    expect(request.request.method).toBe('GET');
+    request.flush(context);
+    await expect(result).resolves.toEqual(context);
+
+    const encoded = firstValueFrom(client.getProjectContext('a/b'));
+    http.expectOne('/api/v1/projects/a%2Fb/context').flush(context);
+    await encoded;
+  });
+
   it('preserves HTTP errors so a page can distinguish a missing project', async () => {
-    const result = client.getProjectById(project.id);
+    const result = firstValueFrom(client.getProjectById(project.id));
     const assertion = expect(result).rejects.toMatchObject({ status: 404 });
     http
       .expectOne(`/api/v1/projects/${project.id}`)
@@ -72,7 +100,7 @@ describe('HttpProjectApiClient project reads', () => {
   });
 });
 
-describe('HttpProjectApiClient project creation identity', () => {
+describe('ProjectApiClient project creation identity', () => {
   const ownerId = '00000000-0000-4000-8000-000000000010';
   const draft = {
     name: 'Garage',
@@ -89,14 +117,14 @@ describe('HttpProjectApiClient project creation identity', () => {
       ],
     });
     return {
-      client: TestBed.inject(HttpProjectApiClient),
+      client: TestBed.inject(ProjectApiClient),
       http: TestBed.inject(HttpTestingController),
     };
   }
 
   it('posts the form through the relative gateway URL with the development owner header', async () => {
     const { client, http } = setup(false, ownerId);
-    const result = client.createProject(draft);
+    const result = firstValueFrom(client.createProject(draft));
     const request = http.expectOne('/api/v1/projects');
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get('X-User-Id')).toBe(ownerId);
@@ -109,14 +137,18 @@ describe('HttpProjectApiClient project creation identity', () => {
 
   it('never sends the mock owner in production even if configured', async () => {
     const { client, http } = setup(true, ownerId);
-    await expect(client.createProject(draft)).rejects.toThrow('user identity is configured');
+    await expect(firstValueFrom(client.createProject(draft))).rejects.toThrow(
+      'user identity is configured',
+    );
     http.expectNone('/api/v1/projects');
     http.verify();
   });
 
   it('does not send an incomplete request when the development owner is missing', async () => {
     const { client, http } = setup(false, null);
-    await expect(client.createProject(draft)).rejects.toThrow('user identity is configured');
+    await expect(firstValueFrom(client.createProject(draft))).rejects.toThrow(
+      'user identity is configured',
+    );
     http.expectNone('/api/v1/projects');
     http.verify();
   });
