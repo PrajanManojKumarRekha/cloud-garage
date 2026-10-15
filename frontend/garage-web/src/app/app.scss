@@ -1,16 +1,21 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   min-height: 100dvh;
 }
-.app-content {
-  max-width: 1200px;
-  padding: 0 30px;
-  margin: auto;
+:host:has(app-shell) {
+  height: 100dvh;
+  overflow: hidden;
+}
+main {
   outline: none;
 }
-.app-content:has(> :not(app-landing):not(router-outlet)) {
-  padding-top: 45px;
-  padding-bottom: 45px;
+:host:has(app-shell) main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
 }
 .skip-link {
   position: fixed;
@@ -23,12 +28,6 @@
 .skip-link:focus {
   top: 5px;
 }
-@media (max-width: 760px) {
-  .app-content {
-    padding: 0 20px;
-  }
-}
-
 @media (max-width: 380px) {
   .header-inner {
     flex-wrap: wrap;
