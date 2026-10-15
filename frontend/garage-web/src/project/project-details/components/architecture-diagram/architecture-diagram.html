@@ -1,0 +1,72 @@
+@if (graph().nodes.length === 0) {
+  <p class="architecture-diagram-empty">No components defined for this project yet.</p>
+} @else {
+  <div class="architecture-diagram-viewport" aria-hidden="true">
+    <f-flow fDraggable tabindex="-1" (fFullRendered)="fitToView()">
+      <f-canvas fZoom [fZoomMinimum]="0.25" [fZoomMaximum]="2">
+        @for (edge of graph().edges; track edge.id) {
+          <f-connection
+            class="architecture-edge"
+            [fConnectionId]="edge.id"
+            [fSourceId]="'out-' + edge.source"
+            [fTargetId]="'in-' + edge.target"
+            fType="bezier"
+            [fSelectionDisabled]="true"
+            [fReassignDisabled]="true"
+          >
+            <f-connection-marker-arrow />
+            <span class="architecture-edge-label" fConnectionContent>{{ edge.label }}</span>
+          </f-connection>
+        }
+        @for (node of graph().nodes; track node.id) {
+          <div
+            class="architecture-node"
+            fNode
+            [fNodeId]="node.id"
+            [fNodeDraggingDisabled]="true"
+            [fNodeSelectionDisabled]="true"
+            [attr.data-type]="node.type ?? 'fallback'"
+            [class.fallback]="node.fallback"
+          >
+            <span
+              class="architecture-connector target"
+              fConnector
+              fConnectorType="target"
+              [fConnectorId]="'in-' + node.id"
+              fConnectorConnectableSide="left"
+              [fConnectorMultiple]="true"
+            ></span>
+            <span class="architecture-node-name">{{ node.label }}</span>
+            <span class="architecture-node-type">{{ node.typeLabel }}</span>
+            <span
+              class="architecture-connector source"
+              fConnector
+              fConnectorType="source"
+              [fConnectorId]="'out-' + node.id"
+              fConnectorConnectableSide="right"
+              [fConnectorMultiple]="true"
+            ></span>
+          </div>
+        }
+      </f-canvas>
+    </f-flow>
+  </div>
+
+  <div class="visually-hidden">
+    <p>{{ summary() }}</p>
+    <p>Components</p>
+    <ul>
+      @for (node of graph().nodes; track node.id) {
+        <li>{{ node.label }} ({{ node.typeLabel }})</li>
+      }
+    </ul>
+    @if (graph().edges.length) {
+      <p>Relationships</p>
+      <ul>
+        @for (edge of graph().edges; track edge.id) {
+          <li>{{ labelOf(edge.source) }} to {{ labelOf(edge.target) }}: {{ edge.label }}</li>
+        }
+      </ul>
+    }
+  </div>
+}
