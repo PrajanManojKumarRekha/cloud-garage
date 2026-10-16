@@ -2,6 +2,8 @@ import { EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
 
+import { ProjectContextEffects } from './store/project-context/project-context.effects';
+import { projectContextFeature } from './store/project-context/project-context.reducer';
 import { ProjectDetailsEffects } from './store/project-details/project-details.effects';
 import { projectDetailsFeature } from './store/project-details/project-details.reducer';
 
@@ -9,6 +11,7 @@ import { projectDetailsFeature } from './store/project-details/project-details.r
 export function provideProjectDomain(): EnvironmentProviders {
   return makeEnvironmentProviders([
     provideState(projectDetailsFeature),
-    provideEffects(ProjectDetailsEffects),
+    provideState(projectContextFeature),
+    provideEffects(ProjectDetailsEffects, ProjectContextEffects),
   ]);
 }

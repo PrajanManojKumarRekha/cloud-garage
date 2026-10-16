@@ -2,6 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { BehaviorSubject } from 'rxjs';
+import { projectContextActions } from '../store/project-context/project-context.actions';
+import {
+  initialProjectContextState,
+  ProjectContextState,
+} from '../store/project-context/project-context.reducer';
 import { projectDetailsActions as actions } from '../store/project-details/project-details.actions';
 import {
   initialProjectDetailsState,
@@ -33,7 +38,12 @@ describe('ProjectDetailsPage', () => {
       imports: [ProjectDetailsPage],
       providers: [
         provideRouter([]),
-        provideMockStore({ initialState: { projectDetails: initialProjectDetailsState } }),
+        provideMockStore({
+          initialState: {
+            projectDetails: initialProjectDetailsState,
+            projectContext: initialProjectContextState,
+          },
+        }),
         { provide: ActivatedRoute, useValue: { paramMap: params } },
       ],
     });
@@ -41,9 +51,12 @@ describe('ProjectDetailsPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
-  function setup(state: ProjectDetailsState) {
+  function setup(
+    state: ProjectDetailsState,
+    context: ProjectContextState = initialProjectContextState,
+  ) {
     const store = TestBed.inject(MockStore);
-    store.setState({ projectDetails: state });
+    store.setState({ projectDetails: state, projectContext: context });
     const dispatch = vi.spyOn(store, 'dispatch');
     const fixture = TestBed.createComponent(ProjectDetailsPage);
     fixture.detectChanges();
@@ -55,11 +68,13 @@ describe('ProjectDetailsPage', () => {
     ) as HTMLElement;
   }
 
-  it('does not request project context on entry or when the project changes', () => {
+  it('requests project context on entry and when the project changes', () => {
     const { fixture, dispatch } = setup(initialProjectDetailsState);
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledWith(projectContextActions.loadRequested({ projectId: id }));
     params.next(convertToParamMap({ projectId: 'another-id' }));
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenLastCalledWith(
+      projectContextActions.loadRequested({ projectId: 'another-id' }),
+    );
     fixture.destroy();
   });
   it('retries the latest project ID after the route parameter changes', () => {
