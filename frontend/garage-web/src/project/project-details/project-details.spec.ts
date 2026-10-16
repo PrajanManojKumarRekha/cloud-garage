@@ -18,9 +18,16 @@ const project = {
 };
 const loaded: ProjectDetailsState = { status: 'success', error: null, project };
 
+class NoopResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
 describe('ProjectDetailsPage', () => {
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', NoopResizeObserver);
     params = new BehaviorSubject(convertToParamMap({ projectId: id }));
     TestBed.configureTestingModule({
       imports: [ProjectDetailsPage],
@@ -30,6 +37,9 @@ describe('ProjectDetailsPage', () => {
         { provide: ActivatedRoute, useValue: { paramMap: params } },
       ],
     });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
   function setup(state: ProjectDetailsState) {
     const store = TestBed.inject(MockStore);
@@ -74,31 +84,25 @@ describe('ProjectDetailsPage', () => {
     expect(crumbs[1].getAttribute('aria-current')).toBe('page');
     expect(crumbs[1].textContent).toContain('Payments');
   });
-  it('links Configuration to settings and keeps Run Diagnosis visibly unavailable', () => {
+  it('does not offer Configuration or Run Diagnosis on the overview', () => {
     const { element } = setup(loaded);
-    const configuration = Array.from(element.querySelectorAll('a')).find((link) =>
-      link.textContent?.includes('Configuration'),
-    );
-    expect(configuration?.getAttribute('href')).toBe(`/projects/${id}/settings`);
-    const run = Array.from(element.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Run Diagnosis'),
-    )!;
-    expect(run.disabled).toBe(true);
-    const note = element.querySelector(`#${run.getAttribute('aria-describedby')}`);
-    expect(note?.textContent).toContain('Coming soon');
+    expect(element.textContent).not.toContain('Configuration');
+    expect(element.textContent).not.toContain('Run Diagnosis');
   });
-  it('shows repository and architecture cards without context errors or a diagram', () => {
+  it('places the project header and info items beside the architecture diagram', () => {
     const { element } = setup(loaded);
-    const labels = Array.from(element.querySelectorAll('app-info-item .label')).map(
+    const info = element.querySelector('.project-info')!;
+    expect(info.querySelector('.project-header h1')?.textContent).toContain('Payments');
+    expect(info.querySelector('.project-header .description')?.textContent).toContain(
+      'Processes payments',
+    );
+    const labels = Array.from(info.querySelectorAll('.project-info-grid app-info-item .label')).map(
       (label) => label.textContent,
     );
     expect(labels).toEqual(['Repository', 'Architecture']);
     expect(card(element, 'Architecture').querySelector('.value')?.textContent).toBe('Serverless');
-    expect(element.querySelector('#architecture-heading')?.textContent).toBe('System Architecture');
+    expect(element.querySelector('app-architecture-diagram')).not.toBeNull();
     expect(element.textContent).not.toMatch(/healthy|bottleneck|last diagnosis/i);
-    expect(element.textContent).not.toMatch(/unable to load project context|architecture details/i);
-    expect(element.querySelector('[role="alert"]')).toBeNull();
-    expect(element.querySelector('app-architecture-diagram')).toBeNull();
   });
   it('reserves labeled sections for teammate-owned features', () => {
     const { element } = setup(loaded);

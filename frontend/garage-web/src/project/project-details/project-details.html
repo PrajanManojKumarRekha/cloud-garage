@@ -1,27 +1,31 @@
 @if (status() === 'success' && project(); as current) {
-  <app-overview-header
-    [projectId]="current.id"
-    [name]="current.name"
-    [description]="current.description || null"
-  />
+  <app-overview-header [name]="current.name" />
 
   <div class="dashboard-top">
-    <section class="info-grid" aria-label="Project summary">
-      <app-info-item label="Repository">
-        <svg infoIcon viewBox="0 0 24 24">
-          <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />
-        </svg>
-      </app-info-item>
-      <app-info-item label="Architecture" [value]="current.architectureType | titlecase">
-        <svg infoIcon viewBox="0 0 24 24">
-          <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" />
-          <path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5" />
-        </svg>
-      </app-info-item>
+    <section class="project-info" aria-label="Project information">
+      <div class="project-header">
+        <h1>{{ current.name }}</h1>
+        @if (current.description) {
+          <p class="description">{{ current.description }}</p>
+        }
+      </div>
+      <div class="project-info-grid">
+        <app-info-item label="Repository">
+          <svg infoIcon viewBox="0 0 24 24">
+            <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />
+          </svg>
+        </app-info-item>
+        <app-info-item label="Architecture" [value]="current.architectureType | titlecase">
+          <svg infoIcon viewBox="0 0 24 24">
+            <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" />
+            <path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5" />
+          </svg>
+        </app-info-item>
+      </div>
     </section>
 
-    <section class="panel architecture-panel" aria-labelledby="architecture-heading">
-      <h2 id="architecture-heading">System Architecture</h2>
+    <section class="architecture-panel" aria-label="System architecture">
+      <app-architecture-diagram [graph]="architectureGraph" />
     </section>
   </div>
 
