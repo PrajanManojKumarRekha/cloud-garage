@@ -15,7 +15,19 @@ main {
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  :host:has(app-shell) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  :host:has(app-shell) main {
+    overflow: visible;
+  }
 }
 .skip-link {
   position: fixed;
