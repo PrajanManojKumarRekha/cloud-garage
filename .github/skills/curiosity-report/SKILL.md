@@ -1,6 +1,6 @@
 ---
 name: curiosity-report
-description: 'Export the CURRENT Copilot chat session into a fixed-structure Markdown report used to assess student curiosity in AI-assisted work. Use when a student needs to hand in a record of how they worked with the AI on an assignment or test: it produces an executive summary, a cleanly-labeled Student/AI transcript, and a best-effort evidence appendix of terminal commands and tool calls run during the session. The report is the INPUT to the separate curiosity-grader agent. Run this IN the same chat session the student did the work in. This skill only EXPORTS and structures the session; it does NOT grade.'
+description: 'Export the CURRENT chat session into a fixed-structure Markdown report used to assess student curiosity in AI-assisted work. Use when a student needs to hand in a record of how they worked with the AI on an assignment or test: it produces an executive summary, a cleanly-labeled Student/AI transcript, and a best-effort evidence appendix of terminal commands and tool calls run during the session. The report is the INPUT to the separate curiosity-grader agent. Run this IN the same chat session the student did the work in. This skill only EXPORTS and structures the session; it does NOT grade.'
 argument-hint: "your name/ID and the assignment name (e.g. 'Jane Doe, netid jxd123, Project SI')"
 user-invocable: false
 ---
@@ -36,7 +36,7 @@ or add opinions about the student.
 ## Required output structure
 
 Write a new file named `curiosity-report-<lastname>-<assignment>-<YYYY-MM-DD>.md`
-in the workspace root (ask the student for name/ID + assignment if not given).
+in the workspace directory docs/ai-dev-reports (ask the student for name/ID + assignment if not given).
 Use EXACTLY these top-level sections, in this order, so the grader can parse it:
 
 ```
