@@ -2,8 +2,11 @@
   <p class="architecture-diagram-empty">No components defined for this project yet.</p>
 } @else {
   <div class="architecture-diagram-viewport" aria-hidden="true">
-    <f-flow fDraggable tabindex="-1" (fFullRendered)="fitToView()">
-      <f-canvas fZoom [fZoomMinimum]="0.25" [fZoomMaximum]="2">
+    <f-flow fDraggable tabindex="-1" (fFullRendered)="onFullRendered()">
+      <f-background>
+        <f-circle-pattern/>
+      </f-background>
+      <f-canvas>
         @for (edge of graph().edges; track edge.id) {
           <f-connection
             class="architecture-edge"
@@ -23,6 +26,7 @@
             class="architecture-node"
             fNode
             [fNodeId]="node.id"
+            [fNodePosition]="positionOf(node.id)"
             [fNodeDraggingDisabled]="true"
             [fNodeSelectionDisabled]="true"
             [attr.data-type]="node.type ?? 'fallback'"
@@ -30,21 +34,19 @@
           >
             <span
               class="architecture-connector target"
-              fConnector
-              fConnectorType="target"
-              [fConnectorId]="'in-' + node.id"
-              fConnectorConnectableSide="left"
-              [fConnectorMultiple]="true"
+              fNodeInput
+              [fInputId]="'in-' + node.id"
+              fInputConnectableSide="left"
+              [fInputMultiple]="true"
             ></span>
             <span class="architecture-node-name">{{ node.label }}</span>
             <span class="architecture-node-type">{{ node.typeLabel }}</span>
             <span
               class="architecture-connector source"
-              fConnector
-              fConnectorType="source"
-              [fConnectorId]="'out-' + node.id"
-              fConnectorConnectableSide="right"
-              [fConnectorMultiple]="true"
+              fNodeOutput
+              [fOutputId]="'out-' + node.id"
+              fOutputConnectableSide="right"
+              [fOutputMultiple]="true"
             ></span>
           </div>
         }
