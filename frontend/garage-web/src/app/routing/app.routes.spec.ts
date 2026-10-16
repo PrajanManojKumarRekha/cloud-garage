@@ -17,12 +17,19 @@ const project = {
   architectureType: 'serverless',
 };
 
+class NoopResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
 describe('application routes', () => {
   // The guard reads this when a navigation starts, so a test can flip it beforehand to
   // choose whether the visitor is signed in. Defaults to signed in.
   let isAuthenticated$: BehaviorSubject<boolean>;
 
   beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', NoopResizeObserver);
     isAuthenticated$ = new BehaviorSubject(true);
 
     TestBed.configureTestingModule({
@@ -61,6 +68,10 @@ describe('application routes', () => {
         },
       ],
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('renders the landing page at the root URL', async () => {
