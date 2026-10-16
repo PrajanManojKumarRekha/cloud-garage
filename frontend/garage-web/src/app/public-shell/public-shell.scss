@@ -1,0 +1,18 @@
+:host {
+  display: block;
+  margin: auto;
+  max-width: 1200px;
+  padding: 45px 30px;
+}
+
+:host.flush {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+@media (max-width: 760px) {
+  :host {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}

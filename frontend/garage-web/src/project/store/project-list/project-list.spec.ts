@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { Action } from '@ngrx/store';
 import { provideMockActions } from '@ngrx/effects/testing';
-import { Subject } from 'rxjs';
-import { PROJECT_API_CLIENT } from '../../shared/project-api-client';
-import { ProjectPage } from '../../shared/project-types';
+import { of, Subject, throwError } from 'rxjs';
+import { ProjectService } from '../../../shared/data-access/project/project.service';
+import { ProjectPage } from '../../../shared/data-access/project/project.types';
 import { projectListActions as actions } from './project-list.actions';
 import { ProjectListEffects } from './project-list.effects';
 import { initialProjectListState, projectListFeature } from './project-list.reducer';
@@ -48,7 +48,7 @@ describe('Project list effects', () => {
       providers: [
         ProjectListEffects,
         provideMockActions(() => source),
-        { provide: PROJECT_API_CLIENT, useValue: { listProjects } },
+        { provide: ProjectService, useValue: { listProjects } },
       ],
     });
     effects = TestBed.inject(ProjectListEffects);
@@ -56,7 +56,9 @@ describe('Project list effects', () => {
   afterEach(() => source.complete());
 
   it('loads the requested page and recovers after a failed request', async () => {
-    listProjects.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(page);
+    listProjects
+      .mockReturnValueOnce(throwError(() => new Error('network')))
+      .mockReturnValueOnce(of(page));
     const received: Action[] = [];
     const subscription = effects.loadProjects$.subscribe((action) => received.push(action));
     source.next(actions.loadRequested({ page: 1 }));
@@ -68,22 +70,15 @@ describe('Project list effects', () => {
   });
 
   it('ignores an older response after a newer page is requested', async () => {
-    let resolveOld!: (value: ProjectPage) => void;
-    listProjects
-      .mockReturnValueOnce(
-        new Promise<ProjectPage>((resolve) => {
-          resolveOld = resolve;
-        }),
-      )
-      .mockResolvedValueOnce(page);
+    const older = new Subject<ProjectPage>();
+    listProjects.mockReturnValueOnce(older).mockReturnValueOnce(of(page));
     const received: Action[] = [];
     const subscription = effects.loadProjects$.subscribe((action) => received.push(action));
     source.next(actions.loadRequested({ page: 0 }));
     source.next(actions.loadRequested({ page: 1 }));
     await vi.waitFor(() => expect(received).toEqual([actions.loadSucceeded({ result: page })]));
-    resolveOld({ ...page, page: 0 });
-    await Promise.resolve();
-    await Promise.resolve();
+    older.next({ ...page, page: 0 });
+    expect(older.observed).toBe(false);
     expect(received).toHaveLength(1);
     subscription.unsubscribe();
   });

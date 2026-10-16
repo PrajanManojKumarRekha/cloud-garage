@@ -1,4 +1,4 @@
-import { Project, ProjectDraft } from '../../shared/project-types';
+import { Project, ProjectDraft } from '../../../shared/data-access/project/project.types';
 import { createProjectActions } from './create-project.actions';
 import {
   createProjectFeature,

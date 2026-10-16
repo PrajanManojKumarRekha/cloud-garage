@@ -7,8 +7,21 @@ import { provideStore } from '@ngrx/store';
 import { AuthService } from '@auth0/auth0-angular';
 import { BehaviorSubject, of } from 'rxjs';
 
-import { PROJECT_API_CLIENT } from '../../project/shared/project-api-client';
+import { ProjectService } from '../../shared/data-access/project/project.service';
 import { routes } from './app.routes';
+
+const project = {
+  id: '0f070293-4040-4d38-8730-8085e49226a1',
+  name: 'Payments',
+  description: 'Processes payments',
+  architectureType: 'serverless',
+};
+
+class NoopResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
 
 describe('application routes', () => {
   // The guard reads this when a navigation starts, so a test can flip it beforehand to
@@ -16,6 +29,7 @@ describe('application routes', () => {
   let isAuthenticated$: BehaviorSubject<boolean>;
 
   beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', NoopResizeObserver);
     isAuthenticated$ = new BehaviorSubject(true);
 
     TestBed.configureTestingModule({
@@ -35,27 +49,39 @@ describe('application routes', () => {
           },
         },
         {
-          provide: PROJECT_API_CLIENT,
+          provide: ProjectService,
           useValue: {
-            listProjects: vi.fn().mockResolvedValue({
-              content: [],
-              page: 0,
-              size: 20,
-              totalElements: 0,
-              totalPages: 0,
-              last: true,
-            }),
+            listProjects: vi.fn().mockReturnValue(
+              of({
+                content: [],
+                page: 0,
+                size: 20,
+                totalElements: 0,
+                totalPages: 0,
+                last: true,
+              }),
+            ),
             createProject: vi.fn(),
-            getProjectById: vi.fn().mockResolvedValue({
-              id: '0f070293-4040-4d38-8730-8085e49226a1',
-              name: 'Payments',
-              description: 'Processes payments',
-              architectureType: 'serverless',
-            }),
+            getProjectById: vi.fn().mockReturnValue(of(project)),
+            getProjectContext: vi.fn().mockReturnValue(
+              of({
+                project,
+                repositories: [],
+                components: [],
+                relationships: [],
+                environments: [],
+                integrations: [],
+                databaseMetadata: [],
+              }),
+            ),
           },
         },
       ],
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('renders the landing page at the root URL', async () => {
@@ -63,10 +89,33 @@ describe('application routes', () => {
 
     await harness.navigateByUrl('/');
 
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
-      'Find the bottleneck.',
-    );
+    const shell = harness.routeNativeElement!;
+    expect(shell.tagName).toBe('APP-PUBLIC-SHELL');
+    expect(shell.classList.contains('flush')).toBe(true);
+    expect(shell.querySelector('app-landing h1')?.textContent).toContain('Find the bottleneck.');
     expect(TestBed.inject(Title).getTitle()).toBe('Garage | A clearer view of your cloud');
+  });
+
+  it.each(['/login', '/user/register', '/user/profile', '/user/preferences'])(
+    'renders %s inside the public shell, not the application shell',
+    async (url) => {
+      const harness = await RouterTestingHarness.create();
+
+      await harness.navigateByUrl(url);
+
+      expect(harness.routeNativeElement?.tagName).toBe('APP-PUBLIC-SHELL');
+      expect(harness.routeNativeElement?.querySelector('app-shell')).toBeNull();
+    },
+  );
+
+  it.each(['/projects', '/projects/new'])('renders %s inside the public shell', async (url) => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(url);
+
+    expect(harness.routeNativeElement?.tagName).toBe('APP-PUBLIC-SHELL');
+    expect(harness.routeNativeElement?.querySelector('app-project-sidebar')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('h1')).not.toBeNull();
   });
 
   it('renders the project list at /projects', async () => {
@@ -94,8 +143,63 @@ describe('application routes', () => {
 
     await harness.navigateByUrl(`/projects/${projectId}`);
 
-    expect(TestBed.inject(PROJECT_API_CLIENT).getProjectById).toHaveBeenCalledWith(projectId);
+    expect(TestBed.inject(ProjectService).getProjectById).toHaveBeenCalledWith(projectId);
+    expect(TestBed.inject(ProjectService).getProjectContext).toHaveBeenCalledWith(projectId);
     expect(TestBed.inject(Title).getTitle()).toBe('Project details | Garage');
+  });
+
+  it.each([
+    ['diagnoses', 'Predeployment diagnoses', 'Predeployment diagnoses | Garage'],
+    ['settings', 'Project settings', 'Project settings | Garage'],
+  ])('renders the project child page %s with the project sidebar', async (child, heading, title) => {
+    const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(`/projects/${projectId}/${child}`);
+
+    const shell = harness.routeNativeElement!;
+    expect(shell.tagName).toBe('APP-SHELL');
+    expect(shell.querySelector('.shell-content h1')?.textContent).toBe(heading);
+    expect(shell.querySelector('app-project-sidebar nav')).not.toBeNull();
+    expect(shell.querySelector('a.active')?.getAttribute('href')).toBe(
+      `/projects/${projectId}/${child}`,
+    );
+    expect(TestBed.inject(Title).getTitle()).toBe(title);
+    expect(TestBed.inject(ProjectService).getProjectById).toHaveBeenCalledWith(projectId);
+  });
+
+  it('shows the project sidebar only inside a selected project', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/projects');
+    expect(harness.routeNativeElement?.tagName).toBe('APP-PUBLIC-SHELL');
+    expect(harness.routeNativeElement?.querySelector('app-project-sidebar')).toBeNull();
+
+    await harness.navigateByUrl('/projects/0f070293-4040-4d38-8730-8085e49226a1');
+    expect(harness.routeNativeElement?.tagName).toBe('APP-SHELL');
+    const nav = harness.routeNativeElement?.querySelector('app-project-sidebar nav');
+    expect(nav).not.toBeNull();
+    expect(nav?.querySelector('.heading')).toBeNull();
+    expect(
+      Array.from(nav?.querySelectorAll('a') ?? []).map((link) => link.textContent?.trim()),
+    ).toEqual(['Overview', 'Predeployment', 'Settings']);
+  });
+
+  it('reloads the selected project only when the project ID changes', async () => {
+    const first = '0f070293-4040-4d38-8730-8085e49226a1';
+    const second = '1f070293-4040-4d38-8730-8085e49226a1';
+    const getProjectById = TestBed.inject(ProjectService).getProjectById as ReturnType<
+      typeof vi.fn
+    >;
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(`/projects/${first}`);
+    await harness.navigateByUrl(`/projects/${first}/settings`);
+    expect(getProjectById).toHaveBeenCalledTimes(1);
+
+    await harness.navigateByUrl(`/projects/${second}/settings`);
+    expect(getProjectById).toHaveBeenCalledTimes(2);
+    expect(getProjectById).toHaveBeenLastCalledWith(second);
   });
 
   it.each([
@@ -107,6 +211,7 @@ describe('application routes', () => {
 
     await harness.navigateByUrl(url);
 
+    expect(harness.routeNativeElement?.tagName).toBe('APP-PUBLIC-SHELL');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(heading);
     expect(TestBed.inject(Title).getTitle()).toBe(pageTitle);
   });
@@ -129,6 +234,17 @@ describe('application routes', () => {
     expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fprojects%2Fnew');
   });
 
+  it('protects project child pages and remembers them for sign-in', async () => {
+    isAuthenticated$.next(false);
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/projects/0f070293-4040-4d38-8730-8085e49226a1/settings');
+
+    expect(TestBed.inject(Router).url).toBe(
+      '/login?returnUrl=%2Fprojects%2F0f070293-4040-4d38-8730-8085e49226a1%2Fsettings',
+    );
+  });
+
   it('leaves routes outside /projects reachable when signed out', async () => {
     isAuthenticated$.next(false);
     const harness = await RouterTestingHarness.create();
@@ -144,6 +260,7 @@ describe('application routes', () => {
     await harness.navigateByUrl('/route-that-does-not-exist');
 
     expect(TestBed.inject(Router).url).toBe('/route-that-does-not-exist');
+    expect(harness.routeNativeElement?.tagName).toBe('APP-PUBLIC-SHELL');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(
       'This page drifted out of view.',
     );

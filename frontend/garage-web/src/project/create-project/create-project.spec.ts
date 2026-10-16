@@ -2,7 +2,7 @@ import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 
-import { ProjectDraft } from '../shared/project-types';
+import { ProjectDraft } from '../../shared/data-access/project/project.types';
 import { createProjectActions } from '../store/create-project/create-project.actions';
 import { initialCreateProjectState } from '../store/create-project/create-project.reducer';
 import { CreateProjectPage } from './create-project';

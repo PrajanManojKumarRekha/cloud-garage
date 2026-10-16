@@ -2,7 +2,7 @@ import { Component, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 
-import { ProjectDraft } from '../shared/project-types';
+import { ProjectDraft } from '../../shared/data-access/project/project.types';
 import { createProjectActions } from '../store/create-project/create-project.actions';
 import {
   createProjectFeature,

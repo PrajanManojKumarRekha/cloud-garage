@@ -1,0 +1,46 @@
+<nav class="sidebar" [attr.aria-label]="label()">
+  @if (heading(); as text) {
+    <p class="heading">{{ text }}</p>
+  }
+  <ul>
+    @for (entry of entries(); track $index) {
+      @if (entry.kind === 'link') {
+        <li>
+          <a
+            [routerLink]="entry.link"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: entry.exact ?? false }"
+            ariaCurrentWhenActive="page"
+          >
+            @switch (entry.icon) {
+              @case ('grid') {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="4" y="4" width="7" height="7" rx="1.5" />
+                  <rect x="13" y="4" width="7" height="7" rx="1.5" />
+                  <rect x="4" y="13" width="7" height="7" rx="1.5" />
+                  <rect x="13" y="13" width="7" height="7" rx="1.5" />
+                </svg>
+              }
+              @case ('pulse') {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 12h4l2.5-6 5 12 2.5-6h4" />
+                </svg>
+              }
+              @case ('gear') {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path
+                    d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"
+                  />
+                </svg>
+              }
+            }
+            <span class="label">{{ entry.label }}</span>
+          </a>
+        </li>
+      } @else {
+        <li class="divider" role="separator"></li>
+      }
+    }
+  </ul>
+</nav>

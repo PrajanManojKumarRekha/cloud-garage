@@ -1,0 +1,34 @@
+:host {
+  display: block;
+  margin-bottom: 1.25rem;
+}
+
+.breadcrumb ol {
+  color: var(--color-text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.breadcrumb li + li::before {
+  content: '/';
+  margin-right: 0.5rem;
+}
+
+.breadcrumb li[aria-current] {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.breadcrumb a {
+  color: var(--color-primary-strong);
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  text-decoration: underline;
+}

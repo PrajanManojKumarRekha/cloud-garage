@@ -1,6 +1,6 @@
 import { createFeature, createReducer, on } from '@ngrx/store';
 import { RequestStatus } from '../../../shared/types/request-status';
-import { ProjectPage } from '../../shared/project-types';
+import { ProjectPage } from '../../../shared/data-access/project/project.types';
 import { projectListActions } from './project-list.actions';
 
 export interface ProjectListState {

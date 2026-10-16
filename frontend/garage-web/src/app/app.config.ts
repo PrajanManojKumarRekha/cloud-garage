@@ -15,8 +15,6 @@ import { provideStoreDevtools } from '@ngrx/store-devtools';
 import { AuthService, authHttpInterceptorFn } from '@auth0/auth0-angular';
 
 import { provideGarageAuth } from '../core/auth/auth.providers';
-import { HttpProjectApiClient } from '../project/shared/http-project-api-client';
-import { PROJECT_API_CLIENT } from '../project/shared/project-api-client';
 import { routes } from './routing/app.routes';
 import { httpFailureInterceptor } from '../core/http/http-failure.interceptor';
 import { AppNotice } from '../core/errors/app-notice';
@@ -49,10 +47,6 @@ export const appConfig: ApplicationConfig = {
       logOnly: !isDevMode(),
       autoPause: true,
     }),
-    {
-      provide: PROJECT_API_CLIENT,
-      useClass: HttpProjectApiClient,
-    },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
   ],
 };

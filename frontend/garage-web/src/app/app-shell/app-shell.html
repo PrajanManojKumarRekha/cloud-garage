@@ -1,0 +1,12 @@
+<div class="app-shell" [class.has-sidebar]="hasSidebar()">
+  <div class="shell-sidebar" [hidden]="!hasSidebar()">
+    <router-outlet
+      name="sidebar"
+      (activate)="hasSidebar.set(true)"
+      (deactivate)="hasSidebar.set(false)"
+    />
+  </div>
+  <div class="shell-content">
+    <router-outlet />
+  </div>
+</div>

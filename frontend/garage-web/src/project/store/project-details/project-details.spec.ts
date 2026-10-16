@@ -2,9 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Action } from '@ngrx/store';
 import { provideMockActions } from '@ngrx/effects/testing';
-import { Subject } from 'rxjs';
-import { PROJECT_API_CLIENT } from '../../shared/project-api-client';
-import { Project } from '../../shared/project-types';
+import { of, Subject, throwError } from 'rxjs';
+import { ProjectService } from '../../../shared/data-access/project/project.service';
+import { Project } from '../../../shared/data-access/project/project.types';
 import { projectDetailsActions as actions } from './project-details.actions';
 import { ProjectDetailsEffects } from './project-details.effects';
 import { initialProjectDetailsState, projectDetailsFeature } from './project-details.reducer';
@@ -51,7 +51,7 @@ describe('Project details effects', () => {
       providers: [
         ProjectDetailsEffects,
         provideMockActions(() => source),
-        { provide: PROJECT_API_CLIENT, useValue: { getProjectById } },
+        { provide: ProjectService, useValue: { getProjectById } },
       ],
     });
     effects = TestBed.inject(ProjectDetailsEffects);
@@ -69,8 +69,8 @@ describe('Project details effects', () => {
 
   it('maps HTTP 404 to not-found and allows a subsequent request to succeed', async () => {
     getProjectById
-      .mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }))
-      .mockResolvedValueOnce(project);
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })))
+      .mockReturnValueOnce(of(project));
     const received: Action[] = [];
     const subscription = effects.loadProject$.subscribe((action) => received.push(action));
     source.next(actions.loadRequested({ id: project.id }));
@@ -81,7 +81,7 @@ describe('Project details effects', () => {
   });
 
   it('reports server failures as retryable errors', async () => {
-    getProjectById.mockRejectedValue(new HttpErrorResponse({ status: 500 }));
+    getProjectById.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     const received: Action[] = [];
     const subscription = effects.loadProject$.subscribe((action) => received.push(action));
     source.next(actions.loadRequested({ id: project.id }));
@@ -90,23 +90,16 @@ describe('Project details effects', () => {
   });
 
   it('ignores a late response for the previously requested project', async () => {
-    let resolveOld!: (value: Project) => void;
+    const older = new Subject<Project>();
     const newer = { ...project, id: '1f070293-4040-4d38-8730-8085e49226a1' };
-    getProjectById
-      .mockReturnValueOnce(
-        new Promise<Project>((resolve) => {
-          resolveOld = resolve;
-        }),
-      )
-      .mockResolvedValueOnce(newer);
+    getProjectById.mockReturnValueOnce(older).mockReturnValueOnce(of(newer));
     const received: Action[] = [];
     const subscription = effects.loadProject$.subscribe((action) => received.push(action));
     source.next(actions.loadRequested({ id: project.id }));
     source.next(actions.loadRequested({ id: newer.id }));
     await vi.waitFor(() => expect(received).toEqual([actions.loadSucceeded({ project: newer })]));
-    resolveOld(project);
-    await Promise.resolve();
-    await Promise.resolve();
+    older.next(project);
+    expect(older.observed).toBe(false);
     expect(received).toHaveLength(1);
     subscription.unsubscribe();
   });

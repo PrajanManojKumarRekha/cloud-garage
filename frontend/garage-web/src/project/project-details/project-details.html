@@ -1,47 +1,66 @@
-<a class="back-link" routerLink="/projects">← Back to Projects</a>
-<app-page-header
-  [title]="status() === 'success' ? (project()?.name ?? 'Project details') : 'Project details'"
-  description="Your project overview."
-/>
+@if (status() === 'success' && project(); as current) {
+  <app-overview-header [name]="current.name" />
 
-<section
-  class="details-card"
-  aria-label="Project overview"
-  [attr.aria-busy]="status() === 'loading'"
->
-  @if (status() === 'idle' || status() === 'loading') {
-    <p class="visually-hidden" role="status">Loading project…</p>
-    <dl aria-hidden="true">
-      <div class="detail-row">
-        <dt><span class="skeleton skeleton-label"></span></dt>
-        <dd><span class="skeleton skeleton-badge"></span></dd>
+  <div class="dashboard-top">
+    <section class="project-info" aria-label="Project information">
+      <div class="project-header">
+        <h1>{{ current.name }}</h1>
+        @if (current.description) {
+          <p class="description">{{ current.description }}</p>
+        }
       </div>
-      <div class="detail-row">
-        <dt><span class="skeleton skeleton-label"></span></dt>
-        <dd>
-          <span class="skeleton skeleton-line"></span>
-          <span class="skeleton skeleton-line"></span>
-        </dd>
+      <div class="project-info-grid">
+        <app-info-item label="Repository">
+          <svg infoIcon viewBox="0 0 24 24">
+            <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />
+          </svg>
+        </app-info-item>
+        <app-info-item label="Architecture" [value]="current.architectureType | titlecase">
+          <svg infoIcon viewBox="0 0 24 24">
+            <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" />
+            <path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5" />
+          </svg>
+        </app-info-item>
       </div>
-    </dl>
-  } @else if (status() === 'not-found') {
-    <h2>Project not found</h2>
-    <p>This link may be incorrect, or the project may have been removed.</p>
-    <a class="action" routerLink="/projects">Browse projects</a>
-  } @else if (status() === 'error') {
-    <app-error-panel [message]="error() ?? 'Something went wrong.'" (retried)="retry()" />
-  } @else if (project(); as current) {
-    <dl>
-      <div class="detail-row">
-        <dt>Architecture</dt>
-        <dd>
-          <span class="badge">{{ current.architectureType | titlecase }}</span>
-        </dd>
+    </section>
+
+    <section class="architecture-panel" aria-label="System architecture">
+      <app-architecture-diagram [graph]="architectureGraph()" />
+    </section>
+  </div>
+
+  <div class="dashboard-sections">
+    @for (section of teammateSections; track section.id) {
+      <section class="panel placeholder-section" [attr.aria-labelledby]="section.id">
+        <h2 [id]="section.id">{{ section.title }}</h2>
+        <p class="panel-note">Coming soon.</p>
+      </section>
+    }
+  </div>
+} @else {
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a routerLink="/projects">Projects</a>
+  </nav>
+  <app-page-header title="Project details" description="Your project overview." />
+
+  <section
+    class="details-card"
+    aria-label="Project overview"
+    [attr.aria-busy]="status() === 'idle' || status() === 'loading'"
+  >
+    @if (status() === 'not-found') {
+      <h2>Project not found</h2>
+      <p>This link may be incorrect, or the project may have been removed.</p>
+      <a class="action" routerLink="/projects">Browse projects</a>
+    } @else if (status() === 'error') {
+      <app-error-panel [message]="error() ?? 'Something went wrong.'" (retried)="retry()" />
+    } @else {
+      <p class="visually-hidden" role="status">Loading project…</p>
+      <div class="loading-grid" aria-hidden="true">
+        <span class="skeleton skeleton-card"></span>
+        <span class="skeleton skeleton-card"></span>
+        <span class="skeleton skeleton-panel"></span>
       </div>
-      <div class="detail-row">
-        <dt>Description</dt>
-        <dd class="description">{{ current.description || 'No description provided.' }}</dd>
-      </div>
-    </dl>
-  }
-</section>
+    }
+  </section>
+}

@@ -2,14 +2,14 @@ import { Routes } from '@angular/router';
 import { provideEffects } from '@ngrx/effects';
 import { provideState } from '@ngrx/store';
 
+import { provideProjectDomain } from './project.providers';
+import { selectedProjectResolver } from './selected-project.resolver';
 import { CreateProjectEffects } from './store/create-project/create-project.effects';
 import { createProjectFeature } from './store/create-project/create-project.reducer';
-import { ProjectDetailsEffects } from './store/project-details/project-details.effects';
-import { projectDetailsFeature } from './store/project-details/project-details.reducer';
 import { ProjectListEffects } from './store/project-list/project-list.effects';
 import { projectListFeature } from './store/project-list/project-list.reducer';
 
-export const PROJECT_ROUTES: Routes = [
+export const PROJECT_CATALOG_ROUTES: Routes = [
   {
     path: '',
     pathMatch: 'full',
@@ -25,11 +25,42 @@ export const PROJECT_ROUTES: Routes = [
     loadComponent: () =>
       import('./create-project/create-project').then((component) => component.CreateProjectPage),
   },
+];
+
+export const PROJECT_WORKSPACE_ROUTES: Routes = [
   {
     path: ':projectId',
-    title: 'Project details | Garage',
-    providers: [provideState(projectDetailsFeature), provideEffects(ProjectDetailsEffects)],
-    loadComponent: () =>
-      import('./project-details/project-details').then((component) => component.ProjectDetailsPage),
+    providers: [provideProjectDomain()],
+    resolve: { projectId: selectedProjectResolver },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Project details | Garage',
+        loadComponent: () =>
+          import('./project-details/project-details').then(
+            (component) => component.ProjectDetailsPage,
+          ),
+      },
+      {
+        path: 'diagnoses',
+        loadChildren: () =>
+          import('../diagnosis/diagnosis.routes').then((routes) => routes.DIAGNOSIS_ROUTES),
+      },
+      {
+        path: 'settings',
+        title: 'Project settings | Garage',
+        loadComponent: () =>
+          import('./project-settings/project-settings').then(
+            (component) => component.ProjectSettingsPage,
+          ),
+      },
+      {
+        path: '',
+        outlet: 'sidebar',
+        loadComponent: () =>
+          import('./project-sidebar/project-sidebar').then((component) => component.ProjectSidebar),
+      },
+    ],
   },
 ];

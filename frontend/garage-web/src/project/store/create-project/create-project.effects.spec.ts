@@ -3,18 +3,17 @@ import { Router } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { Action } from '@ngrx/store';
 import { provideMockActions } from '@ngrx/effects/testing';
-import { firstValueFrom, Subject } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 
-import { ProjectApiClient, PROJECT_API_CLIENT } from '../../shared/project-api-client';
-import { Project, ProjectDraft } from '../../shared/project-types';
+import { ProjectService } from '../../../shared/data-access/project/project.service';
+import { Project, ProjectDraft } from '../../../shared/data-access/project/project.types';
 import { createProjectActions } from './create-project.actions';
 import { CreateProjectEffects } from './create-project.effects';
 
 describe('CreateProjectEffects', () => {
   let actions$: Subject<Action>;
-  let projectApiClient: {
-    createProject: ReturnType<typeof vi.fn<ProjectApiClient['createProject']>>;
-    getProjectById: ReturnType<typeof vi.fn<ProjectApiClient['getProjectById']>>;
+  let projectService: {
+    createProject: ReturnType<typeof vi.fn<ProjectService['createProject']>>;
   };
   let effects: CreateProjectEffects;
 
@@ -26,9 +25,8 @@ describe('CreateProjectEffects', () => {
 
   beforeEach(() => {
     actions$ = new Subject<Action>();
-    projectApiClient = {
-      createProject: vi.fn<ProjectApiClient['createProject']>(),
-      getProjectById: vi.fn<ProjectApiClient['getProjectById']>(),
+    projectService = {
+      createProject: vi.fn<ProjectService['createProject']>(),
     };
 
     TestBed.configureTestingModule({
@@ -36,7 +34,7 @@ describe('CreateProjectEffects', () => {
         CreateProjectEffects,
         { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
         provideMockActions(() => actions$),
-        { provide: PROJECT_API_CLIENT, useValue: projectApiClient },
+        { provide: ProjectService, useValue: projectService },
       ],
     });
 
@@ -50,17 +48,19 @@ describe('CreateProjectEffects', () => {
       description: draft.description,
       architectureType: 'microservices',
     };
-    projectApiClient.createProject.mockResolvedValue(project);
+    projectService.createProject.mockReturnValue(of(project));
     const result = firstValueFrom(effects.createProject$);
 
     actions$.next(createProjectActions.createRequested({ draft }));
 
     await expect(result).resolves.toEqual(createProjectActions.createSucceeded({ project }));
-    expect(projectApiClient.createProject).toHaveBeenCalledWith(draft);
+    expect(projectService.createProject).toHaveBeenCalledWith(draft);
   });
 
   it('dispatches a readable failure when the API request fails', async () => {
-    projectApiClient.createProject.mockRejectedValue(new Error('Gateway unavailable'));
+    projectService.createProject.mockReturnValue(
+      throwError(() => new Error('Gateway unavailable')),
+    );
     const result = firstValueFrom(effects.createProject$);
 
     actions$.next(createProjectActions.createRequested({ draft }));
@@ -81,23 +81,22 @@ describe('CreateProjectEffects', () => {
   });
 
   it('ignores duplicate requests while creation is pending', async () => {
-    let resolve!: (project: Project) => void;
-    projectApiClient.createProject.mockReturnValue(
-      new Promise<Project>((done) => {
-        resolve = done;
-      }),
-    );
+    const pending = new Subject<Project>();
+    projectService.createProject.mockReturnValue(pending);
     const result = firstValueFrom(effects.createProject$);
     actions$.next(createProjectActions.createRequested({ draft }));
     actions$.next(createProjectActions.createRequested({ draft }));
-    expect(projectApiClient.createProject).toHaveBeenCalledTimes(1);
-    resolve({ id: 'new-project', ...draft });
+    expect(projectService.createProject).toHaveBeenCalledTimes(1);
+    pending.next({ id: 'new-project', ...draft });
+    pending.complete();
     await result;
   });
 
   it('keeps listening after a failed request so the user can retry', async () => {
     const received: Action[] = [];
-    projectApiClient.createProject.mockRejectedValueOnce(new HttpErrorResponse({ status: 400 }));
+    projectService.createProject.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 400 })),
+    );
     const subscription = effects.createProject$.subscribe((action) => received.push(action));
     actions$.next(createProjectActions.createRequested({ draft }));
     await vi.waitFor(() => expect(received).toHaveLength(1));
@@ -107,7 +106,7 @@ describe('CreateProjectEffects', () => {
       }),
     );
     const project: Project = { id: 'new-project', ...draft };
-    projectApiClient.createProject.mockResolvedValueOnce(project);
+    projectService.createProject.mockReturnValueOnce(of(project));
     actions$.next(createProjectActions.createRequested({ draft }));
     await vi.waitFor(() => expect(received).toHaveLength(2));
     expect(received[1]).toEqual(createProjectActions.createSucceeded({ project }));
@@ -115,7 +114,9 @@ describe('CreateProjectEffects', () => {
   });
 
   it('warns that a network failure may leave creation outcome uncertain', async () => {
-    projectApiClient.createProject.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
+    projectService.createProject.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 0 })),
+    );
     const result = firstValueFrom(effects.createProject$);
     actions$.next(createProjectActions.createRequested({ draft }));
     await expect(result).resolves.toEqual(
@@ -130,7 +131,9 @@ describe('CreateProjectEffects', () => {
     [403, 'You don’t have permission to do that.'],
     [429, 'Too many requests. Please wait a moment, then try again.'],
   ])('uses shared error guidance for status %s', async (status, message) => {
-    projectApiClient.createProject.mockRejectedValue(new HttpErrorResponse({ status }));
+    projectService.createProject.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status })),
+    );
     const result = firstValueFrom(effects.createProject$);
     actions$.next(createProjectActions.createRequested({ draft }));
     await expect(result).resolves.toEqual(createProjectActions.createFailed({ error: message }));
@@ -139,7 +142,7 @@ describe('CreateProjectEffects', () => {
   it('warns about uncertain creation after a timeout', async () => {
     const error = new Error('Timed out');
     error.name = 'TimeoutError';
-    projectApiClient.createProject.mockRejectedValue(error);
+    projectService.createProject.mockReturnValue(throwError(() => error));
     const result = firstValueFrom(effects.createProject$);
     actions$.next(createProjectActions.createRequested({ draft }));
     await expect(result).resolves.toEqual(
@@ -148,5 +151,4 @@ describe('CreateProjectEffects', () => {
       }),
     );
   });
-
 });
