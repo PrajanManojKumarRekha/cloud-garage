@@ -35,9 +35,10 @@ or add opinions about the student.
 
 ## Required output structure
 
-Write a new file named `curiosity-report-<lastname>-<assignment>-<YYYY-MM-DD>.md`
-in the workspace root (ask the student for name/ID + assignment if not given).
-Use EXACTLY these top-level sections, in this order, so the grader can parse it:
+Write the report to `jrb454/curiosity-report.md`, creating the `jrb454`
+directory if it does not exist (ask the student for name/ID + assignment if not
+given). Use EXACTLY these top-level sections, in this order, so the grader can
+parse it:
 
 ```
 # Curiosity Report
@@ -110,8 +111,8 @@ visible in this session.>
 5. **Assemble the evidence appendix** (Section 4) from terminal/tool activity in
    this session; use the exact fallback text if none exists.
 6. **Write the executive summary** last (Section 1), neutral and score-free.
-7. **Save** the file with the required name and tell the student the path and
-   that they should submit it and NOT hand-edit the transcript.
+7. **Save** the file to `jrb454/curiosity-report.md` and tell the student the path
+   and that they should submit it and NOT hand-edit the transcript.
 
 ## Out of scope for v1
 

@@ -1,7 +1,7 @@
 ---
-description: 'Grade a student curiosity-report-*.md file: produce the depth-based 0-3 rubric, sycophancy/performativity notes, and a copy-pasteable CSV score-row. For professors and graders.'
+description: 'Grade a student curiosity report: produce the depth-based 0-3 rubric, sycophancy/performativity notes, and a copy-pasteable CSV score-row. For professors and graders.'
 agent: agent
-argument-hint: "path to a curiosity-report-*.md file (e.g. curiosity-report-doe-projectsi-2026-09-02.md)"
+argument-hint: "optional report path (defaults to jrb454/curiosity-report.md)"
 ---
 
 # /curiosity-grade — grade a curiosity report
@@ -17,12 +17,13 @@ The essentials, restated here so this works even if that agent is not selected:
 ## Do this now
 
 1. **Locate the report.** Use the path the grader typed after `/curiosity-grade`.
-   If none was given, look for a `curiosity-report-*.md` in the workspace; if
-   there are several, ask which one. Read the whole file before scoring.
+   If none was given, read `jrb454/curiosity-report.md`. If that file is missing,
+   stop and tell the grader to run `/curiosity-report` first. Read the whole file
+   before scoring.
 2. **Score on the depth scale, with quotes.** Every score needs a quoted excerpt
    from the student's own words (with its turn location). No quote → no points.
-3. **Write the grade** to a sibling file named
-   `curiosity-grade-<same-suffix-as-the-report>.md`, and also show it in chat.
+3. **Write the grade** to `jrb454/curiosity-grade.md` (create the `jrb454`
+   directory if it does not exist), and also show it in chat.
 
 ## Non-negotiable stance (anti-inflation)
 

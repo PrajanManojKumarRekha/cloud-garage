@@ -30,10 +30,9 @@ The essentials, restated here so this works even if the skill is not loaded:
    the grader's input, not the grade.
 5. **Redact secrets only.** Replace any API key/password value with `[REDACTED]`
    and note that you did.
-6. **Write the file** named
-   `curiosity-report-<lastname>-<assignment>-<YYYY-MM-DD>.md` in the workspace
-   root, then tell the student the path and to submit it WITHOUT hand-editing the
-   transcript.
+6. **Write the file** to `jrb454/curiosity-report.md` (create the `jrb454`
+   directory if it does not exist), then tell the student the path and to submit
+   it WITHOUT hand-editing the transcript.
 
 ## Required structure (use these exact top-level headers, in order)
 
