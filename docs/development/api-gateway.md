@@ -48,6 +48,14 @@ Invoke-RestMethod http://localhost:8080/actuator/health/liveness
 Invoke-RestMethod http://localhost:8080/actuator/health/readiness
 ```
 
+## Azure shared development cluster
+
+The shared Container Apps environment and Azure Container Registry are defined in
+`infrastructure/terraform/` and documented in
+[azure-terraform.md](../cloud-environments/azure-terraform.md). Dev uses the Consumption
+environment `garage-dev-cae` in `northcentralus`. The gateway Container App is not created by
+this Terraform stack. Kubernetes manifests are for local Minikube, not Azure.
+
 ## Adding a routed service
 
 Each backend service owns one file under `backend/api-gateway/src/main/resources/routes/`, and

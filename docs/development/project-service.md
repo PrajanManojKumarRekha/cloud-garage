@@ -73,6 +73,15 @@ kubectl logs deployment/project-service
 The development PostgreSQL credentials committed in `postgres.yaml` are local-only and must never
 be reused outside the Minikube environment.
 
+## Azure shared development cluster
+
+The shared Container Apps environment, registry, and Key Vault are defined in
+`infrastructure/terraform/` and documented in
+[azure-terraform.md](../cloud-environments/azure-terraform.md). Dev uses the Consumption
+environment `garage-dev-cae` in `northcentralus`. Application containers are not created by this
+Terraform stack. Kubernetes manifests under `infrastructure/kubernetes/` target local Minikube,
+not Azure.
+
 ## Production preparation
 
 Production uses an external managed PostgreSQL database. No production PostgreSQL workload or
@@ -81,7 +90,7 @@ credential values are committed.
 1. Build, scan, and push the Project Service image to the approved registry.
 2. Replace `garage.azurecr.io/project-service:0.1.0` with the immutable release tag or digest.
 3. Provision a `project-service-secrets` Secret in the deployment namespace through the approved
-   secret manager. It must expose `database-url`, `database-username`, and `database-password`.
+  secret manager. It must expose `database-url`, `database-username`, and `database-password`.
 4. Validate before applying:
 
 ```powershell
@@ -107,4 +116,5 @@ Do not place real values in shell history in production; use the platform's secr
 
 - Startup and liveness use `/actuator/health/liveness`, which does not depend on PostgreSQL.
 - Readiness uses `/actuator/health/readiness`, which includes PostgreSQL and removes an unhealthy
-  instance from service traffic without creating a database-outage restart loop.
+instance from service traffic without creating a database-outage restart loop.
+
