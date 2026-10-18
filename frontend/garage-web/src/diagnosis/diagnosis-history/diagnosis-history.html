@@ -1,0 +1,99 @@
+<app-page-header
+  title="Diagnosis history"
+  description="Every bottleneck diagnosis run for this project, newest first."
+/>
+
+<section aria-label="Diagnosis history" [attr.aria-busy]="status() === 'loading'">
+  @if (status() === 'idle' || status() === 'loading') {
+    <p class="visually-hidden" role="status">Loading diagnosis history…</p>
+    <ul class="history-list" aria-hidden="true">
+      @for (row of skeletonRows; track $index) {
+        <li class="history-row">
+          <span class="skeleton skeleton-date"></span>
+          <span class="skeleton skeleton-badge"></span>
+          <span class="skeleton skeleton-summary"></span>
+        </li>
+      }
+    </ul>
+  } @else if (status() === 'not-found') {
+    <div class="empty-state">
+      <h2>Project not found</h2>
+      <p>This link may be incorrect, or the project may have been removed.</p>
+      <a class="btn-primary" routerLink="/projects">Browse projects</a>
+    </div>
+  } @else if (status() === 'error') {
+    <app-error-panel [message]="error() ?? 'Something went wrong.'" (retried)="retry()" />
+  } @else if (result(); as page) {
+    @if (page.content.length === 0) {
+      <div class="empty-state">
+        @if (page.page === 0) {
+          <h2>No diagnoses yet</h2>
+          <p>Diagnoses you run for this project will be listed here.</p>
+        } @else {
+          <p>No diagnoses on this page.</p>
+          <button class="btn-primary" type="button" (click)="loadPage(0)">
+            Back to first page
+          </button>
+        }
+      </div>
+    } @else {
+      <p class="list-summary" role="status">
+        {{ page.totalElements }} {{ page.totalElements === 1 ? 'diagnosis' : 'diagnoses' }} · Page
+        {{ page.page + 1 }} of {{ page.totalPages }}
+      </p>
+      <ul class="history-list">
+        @for (run of page.content; track run.id) {
+          <li class="history-row">
+            <div class="run-time">
+              <time [attr.datetime]="run.createdAt">{{ run.createdAt | date: 'medium' }}</time>
+              @if (run.completedAt) {
+                <span class="muted"> Finished {{ run.completedAt | date: 'shortTime' }} </span>
+              }
+            </div>
+            <span class="status-badge" [attr.data-status]="run.status">
+              {{ run.status | titlecase }}
+            </span>
+            <p class="run-summary">
+              @if (run.status === 'FAILED') {
+                This diagnosis didn’t finish.
+              } @else if (!isFinished(run)) {
+                Results will appear when the diagnosis finishes.
+              } @else if (run.findingCount === 0) {
+                No bottlenecks found.
+              } @else {
+                {{ run.findingCount }} {{ run.findingCount === 1 ? 'finding' : 'findings' }}
+                @if (run.highestSeverity) {
+                  · Highest severity
+                  <span class="severity" [attr.data-severity]="run.highestSeverity">{{
+                    run.highestSeverity | titlecase
+                  }}</span>
+                }
+              }
+            </p>
+          </li>
+        }
+      </ul>
+      @if (page.totalPages > 1) {
+        <nav class="pagination" aria-label="Diagnosis history pages">
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="page.page === 0"
+            (click)="loadPage(page.page - 1)"
+          >
+            Previous
+          </button>
+          <span>Page {{ page.page + 1 }} of {{ page.totalPages }}</span>
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="page.last"
+            (click)="loadPage(page.page + 1)"
+          >
+            Next
+          </button>
+        </nav>
+      }
+    }
+  }
+</section>

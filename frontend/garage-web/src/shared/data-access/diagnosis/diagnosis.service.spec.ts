@@ -1,0 +1,31 @@
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom, of } from 'rxjs';
+
+import { DiagnosisApiClient } from './diagnosis-api.client';
+import { DiagnosisService } from './diagnosis.service';
+import { DiagnosisPage } from './diagnosis.types';
+
+describe('DiagnosisService', () => {
+  const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
+  const page: DiagnosisPage = {
+    content: [],
+    page: 1,
+    size: 20,
+    totalElements: 21,
+    totalPages: 2,
+    last: true,
+  };
+  let api: { listProjectDiagnoses: ReturnType<typeof vi.fn> };
+  let service: DiagnosisService;
+
+  beforeEach(() => {
+    api = { listProjectDiagnoses: vi.fn().mockReturnValue(of(page)) };
+    TestBed.configureTestingModule({ providers: [{ provide: DiagnosisApiClient, useValue: api }] });
+    service = TestBed.inject(DiagnosisService);
+  });
+
+  it('lists the requested page of a project’s diagnoses', async () => {
+    await expect(firstValueFrom(service.listProjectDiagnoses(projectId, 1))).resolves.toEqual(page);
+    expect(api.listProjectDiagnoses).toHaveBeenCalledWith(projectId, 1);
+  });
+});

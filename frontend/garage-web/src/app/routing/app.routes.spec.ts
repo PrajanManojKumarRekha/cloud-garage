@@ -7,6 +7,7 @@ import { provideStore } from '@ngrx/store';
 import { AuthService } from '@auth0/auth0-angular';
 import { BehaviorSubject, of } from 'rxjs';
 
+import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
 import { ProjectService } from '../../shared/data-access/project/project.service';
 import { routes } from './app.routes';
 
@@ -73,6 +74,15 @@ describe('application routes', () => {
                 integrations: [],
                 databaseMetadata: [],
               }),
+            ),
+          },
+        },
+        // Development builds swap in sample data at the route; this covers production builds.
+        {
+          provide: DiagnosisService,
+          useValue: {
+            listProjectDiagnoses: vi.fn().mockReturnValue(
+              of({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, last: true }),
             ),
           },
         },
@@ -150,6 +160,7 @@ describe('application routes', () => {
 
   it.each([
     ['diagnoses', 'Predeployment diagnoses', 'Predeployment diagnoses | Garage'],
+    ['diagnoses/history', 'Diagnosis history', 'Diagnosis history | Garage'],
     ['settings', 'Project settings', 'Project settings | Garage'],
   ])('renders the project child page %s with the project sidebar', async (child, heading, title) => {
     const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
@@ -182,7 +193,7 @@ describe('application routes', () => {
     expect(nav?.querySelector('.heading')).toBeNull();
     expect(
       Array.from(nav?.querySelectorAll('a') ?? []).map((link) => link.textContent?.trim()),
-    ).toEqual(['Overview', 'Predeployment', 'Settings']);
+    ).toEqual(['Overview', 'Predeployment', 'History', 'Settings']);
   });
 
   it('reloads the selected project only when the project ID changes', async () => {

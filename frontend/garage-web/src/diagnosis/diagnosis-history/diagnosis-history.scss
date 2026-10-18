@@ -1,0 +1,149 @@
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.history-row {
+  display: grid;
+  grid-template-columns: minmax(11rem, 1fr) auto minmax(0, 2fr);
+  align-items: center;
+  gap: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr auto;
+
+    .run-summary,
+    .skeleton-summary {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.run-time {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+
+  time {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+}
+
+.muted,
+.run-summary,
+.list-summary {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.run-summary {
+  margin: 0;
+}
+
+.status-badge {
+  justify-self: start;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+
+  &[data-status='COMPLETED'] {
+    color: var(--color-success);
+  }
+
+  &[data-status='FAILED'] {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+}
+
+.severity {
+  font-weight: 600;
+  color: var(--color-text);
+
+  &[data-severity='HIGH'],
+  &[data-severity='CRITICAL'] {
+    color: var(--color-danger);
+  }
+}
+
+.list-summary {
+  margin-bottom: 1rem;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: 1rem;
+
+  h2 {
+    margin-top: 0;
+  }
+
+  p {
+    color: var(--color-text-muted);
+    margin-bottom: 1.5rem;
+  }
+}
+
+.btn-primary {
+  display: inline-block;
+  background: var(--color-primary);
+  color: var(--color-background);
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  padding: 0.65rem 1.2rem;
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-strong);
+    outline-offset: 4px;
+  }
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.skeleton-date {
+  height: 1rem;
+  width: 9rem;
+}
+
+.skeleton-badge {
+  height: 1.35rem;
+  width: 5.5rem;
+  border-radius: 9999px;
+}
+
+.skeleton-summary {
+  height: 0.85rem;
+  width: 70%;
+}
