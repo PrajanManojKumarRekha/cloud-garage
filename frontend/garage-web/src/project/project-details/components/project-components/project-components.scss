@@ -1,0 +1,81 @@
+:host {
+  display: block;
+}
+
+.project-components {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.section-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.section-header h2 {
+  margin: 0;
+}
+
+.section-header button,
+.cancel-button {
+  border: 1px solid var(--form-border);
+  border-radius: 0.5rem;
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+}
+
+.section-header button {
+  background: #725393;
+  border-color: #8b6bac;
+  color: #ffffff;
+}
+
+.section-header button:hover {
+  background: #8060a0;
+}
+
+.cancel-button {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.component-form-container {
+  border-top: 1px solid var(--color-border);
+  padding-top: 1rem;
+}
+
+.component-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.component-card {
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+
+.component-card h3 {
+  margin: 0 0 0.5rem;
+}
+
+.component-card p {
+  color: var(--color-text-muted);
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+
+.component-type {
+  color: var(--color-primary-strong);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.empty-state {
+  color: var(--color-text-muted);
+  margin: 0;
+}

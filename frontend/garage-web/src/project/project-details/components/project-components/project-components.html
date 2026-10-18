@@ -1,7 +1,18 @@
 <section class="project-components" aria-labelledby="project-components-heading">
   <div class="section-header">
     <h2 id="project-components-heading">Project Components</h2>
+
+    @if (!addingComponent()) {
+      <button type="button" (click)="showAddForm()">Add component</button>
+    }
   </div>
+
+  @if (addingComponent()) {
+    <div class="component-form-container">
+      <app-component-form (submitted)="addComponent($event)" />
+      <button type="button" class="cancel-button" (click)="cancelAdd()">Cancel</button>
+    </div>
+  }
 
   @if (components().length === 0) {
     <p class="empty-state">No components have been configured yet.</p>

@@ -1,0 +1,89 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="form-row">
+    <label for="component-name">Component name</label>
+    <div class="field">
+      <input
+        id="component-name"
+        type="text"
+        formControlName="name"
+        maxlength="80"
+        required
+        aria-describedby="component-name-error"
+        [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+      />
+
+      <div id="component-name-error">
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <p class="error">Enter a component name.</p>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="form-row">
+    <label for="component-type">Component type</label>
+    <div class="field">
+      <select
+        id="component-type"
+        formControlName="componentType"
+        required
+        aria-describedby="component-type-error"
+        [attr.aria-invalid]="
+          form.controls.componentType.touched && form.controls.componentType.invalid
+        "
+      >
+        <option value="" disabled>Select a component type</option>
+
+        @for (type of componentTypes; track type) {
+          <option [value]="type">{{ type }}</option>
+        }
+      </select>
+
+      <div id="component-type-error">
+        @if (form.controls.componentType.touched && form.controls.componentType.invalid) {
+          <p class="error">Select a component type.</p>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="form-row">
+    <label for="component-technology">Technology</label>
+    <div class="field">
+      <input
+        id="component-technology"
+        type="text"
+        formControlName="technology"
+        placeholder="e.g. Spring Boot, Angular, PostgreSQL"
+      />
+    </div>
+  </div>
+
+  <div class="form-row">
+    <label for="component-description">Description</label>
+    <div class="field">
+      <textarea
+        id="component-description"
+        formControlName="description"
+        rows="3"
+        placeholder="What does this component do?"
+      ></textarea>
+    </div>
+  </div>
+
+  <div class="form-row">
+    <label for="component-source-path">Source path</label>
+    <div class="field">
+      <input
+        id="component-source-path"
+        type="text"
+        formControlName="sourcePath"
+        placeholder="e.g. backend/project-service"
+      />
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit">Save component</button>
+  </div>
+</form>

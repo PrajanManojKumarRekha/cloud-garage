@@ -1,0 +1,89 @@
+:host {
+  display: block;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--form-border);
+}
+
+.form-row:first-child {
+  border-top: 0;
+}
+
+label {
+  font-weight: 400;
+  padding-top: 0.6rem;
+}
+
+.field {
+  min-width: 0;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  background: var(--color-background);
+  border: 1px solid var(--form-border);
+  border-radius: 0.5rem;
+  color: var(--color-text);
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary-soft);
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  margin: 0.5rem 0 0;
+}
+
+[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 1rem;
+}
+
+button {
+  background: #725393;
+  border: 1px solid #8b6bac;
+  border-radius: 0.5rem;
+  color: #ffffff;
+  font: inherit;
+  padding: 0.5rem 0.875rem;
+}
+
+button:hover {
+  background: #8060a0;
+}
+
+@media (max-width: 640px) {
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+
+  label {
+    padding-top: 0;
+  }
+}
