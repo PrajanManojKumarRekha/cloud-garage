@@ -7,6 +7,12 @@
     "metric": {
       "description": "The one shared metric list. Everything that names a metric references this.",
       "enum": ["latencyP50", "latencyP95", "latencyP99", "throughput", "errorRate"]
+    },
+    "utcTimestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+      "description": "RFC 3339 timestamp, always UTC (trailing Z), so one moment has one spelling."
     }
   }
 }
