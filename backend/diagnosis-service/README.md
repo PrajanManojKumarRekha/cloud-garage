@@ -37,6 +37,22 @@ Open <http://127.0.0.1:8000/docs> for FastAPI's generated API documentation.
 Port 8000 is a local development example, not a deployment contract.
 Stop the server with Ctrl+C. Run `deactivate` to leave the virtual environment.
 
+## Health endpoint
+
+With the server running locally:
+
+```sh
+curl --fail --include http://127.0.0.1:8000/health
+```
+
+`GET /health` returns HTTP 200 with JSON `{"status":"UP"}` in both dev and prod,
+even when API documentation is disabled. Its handler is async and returns
+immediately, without network calls or credentials.
+
+This is a liveness check: it confirms that the app can answer a request. It does
+not check database, LLM, queue, or diagnosis-pipeline readiness. If the service
+cannot start, there is no running endpoint to return a health response.
+
 ## Environment configuration
 
 Settings are read from environment variables when the app is created. No `.env`
@@ -97,14 +113,18 @@ python -m pip install -e '.[test]'
 python -m pytest
 ```
 
-The optional `test` dependencies install pytest and pytest-asyncio. Async tests use
+The optional `test` dependencies install pytest, pytest-asyncio, and HTTPX. Async tests use
 `@pytest.mark.asyncio`; pytest-asyncio runs them in an event loop so they can await
-the client. Tests run sequentially, and the mock needs no credentials or network.
+the client. HTTPX sends health-test requests directly to the app without a network
+server. These requests do not run startup/shutdown hooks; separate live checks
+verify server startup and shutdown. Tests run sequentially, and the mock needs no
+credentials or network.
 
 ## Current scope
 
-The service starts an empty app with environment-based configuration and provides
-the async LLM interface, a mock, and configuration/interface/mock tests. Health
-checks and configuration-driven client selection follow in later SCRUM-89 changes.
+The service provides environment-based configuration, async `GET /health`, the
+async LLM interface, a mock, and configuration/health/interface/mock tests.
+Configuration-driven client selection and the "real for mock" acceptance test
+remain unresolved; real LLM providers are outside SCRUM-89.
 There are no diagnosis endpoints yet; requesting `/` returns 404.
 Docker and gateway integration belong to SCRUM-104.

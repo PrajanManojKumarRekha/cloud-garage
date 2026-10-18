@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 
 from app.config import Settings
@@ -54,19 +55,22 @@ def test_blank_app_name_is_rejected(monkeypatch, app_name):
     assert error.value.errors()[0]["loc"] == ("app_name",)
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("environment,docs_enabled", [("dev", True), ("prod", False)])
-def test_app_uses_environment_settings(monkeypatch, environment, docs_enabled):
+async def test_app_uses_environment_settings(monkeypatch, environment, docs_enabled):
     from app.main import create_app
 
     monkeypatch.setenv("DIAGNOSIS_ENVIRONMENT", environment)
     monkeypatch.setenv("DIAGNOSIS_APP_NAME", "Configured Diagnosis")
 
     application = create_app()
-    paths = {route.path for route in application.routes}
-
     assert application.title == "Configured Diagnosis"
-    for path in ("/docs", "/redoc", "/openapi.json"):
-        assert (path in paths) is docs_enabled
+    async with AsyncClient(
+        transport=ASGITransport(app=application), base_url="http://test"
+    ) as client:
+        for path in ("/docs", "/redoc", "/openapi.json"):
+            response = await client.get(path)
+            assert response.status_code == (200 if docs_enabled else 404)
 
 
 def test_settings_can_be_supplied_directly():
