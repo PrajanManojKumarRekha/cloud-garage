@@ -34,7 +34,7 @@
       "minItems": 1,
       "uniqueItems": true,
       "description": "Metrics this benchmark measures.",
-      "items": { "$ref": "#/$defs/metric" }
+      "items": { "$ref": "common.schema.json#/$defs/metric" }
     },
     "primaryMetric": {
       "type": "object",
@@ -42,7 +42,7 @@
       "required": ["metric", "direction"],
       "description": "The metric that decides the winner.",
       "properties": {
-        "metric": { "$ref": "#/$defs/metric" },
+        "metric": { "$ref": "common.schema.json#/$defs/metric" },
         "direction": {
           "enum": ["min", "max"],
           "description": "min: lower is better. max: higher is better."
@@ -53,7 +53,7 @@
       "type": "object",
       "minProperties": 1,
       "description": "Relative importance of each measured metric in the weighted score. Need not sum to 1; the scoring step normalizes them.",
-      "propertyNames": { "$ref": "#/$defs/metric" },
+      "propertyNames": { "$ref": "common.schema.json#/$defs/metric" },
       "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }
     },
     "constraints": {
@@ -64,7 +64,7 @@
         "additionalProperties": false,
         "required": ["metric", "operator", "threshold"],
         "properties": {
-          "metric": { "$ref": "#/$defs/metric" },
+          "metric": { "$ref": "common.schema.json#/$defs/metric" },
           "operator": { "enum": ["lt", "lte", "gt", "gte"] },
           "threshold": {
             "type": "number",
@@ -141,12 +141,6 @@
       "uniqueItems": true,
       "description": "Asks from the user's prompt that cannot be measured (for example maintainability). Flagged, never scored. May be empty.",
       "items": { "type": "string", "minLength": 1 }
-    }
-  },
-  "$defs": {
-    "metric": {
-      "description": "The one shared metric list. Everything that names a metric references this.",
-      "enum": ["latencyP50", "latencyP95", "latencyP99", "throughput", "errorRate"]
     }
   }
 }

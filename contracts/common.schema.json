@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/common.schema.json",
+  "title": "Common",
+  "description": "Definitions shared by more than one contract. Reference them with a relative $ref, e.g. common.schema.json#/$defs/metric.",
+  "$defs": {
+    "metric": {
+      "description": "The one shared metric list. Everything that names a metric references this.",
+      "enum": ["latencyP50", "latencyP95", "latencyP99", "throughput", "errorRate"]
+    }
+  }
+}

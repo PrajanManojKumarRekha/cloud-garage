@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/recommendation.schema.json",
+  "title": "Recommendation",
+  "description": "One fix for one bottleneck, as returned by the LLM. Identified by `rank` (1 to 5), which is unique within a list; there are no ids. Rules that need other data are enforced by the parser, not this schema: componentId must exist in the project, and synergiesWith/conflictsWith must not contain the recommendation's own rank or overlap each other.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rank",
+    "title",
+    "bottleneck",
+    "rationale",
+    "proposedChange",
+    "strategy",
+    "expectedGain",
+    "synergiesWith",
+    "conflictsWith"
+  ],
+  "properties": {
+    "rank": {
+      "$ref": "#/$defs/rank",
+      "description": "1 is the most valuable fix. Also how other recommendations and variants refer to this one."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Short label for lists and history."
+    },
+    "bottleneck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "componentId"],
+      "description": "What is slow and where. Type plus component is the stable bottleneck key used for history.",
+      "properties": {
+        "type": {
+          "enum": [
+            "database",
+            "cpu",
+            "memory",
+            "network",
+            "diskIo",
+            "concurrency",
+            "externalDependency",
+            "other"
+          ]
+        },
+        "componentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "description": "Project component the bottleneck is in. Checked against the project context by the parser."
+        }
+      }
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "Why this is a bottleneck, grounded in the project context."
+    },
+    "proposedChange": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "The fix in plain language. No patch."
+    },
+    "strategy": {
+      "enum": ["caching", "async", "scaling", "pooling", "batching", "indexing", "other"],
+      "description": "The kind of fix. The variant planner uses it to give Sandbox A and B different approaches."
+    },
+    "expectedGain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "estimatedImprovementPercent"],
+      "description": "A prediction, not a measurement.",
+      "properties": {
+        "metric": { "$ref": "common.schema.json#/$defs/metric" },
+        "estimatedImprovementPercent": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Improvement in the metric's good direction: lower latency or error rate, higher throughput."
+        }
+      }
+    },
+    "synergiesWith": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/rank" },
+      "description": "Ranks of recommendations that work well applied together with this one. May be empty."
+    },
+    "conflictsWith": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/rank" },
+      "description": "Ranks of recommendations that must not be applied together with this one. May be empty."
+    }
+  },
+  "$defs": {
+    "rank": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "description": "Position of a recommendation within its list of five."
+    }
+  }
+}
