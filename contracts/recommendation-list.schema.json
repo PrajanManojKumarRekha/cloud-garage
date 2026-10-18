@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/recommendation-list.schema.json",
+  "title": "RecommendationList",
+  "description": "What the LLM returns for a project: exactly five recommendations, ranks 1 to 5 each used once. Validate the raw model output against this before anything else.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["recommendations"],
+  "properties": {
+    "recommendations": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": { "$ref": "recommendation.schema.json" },
+      "allOf": [
+        { "contains": { "type": "object", "required": ["rank"], "properties": { "rank": { "const": 1 } } } },
+        { "contains": { "type": "object", "required": ["rank"], "properties": { "rank": { "const": 2 } } } },
+        { "contains": { "type": "object", "required": ["rank"], "properties": { "rank": { "const": 3 } } } },
+        { "contains": { "type": "object", "required": ["rank"], "properties": { "rank": { "const": 4 } } } },
+        { "contains": { "type": "object", "required": ["rank"], "properties": { "rank": { "const": 5 } } } }
+      ]
+    }
+  }
+}

@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/diagnosis-result.schema.json",
+  "title": "DiagnosisResult",
+  "description": "The outcome of a diagnosis. A result only exists once the diagnosis is COMPLETED; a FAILED diagnosis has none. Job state (QUEUED, RUNNING, RETRYING, COMPLETED, FAILED) is owned by the diagnosis job contract and is not repeated here. Everything in this record is computed from the locked spec and the BenchmarkResult runs; the runs themselves stay free of computed values. Variants are referenced by id and recommendations by rank, not embedded. Rules across records are enforced by the scoring step, not this schema: a decision's variants must be scored, violatedConstraints must match the spec's constraints and the variant's medians, and the stored specHash must match the locked spec.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specHash", "source", "workloadKind", "runsPerVariant", "variants", "decision", "explanation"],
+  "properties": {
+    "specHash": {
+      "$ref": "locked-benchmark-spec.schema.json#/properties/specHash",
+      "description": "Hash of the locked spec this result was scored against. Diagnoses are only comparable when this is equal."
+    },
+    "source": {
+      "$ref": "benchmark-result.schema.json#/properties/source"
+    },
+    "workloadKind": {
+      "enum": ["synthetic"],
+      "description": "Shown to the user as 'synthetic workload'."
+    },
+    "runsPerVariant": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 5,
+      "description": "Runs the spec asked for per variant. Reported because variance from only 3 runs is unreliable."
+    },
+    "variants": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "Every variant is accounted for, including ones that were not scored or never benchmarked.",
+      "items": { "$ref": "#/$defs/variantSummary" },
+      "allOf": [
+        { "contains": { "type": "object", "required": ["variantId"], "properties": { "variantId": { "const": "baseline" } } } },
+        { "contains": { "type": "object", "required": ["variantId"], "properties": { "variantId": { "const": "sandboxA" } } } },
+        { "contains": { "type": "object", "required": ["variantId"], "properties": { "variantId": { "const": "sandboxB" } } } },
+        { "contains": { "type": "object", "required": ["variantId"], "properties": { "variantId": { "const": "solo" } } } }
+      ]
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result", "variantIds"],
+      "description": "winner: one variant is clearly best. tie: the difference is inside the noise band. noValidVariant: nothing was scored.",
+      "properties": {
+        "result": { "enum": ["winner", "tie", "noValidVariant"] },
+        "variantIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "variant.schema.json#/properties/id" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["result"], "properties": { "result": { "const": "winner" } } },
+          "then": { "properties": { "variantIds": { "minItems": 1, "maxItems": 1 } } }
+        },
+        {
+          "if": { "required": ["result"], "properties": { "result": { "const": "tie" } } },
+          "then": { "properties": { "variantIds": { "minItems": 2 } } }
+        },
+        {
+          "if": { "required": ["result"], "properties": { "result": { "const": "noValidVariant" } } },
+          "then": { "properties": { "variantIds": { "maxItems": 0 } } }
+        }
+      ]
+    },
+    "explanation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "Short plain-language reason for the decision."
+    }
+  },
+  "$defs": {
+    "variantSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["variantId", "disposition", "runCount"],
+      "properties": {
+        "variantId": { "$ref": "variant.schema.json#/properties/id" },
+        "disposition": {
+          "enum": ["scored", "insufficientRuns", "violatedConstraint", "failedCorrectness", "notBenchmarked"],
+          "description": "scored: enough good runs, the gate passed and every constraint is met. insufficientRuns: fewer than 3 good runs (checked first, since constraints cannot be judged). violatedConstraint: enough good runs and the gate passed, but a median breaks a spec constraint, so it cannot win; its numbers are kept as evidence. failedCorrectness: benchmarked, then failed a gate check. notBenchmarked: failed the gate before any benchmark run, so no BenchmarkResult records exist for it."
+        },
+        "runCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Runs that finished with outcome ok."
+        },
+        "failedChecks": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "benchmark-result.schema.json#/$defs/checkType" },
+          "description": "Which gate checks failed."
+        },
+        "violatedConstraints": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The spec constraints this variant's medians break, restated with the observed median so the result reads on its own.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["metric", "operator", "threshold", "observed"],
+            "properties": {
+              "metric": { "$ref": "common.schema.json#/$defs/metric" },
+              "operator": { "enum": ["lt", "lte", "gt", "gte"] },
+              "threshold": { "type": "number" },
+              "observed": { "type": "number" }
+            }
+          }
+        },
+        "metrics": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "Median and variance per metric across the good runs.",
+          "propertyNames": { "$ref": "common.schema.json#/$defs/metric" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["median", "variance"],
+            "properties": {
+              "median": { "type": "number", "minimum": 0 },
+              "variance": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "score": {
+          "type": "number",
+          "description": "Weighted score using the spec's weights."
+        },
+        "inParetoSet": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["disposition"], "properties": { "disposition": { "const": "violatedConstraint" } } },
+          "then": {
+            "required": ["violatedConstraints", "metrics"],
+            "properties": { "runCount": { "minimum": 3 }, "failedChecks": false, "score": false, "inParetoSet": false }
+          }
+        },
+        {
+          "if": { "required": ["disposition"], "properties": { "disposition": { "const": "scored" } } },
+          "then": {
+            "required": ["metrics", "score", "inParetoSet"],
+            "properties": { "runCount": { "minimum": 3 }, "failedChecks": false, "violatedConstraints": false }
+          }
+        },
+        {
+          "if": { "required": ["disposition"], "properties": { "disposition": { "const": "insufficientRuns" } } },
+          "then": {
+            "properties": { "runCount": { "maximum": 2 }, "failedChecks": false, "violatedConstraints": false, "metrics": false, "score": false, "inParetoSet": false }
+          }
+        },
+        {
+          "if": { "required": ["disposition"], "properties": { "disposition": { "const": "failedCorrectness" } } },
+          "then": {
+            "required": ["failedChecks"],
+            "properties": { "runCount": { "minimum": 1 }, "violatedConstraints": false, "metrics": false, "score": false, "inParetoSet": false }
+          }
+        },
+        {
+          "if": { "required": ["disposition"], "properties": { "disposition": { "const": "notBenchmarked" } } },
+          "then": {
+            "required": ["failedChecks"],
+            "properties": { "runCount": { "const": 0 }, "violatedConstraints": false, "metrics": false, "score": false, "inParetoSet": false }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/variant.schema.json",
+  "title": "Variant",
+  "description": "A set of recommendations applied together in one sandbox, produced by the variant planner (not the LLM). `id` is unique within a diagnosis and is what benchmark results refer to. Rules across variants are enforced by the planner, not this schema: every rank appears in exactly one variant, and conflicting recommendations never share one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "recommendationRanks"],
+  "properties": {
+    "id": {
+      "enum": ["baseline", "sandboxA", "sandboxB", "solo"]
+    },
+    "recommendationRanks": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "recommendation.schema.json#/$defs/rank" },
+      "description": "Ranks of the recommendations applied in this variant."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["id"], "properties": { "id": { "const": "baseline" } } },
+      "then": { "properties": { "recommendationRanks": { "maxItems": 0 } } }
+    },
+    {
+      "if": { "required": ["id"], "properties": { "id": { "enum": ["sandboxA", "sandboxB"] } } },
+      "then": { "properties": { "recommendationRanks": { "minItems": 2, "maxItems": 2 } } }
+    },
+    {
+      "if": { "required": ["id"], "properties": { "id": { "const": "solo" } } },
+      "then": { "properties": { "recommendationRanks": { "minItems": 1, "maxItems": 1 } } }
+    }
+  ]
+}
