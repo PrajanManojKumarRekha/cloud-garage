@@ -62,6 +62,8 @@ file is loaded automatically. With no settings supplied, the app uses dev defaul
 |---|---|---|
 | `DIAGNOSIS_ENVIRONMENT` | `dev` | `dev` or `prod` (lowercase) |
 | `DIAGNOSIS_APP_NAME` | `Garage Diagnosis Service` | Nonblank text; surrounding whitespace is removed |
+| `DIAGNOSIS_LLM_PROVIDER` | `mock` | `mock` or `openai`; `openai` is reserved and stops startup until implemented |
+| `DIAGNOSIS_LLM_MOCK_RESPONSE` | `simulated response` | Text returned by the mock, including empty text; surrounding whitespace is removed |
 
 In `dev`, FastAPI exposes `/docs`, `/redoc`, and `/openapi.json`. In `prod`, those
 three routes are disabled. This setting does not add authentication or change
@@ -81,6 +83,23 @@ The same startup command `app.main:app` works in both environments. Tests can al
 call `create_app(settings)` with a supplied `Settings` object.
 
 ## LLM interface
+
+App creation automatically selects the client using `Settings` in `app/config.py`.
+`DIAGNOSIS_LLM_PROVIDER=mock` creates a `MockLlmClient` and stores it on
+`application.state.llm_client`. When the variable is absent, `mock` is the default
+in both dev and prod. Future diagnosis code should use this selected client.
+Changing the selection requires restarting the app, not editing callers.
+
+Example, with the virtual environment active:
+
+```sh
+DIAGNOSIS_LLM_PROVIDER=mock DIAGNOSIS_LLM_MOCK_RESPONSE='{"recommendations": []}' python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+`openai` is reserved for later provider work and raises `NotImplementedError`
+during app creation. It never silently selects the mock. Other provider names are
+rejected during settings validation. No provider SDK, key, or network call is
+needed for the mock. The factory currently supports only the mock implementation.
 
 The engine uses `LlmClient` from `app.llm.client`. Implementations must provide
 `async def complete(self, prompt: str) -> str`. Callers await the result:
@@ -124,7 +143,9 @@ credentials or network.
 
 The service provides environment-based configuration, async `GET /health`, the
 async LLM interface, a mock, and configuration/health/interface/mock tests.
-Configuration-driven client selection and the "real for mock" acceptance test
-remain unresolved; real LLM providers are outside SCRUM-89.
+Configuration-driven mock selection is implemented. Tests demonstrate that the
+same caller accepts a different test implementation, not a real provider.
+The literal "real for mock" acceptance interpretation still needs team agreement;
+real LLM providers remain outside SCRUM-89.
 There are no diagnosis endpoints yet; requesting `/` returns 404.
 Docker and gateway integration belong to SCRUM-104.

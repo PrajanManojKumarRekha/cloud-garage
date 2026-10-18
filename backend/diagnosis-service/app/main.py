@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app.config import Settings
 from app.health import router as health_router
+from app.llm.factory import create_llm_client
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -19,6 +20,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if docs_enabled else None,
     )
     application.include_router(health_router)
+    application.state.llm_client = create_llm_client(settings)
     return application
 
 

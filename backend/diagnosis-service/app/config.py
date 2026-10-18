@@ -16,3 +16,5 @@ class Settings(BaseSettings):
 
     environment: Literal["dev", "prod"] = "dev"
     app_name: str = Field(default="Garage Diagnosis Service", min_length=1)
+    llm_provider: Literal["mock", "openai"] = "mock"
+    llm_mock_response: str = "simulated response"

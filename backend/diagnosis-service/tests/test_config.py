@@ -14,7 +14,12 @@ from app.config import Settings
 @pytest.fixture(autouse=True)
 def clear_service_environment(monkeypatch):
     """Keep each test independent of the developer's shell configuration."""
-    for name in ("DIAGNOSIS_ENVIRONMENT", "DIAGNOSIS_APP_NAME"):
+    for name in (
+        "DIAGNOSIS_ENVIRONMENT",
+        "DIAGNOSIS_APP_NAME",
+        "DIAGNOSIS_LLM_PROVIDER",
+        "DIAGNOSIS_LLM_MOCK_RESPONSE",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
