@@ -37,9 +37,47 @@ Open <http://127.0.0.1:8000/docs> for FastAPI's generated API documentation.
 Port 8000 is a local development example, not a deployment contract.
 Stop the server with Ctrl+C. Run `deactivate` to leave the virtual environment.
 
+## LLM interface
+
+The engine uses `LlmClient` from `app.llm.client`. Implementations must provide
+`async def complete(self, prompt: str) -> str`. Callers await the result:
+
+```python
+from app.llm.client import LlmClient
+from app.llm.mock import MockLlmClient
+
+
+async def request_text(client: LlmClient, prompt: str) -> str:
+    return await client.complete(prompt)
+
+
+# Inside an async function:
+# client = MockLlmClient(response="simulated response")
+# text = await request_text(client, "Suggest improvements")
+```
+
+`MockLlmClient` requires response text and returns it unchanged on every call,
+regardless of the prompt. It makes no network calls, validates no response schema,
+and performs no retries. Callers supply response text appropriate to their use case.
+A test needing successive different responses can provide its own test client.
+
+## Tests
+
+With the virtual environment active, from this service directory:
+
+```sh
+python -m pip install -e '.[test]'
+python -m pytest
+```
+
+The optional `test` dependencies install pytest and pytest-asyncio. Async tests use
+`@pytest.mark.asyncio`; pytest-asyncio runs them in an event loop so they can await
+the client. Tests run sequentially, and the mock needs no credentials or network.
+
 ## Current scope
 
-This skeleton starts an empty app. Health checks, environment configuration,
-the async LLM interface and mock, and their tests follow in later SCRUM-89 changes.
+The service starts an empty app and provides the async LLM interface, a mock,
+and interface/mock tests. Health checks, environment configuration, and
+configuration-driven client selection follow in later SCRUM-89 changes.
 There are no diagnosis endpoints yet; requesting `/` returns 404.
 Docker and gateway integration belong to SCRUM-104.
