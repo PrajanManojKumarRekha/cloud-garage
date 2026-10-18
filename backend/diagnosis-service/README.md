@@ -37,6 +37,33 @@ Open <http://127.0.0.1:8000/docs> for FastAPI's generated API documentation.
 Port 8000 is a local development example, not a deployment contract.
 Stop the server with Ctrl+C. Run `deactivate` to leave the virtual environment.
 
+## Environment configuration
+
+Settings are read from environment variables when the app is created. No `.env`
+file is loaded automatically. With no settings supplied, the app uses dev defaults.
+
+| Variable | Default | Allowed values |
+|---|---|---|
+| `DIAGNOSIS_ENVIRONMENT` | `dev` | `dev` or `prod` (lowercase) |
+| `DIAGNOSIS_APP_NAME` | `Garage Diagnosis Service` | Nonblank text; surrounding whitespace is removed |
+
+In `dev`, FastAPI exposes `/docs`, `/redoc`, and `/openapi.json`. In `prod`, those
+three routes are disabled. This setting does not add authentication or change
+diagnosis behavior. Invalid settings cause a validation error and prevent startup.
+Unrecognized environment variable names do not override these settings.
+
+Examples from the service directory, with the virtual environment active:
+
+```sh
+DIAGNOSIS_ENVIRONMENT=dev python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+DIAGNOSIS_ENVIRONMENT=prod DIAGNOSIS_APP_NAME="Garage Diagnosis" python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Run one command at a time; stop the server before starting another on the same port.
+Settings are fixed for each app instance; restart to apply environment changes.
+The same startup command `app.main:app` works in both environments. Tests can also
+call `create_app(settings)` with a supplied `Settings` object.
+
 ## LLM interface
 
 The engine uses `LlmClient` from `app.llm.client`. Implementations must provide
@@ -76,8 +103,8 @@ the client. Tests run sequentially, and the mock needs no credentials or network
 
 ## Current scope
 
-The service starts an empty app and provides the async LLM interface, a mock,
-and interface/mock tests. Health checks, environment configuration, and
-configuration-driven client selection follow in later SCRUM-89 changes.
+The service starts an empty app with environment-based configuration and provides
+the async LLM interface, a mock, and configuration/interface/mock tests. Health
+checks and configuration-driven client selection follow in later SCRUM-89 changes.
 There are no diagnosis endpoints yet; requesting `/` returns 404.
 Docker and gateway integration belong to SCRUM-104.
