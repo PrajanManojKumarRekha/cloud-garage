@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://garage.local/contracts/diagnosis-result.schema.json",
   "title": "DiagnosisResult",
-  "description": "The outcome of a diagnosis. A result only exists once the diagnosis is COMPLETED; a FAILED diagnosis has none. Job state (QUEUED, RUNNING, RETRYING, COMPLETED, FAILED) is owned by the diagnosis job contract and is not repeated here. Everything in this record is computed from the locked spec and the BenchmarkResult runs; the runs themselves stay free of computed values. Variants are referenced by id and recommendations by rank, not embedded. Rules across records are enforced by the scoring step, not this schema: a decision's variants must be scored, and the stored specHash must match the locked spec.",
+  "description": "The outcome of a diagnosis. A result only exists once the diagnosis is COMPLETED; a FAILED diagnosis has none. Job state (QUEUED, RUNNING, RETRYING, COMPLETED, FAILED) is owned by the diagnosis job contract and is not repeated here. Everything in this record is computed from the locked spec and the BenchmarkResult runs; the runs themselves stay free of computed values. Variants are referenced by id and recommendations by rank, not embedded. Rules across records are enforced by the scoring step, not this schema: a decision's variants must be scored, violatedConstraints must match the spec's constraints and the variant's medians, and the stored specHash must match the locked spec.",
   "type": "object",
   "additionalProperties": false,
   "required": ["specHash", "source", "workloadKind", "runsPerVariant", "variants", "decision", "explanation"],
@@ -80,8 +80,8 @@
       "properties": {
         "variantId": { "$ref": "variant.schema.json#/properties/id" },
         "disposition": {
-          "enum": ["scored", "insufficientRuns", "failedCorrectness", "notBenchmarked"],
-          "description": "scored: enough good runs and the gate passed. insufficientRuns: fewer than 3 good runs. failedCorrectness: benchmarked, then failed a gate check. notBenchmarked: failed the gate before any benchmark run, so no BenchmarkResult records exist for it."
+          "enum": ["scored", "insufficientRuns", "violatedConstraint", "failedCorrectness", "notBenchmarked"],
+          "description": "scored: enough good runs, the gate passed and every constraint is met. insufficientRuns: fewer than 3 good runs (checked first, since constraints cannot be judged). violatedConstraint: enough good runs and the gate passed, but a median breaks a spec constraint, so it cannot win; its numbers are kept as evidence. failedCorrectness: benchmarked, then failed a gate check. notBenchmarked: failed the gate before any benchmark run, so no BenchmarkResult records exist for it."
         },
         "runCount": {
           "type": "integer",
@@ -95,6 +95,22 @@
           "uniqueItems": true,
           "items": { "$ref": "benchmark-result.schema.json#/$defs/checkType" },
           "description": "Which gate checks failed."
+        },
+        "violatedConstraints": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The spec constraints this variant's medians break, restated with the observed median so the result reads on its own.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["metric", "operator", "threshold", "observed"],
+            "properties": {
+              "metric": { "$ref": "common.schema.json#/$defs/metric" },
+              "operator": { "enum": ["lt", "lte", "gt", "gte"] },
+              "threshold": { "type": "number" },
+              "observed": { "type": "number" }
+            }
+          }
         },
         "metrics": {
           "type": "object",
@@ -121,30 +137,37 @@
       },
       "allOf": [
         {
+          "if": { "required": ["disposition"], "properties": { "disposition": { "const": "violatedConstraint" } } },
+          "then": {
+            "required": ["violatedConstraints", "metrics"],
+            "properties": { "runCount": { "minimum": 3 }, "failedChecks": false, "score": false, "inParetoSet": false }
+          }
+        },
+        {
           "if": { "required": ["disposition"], "properties": { "disposition": { "const": "scored" } } },
           "then": {
             "required": ["metrics", "score", "inParetoSet"],
-            "properties": { "runCount": { "minimum": 3 }, "failedChecks": false }
+            "properties": { "runCount": { "minimum": 3 }, "failedChecks": false, "violatedConstraints": false }
           }
         },
         {
           "if": { "required": ["disposition"], "properties": { "disposition": { "const": "insufficientRuns" } } },
           "then": {
-            "properties": { "runCount": { "maximum": 2 }, "failedChecks": false, "metrics": false, "score": false, "inParetoSet": false }
+            "properties": { "runCount": { "maximum": 2 }, "failedChecks": false, "violatedConstraints": false, "metrics": false, "score": false, "inParetoSet": false }
           }
         },
         {
           "if": { "required": ["disposition"], "properties": { "disposition": { "const": "failedCorrectness" } } },
           "then": {
             "required": ["failedChecks"],
-            "properties": { "runCount": { "minimum": 1 }, "metrics": false, "score": false, "inParetoSet": false }
+            "properties": { "runCount": { "minimum": 1 }, "violatedConstraints": false, "metrics": false, "score": false, "inParetoSet": false }
           }
         },
         {
           "if": { "required": ["disposition"], "properties": { "disposition": { "const": "notBenchmarked" } } },
           "then": {
             "required": ["failedChecks"],
-            "properties": { "runCount": { "const": 0 }, "metrics": false, "score": false, "inParetoSet": false }
+            "properties": { "runCount": { "const": 0 }, "violatedConstraints": false, "metrics": false, "score": false, "inParetoSet": false }
           }
         }
       ]
