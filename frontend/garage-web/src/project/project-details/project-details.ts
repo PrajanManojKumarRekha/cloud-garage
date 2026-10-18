@@ -7,12 +7,16 @@ import { distinctUntilChanged, map } from 'rxjs';
 import { InfoItem } from '../../shared/components/ui/info-item/info-item';
 import { PageHeader } from '../../shared/components/ui/page-header/page-header';
 import { projectContextActions } from '../store/project-context/project-context.actions';
-import { selectArchitectureGraph } from '../store/project-context/project-context.selectors';
+import {
+  selectArchitectureGraph,
+  selectProjectComponents,
+} from '../store/project-context/project-context.selectors';
 import { projectDetailsActions } from '../store/project-details/project-details.actions';
 import { projectDetailsFeature } from '../store/project-details/project-details.reducer';
 import { ErrorPanel } from '../../shared/components/ui/error-panel/error-panel';
 import { OverviewHeader } from './components/overview-header/overview-header';
 import { ArchitectureDiagram } from './components/architecture-diagram/architecture-diagram';
+import { ProjectComponents } from './components/project-components/project-components';
 
 @Component({
   selector: 'app-project-details-page',
@@ -24,26 +28,29 @@ import { ArchitectureDiagram } from './components/architecture-diagram/architect
     InfoItem,
     OverviewHeader,
     ArchitectureDiagram,
+    ProjectComponents,
   ],
   templateUrl: './project-details.html',
   styleUrl: './project-details.scss',
 })
 export class ProjectDetailsPage {
   private readonly store = inject(Store);
+
   private readonly projectId$ = inject(ActivatedRoute).paramMap.pipe(
     map((params) => params.get('projectId') ?? ''),
     distinctUntilChanged(),
   );
+
   private readonly projectId = toSignal(this.projectId$, { initialValue: '' });
 
   protected readonly project = this.store.selectSignal(projectDetailsFeature.selectProject);
   protected readonly status = this.store.selectSignal(projectDetailsFeature.selectStatus);
   protected readonly error = this.store.selectSignal(projectDetailsFeature.selectError);
   protected readonly architectureGraph = this.store.selectSignal(selectArchitectureGraph);
+  protected readonly projectComponents = this.store.selectSignal(selectProjectComponents);
 
-  // Owned by teammates; these containers reserve their place in the dashboard layout.
+  // These containers are still owned by teammates.
   protected readonly teammateSections = [
-    { id: 'project-components-heading', title: 'Project Components' },
     { id: 'database-tables-heading', title: 'Database Tables' },
     { id: 'errors-findings-heading', title: 'Errors / Findings' },
   ];

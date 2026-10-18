@@ -34,6 +34,11 @@ export const selectArchitectureGraph = createSelector(
       : EMPTY_ARCHITECTURE_GRAPH,
 );
 
+export const selectProjectComponents = createSelector(
+  projectContextFeature.selectContext,
+  (context) => context?.components ?? [],
+);
+
 export const selectArchitectureCounts = createSelector(
   projectContextFeature.selectContext,
   (context): ArchitectureCounts | null =>

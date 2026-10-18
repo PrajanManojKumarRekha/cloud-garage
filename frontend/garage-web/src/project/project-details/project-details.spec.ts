@@ -119,13 +119,44 @@ describe('ProjectDetailsPage', () => {
     expect(element.querySelector('app-architecture-diagram')).not.toBeNull();
     expect(element.textContent).not.toMatch(/healthy|bottleneck|last diagnosis/i);
   });
-  it('reserves labeled sections for teammate-owned features', () => {
-    const { element } = setup(loaded);
-    const headings = Array.from(element.querySelectorAll('.dashboard-sections h2')).map(
-      (heading) => heading.textContent,
-    );
-    expect(headings).toEqual(['Project Components', 'Database Tables', 'Errors / Findings']);
-  });
+  it('renders project components and preserves the remaining teammate sections', () => {
+  const context: ProjectContextState = {
+    projectId: id,
+    status: 'success',
+    error: null,
+    context: {
+      project,
+      repositories: [],
+      components: [
+        {
+          id: 'component-1',
+          repositoryId: null,
+          name: 'Project Service',
+          componentType: 'SERVICE',
+          description: 'Stores project metadata.',
+          technology: 'Spring Boot',
+          sourcePath: 'backend/project-service',
+        },
+      ],
+      relationships: [],
+      environments: [],
+      integrations: [],
+      databaseMetadata: [],
+    },
+  };
+
+  const { element } = setup(loaded, context);
+
+  expect(element.querySelector('app-project-components')).not.toBeNull();
+  expect(element.textContent).toContain('Project Service');
+
+  const headings = Array.from(element.querySelectorAll('.dashboard-sections h2')).map(
+    (heading) => heading.textContent,
+  );
+
+  expect(headings).toContain('Database Tables');
+  expect(headings).toContain('Errors / Findings');
+});
   it('offers navigation rather than retry for a missing project', () => {
     const { element } = setup({ project: null, status: 'not-found', error: null });
     expect(element.textContent).toContain('Project not found');
