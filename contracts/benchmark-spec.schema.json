@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/benchmark-spec.schema.json",
+  "title": "BenchmarkSpec",
+  "description": "What the user confirms before a benchmark runs: which metric decides the winner, the performance constraints, and the pass/fail correctness gate. Pure content with no lock or lifecycle fields; the locked form is a separate wrapper that adds the hash and lock time. Cross-field rules JSON Schema cannot express (primaryMetric.metric, every weights key and every constraints metric must appear in metrics) are enforced by the spec compiler.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "name",
+    "metrics",
+    "primaryMetric",
+    "weights",
+    "constraints",
+    "correctnessGate",
+    "workload",
+    "runs",
+    "seed",
+    "unscored"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0",
+      "description": "Version of this contract. Bump when fields are added or changed."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Human-readable name shown in diagnosis history."
+    },
+    "metrics": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Metrics this benchmark measures.",
+      "items": { "$ref": "#/$defs/metric" }
+    },
+    "primaryMetric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "direction"],
+      "description": "The metric that decides the winner.",
+      "properties": {
+        "metric": { "$ref": "#/$defs/metric" },
+        "direction": {
+          "enum": ["min", "max"],
+          "description": "min: lower is better. max: higher is better."
+        }
+      }
+    },
+    "weights": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Relative importance of each measured metric in the weighted score. Need not sum to 1; the scoring step normalizes them.",
+      "propertyNames": { "$ref": "#/$defs/metric" },
+      "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }
+    },
+    "constraints": {
+      "type": "array",
+      "description": "Performance limits a variant must stay within. May be empty. Separate from correctnessGate.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["metric", "operator", "threshold"],
+        "properties": {
+          "metric": { "$ref": "#/$defs/metric" },
+          "operator": { "enum": ["lt", "lte", "gt", "gte"] },
+          "threshold": {
+            "type": "number",
+            "description": "Latency in milliseconds, throughput in requests per second, errorRate as a fraction 0-1."
+          }
+        }
+      }
+    },
+    "correctnessGate": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Pass/fail checks a variant must all pass. Never scored.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": { "type": { "const": "testsPass" } }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "value"],
+            "properties": {
+              "type": { "const": "maxErrorRate" },
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Highest allowed error rate as a fraction 0-1."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": { "type": { "const": "responseMatchesContract" } }
+          }
+        ]
+      }
+    },
+    "workload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["durationSeconds", "virtualUsers"],
+      "properties": {
+        "durationSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How long each run lasts."
+        },
+        "virtualUsers": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Concurrent simulated users."
+        }
+      }
+    },
+    "runs": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 5,
+      "description": "Runs per variant. Median and variance are computed across these."
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Seed for reproducible workload generation."
+    },
+    "unscored": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Asks from the user's prompt that cannot be measured (for example maintainability). Flagged, never scored. May be empty.",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "$defs": {
+    "metric": {
+      "description": "The one shared metric list. Everything that names a metric references this.",
+      "enum": ["latencyP50", "latencyP95", "latencyP99", "throughput", "errorRate"]
+    }
+  }
+}

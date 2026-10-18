@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/locked-benchmark-spec.schema.json",
+  "title": "LockedBenchmarkSpec",
+  "description": "A confirmed BenchmarkSpec plus the proof it was locked. The spec stays pure content; the hash and time live here so the hash never has to cover itself. Once a spec is locked this record is never edited.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "specHash", "lockedAt"],
+  "properties": {
+    "spec": {
+      "$ref": "benchmark-spec.schema.json"
+    },
+    "specHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "SHA-256 of the RFC 8785 (JSON Canonicalization Scheme) form of `spec`, UTF-8 encoded, as lowercase hex with a `sha256:` prefix. Anyone can recompute it from `spec` and compare. Diagnoses are only comparable when this value is equal."
+    },
+    "lockedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+      "description": "When the user confirmed and locked the spec. RFC 3339, always UTC (trailing Z)."
+    }
+  }
+}
