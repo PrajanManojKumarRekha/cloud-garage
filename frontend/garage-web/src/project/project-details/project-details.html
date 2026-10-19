@@ -30,7 +30,11 @@
   </div>
 
   <div class="dashboard-sections">
-    <app-project-components class="panel" [components]="projectComponents()" />
+    <app-project-components
+      class="panel"
+      [components]="projectComponents()"
+      (componentAdded)="addProjectComponent($event)"
+    />
 
     @for (section of teammateSections; track section.id) {
       <section class="panel placeholder-section" [attr.aria-labelledby]="section.id">

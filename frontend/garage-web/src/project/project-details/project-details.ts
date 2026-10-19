@@ -1,5 +1,5 @@
 import { TitleCasePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -17,6 +17,8 @@ import { ErrorPanel } from '../../shared/components/ui/error-panel/error-panel';
 import { OverviewHeader } from './components/overview-header/overview-header';
 import { ArchitectureDiagram } from './components/architecture-diagram/architecture-diagram';
 import { ProjectComponents } from './components/project-components/project-components';
+import { ComponentDraft } from './components/component-form/component-form';
+import { ProjectComponentDto } from '../../shared/data-access/project/project.types';
 
 @Component({
   selector: 'app-project-details-page',
@@ -47,7 +49,12 @@ export class ProjectDetailsPage {
   protected readonly status = this.store.selectSignal(projectDetailsFeature.selectStatus);
   protected readonly error = this.store.selectSignal(projectDetailsFeature.selectError);
   protected readonly architectureGraph = this.store.selectSignal(selectArchitectureGraph);
-  protected readonly projectComponents = this.store.selectSignal(selectProjectComponents);
+  private readonly localProjectComponents = signal<ProjectComponentDto[]>([]);
+  private readonly storedProjectComponents = this.store.selectSignal(selectProjectComponents);
+  protected readonly projectComponents = computed(() => [
+    ...this.storedProjectComponents(),
+    ...this.localProjectComponents(),
+  ]);
 
   // These containers are still owned by teammates.
   protected readonly teammateSections = [
@@ -58,12 +65,20 @@ export class ProjectDetailsPage {
   constructor() {
     this.projectId$
       .pipe(takeUntilDestroyed())
-      .subscribe((projectId) =>
-        this.store.dispatch(projectContextActions.loadRequested({ projectId })),
-      );
+      .subscribe((projectId) => {
+        this.localProjectComponents.set([]);
+        this.store.dispatch(projectContextActions.loadRequested({ projectId }));
+      });
   }
 
   protected retry(): void {
     this.store.dispatch(projectDetailsActions.loadRequested({ id: this.projectId() }));
+  }
+
+  protected addProjectComponent(draft: ComponentDraft): void {
+    this.localProjectComponents.update((components) => [
+      ...components,
+      { id: crypto.randomUUID(), ...draft },
+    ]);
   }
 }

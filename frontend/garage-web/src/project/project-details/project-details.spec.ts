@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { BehaviorSubject } from 'rxjs';
@@ -13,6 +14,7 @@ import {
   ProjectDetailsState,
 } from '../store/project-details/project-details.reducer';
 import { ProjectDetailsPage } from './project-details';
+import { ProjectComponents } from './components/project-components/project-components';
 
 const id = '0f070293-4040-4d38-8730-8085e49226a1';
 const project = {
@@ -157,6 +159,83 @@ describe('ProjectDetailsPage', () => {
   expect(headings).toContain('Database Tables');
   expect(headings).toContain('Errors / Findings');
 });
+  it('shows a newly added component for the current page session', () => {
+    const context: ProjectContextState = {
+      projectId: id,
+      status: 'success',
+      error: null,
+      context: {
+        project,
+        repositories: [],
+        components: [],
+        relationships: [],
+        environments: [],
+        integrations: [],
+        databaseMetadata: [],
+      },
+    };
+
+    const { fixture, element } = setup(loaded, context);
+    const componentDraft = {
+      name: 'Project Service',
+      componentType: 'SERVICE' as const,
+      description: 'Stores project metadata.',
+      technology: 'Spring Boot',
+      sourcePath: 'backend/project-service',
+      repositoryId: null,
+    };
+    const projectComponents = fixture.debugElement.query(
+      By.directive(ProjectComponents),
+    ).componentInstance as ProjectComponents;
+
+    projectComponents.componentAdded.emit(componentDraft);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Project Service');
+    expect(element.textContent).toContain('Spring Boot');
+    expect(element.textContent).toContain('backend/project-service');
+    expect(projectComponents.components()).toEqual([
+      expect.objectContaining({ id: expect.any(String), ...componentDraft }),
+    ]);
+  });
+  it('clears locally added components when the project changes', () => {
+    const context: ProjectContextState = {
+      projectId: id,
+      status: 'success',
+      error: null,
+      context: {
+        project,
+        repositories: [],
+        components: [],
+        relationships: [],
+        environments: [],
+        integrations: [],
+        databaseMetadata: [],
+      },
+    };
+
+    const { fixture, element } = setup(loaded, context);
+    const projectComponents = fixture.debugElement.query(
+      By.directive(ProjectComponents),
+    ).componentInstance as ProjectComponents;
+
+    projectComponents.componentAdded.emit({
+      name: 'Project Service',
+      componentType: 'SERVICE',
+      description: 'Stores project metadata.',
+      technology: 'Spring Boot',
+      sourcePath: 'backend/project-service',
+      repositoryId: null,
+    });
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Project Service');
+
+    params.next(convertToParamMap({ projectId: 'another-id' }));
+    fixture.detectChanges();
+
+    expect(element.textContent).not.toContain('Project Service');
+    expect(element.textContent).toContain('No components have been configured yet.');
+  });
   it('offers navigation rather than retry for a missing project', () => {
     const { element } = setup({ project: null, status: 'not-found', error: null });
     expect(element.textContent).toContain('Project not found');
