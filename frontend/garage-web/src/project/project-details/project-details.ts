@@ -19,8 +19,10 @@ import { OverviewHeader } from './components/overview-header/overview-header';
 import { ArchitectureDiagram } from './components/architecture-diagram/architecture-diagram';
 import { ProjectComponents } from './components/project-components/project-components';
 import { DatabaseTables } from './components/database-tables/database-tables';
+import { LatestFindings } from './components/latest-findings/latest-findings';
 import { ComponentDraft } from './components/component-form/component-form';
 import { ProjectComponentDto } from '../../shared/data-access/project/project.types';
+import { MOCK_LATEST_FINDINGS } from './project-details.mock-data';
 
 @Component({
   selector: 'app-project-details-page',
@@ -34,6 +36,7 @@ import { ProjectComponentDto } from '../../shared/data-access/project/project.ty
     ArchitectureDiagram,
     ProjectComponents,
     DatabaseTables,
+    LatestFindings,
   ],
   templateUrl: './project-details.html',
   styleUrl: './project-details.scss',
@@ -55,15 +58,11 @@ export class ProjectDetailsPage {
   private readonly localProjectComponents = signal<ProjectComponentDto[]>([]);
   private readonly storedProjectComponents = this.store.selectSignal(selectProjectComponents);
   protected readonly projectDatabaseTables = this.store.selectSignal(selectProjectDatabaseTables);
+  protected readonly latestFindings = MOCK_LATEST_FINDINGS;
   protected readonly projectComponents = computed(() => [
     ...this.storedProjectComponents(),
     ...this.localProjectComponents(),
   ]);
-
-  // Latest Findings is still owned by teammates.
-  protected readonly teammateSections = [
-    { id: 'errors-findings-heading', title: 'Errors / Findings' },
-  ];
 
   constructor() {
     this.projectId$

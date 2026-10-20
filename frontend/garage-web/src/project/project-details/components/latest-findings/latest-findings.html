@@ -1,0 +1,51 @@
+<section aria-labelledby="latest-findings-heading">
+  <div class="panel-header">
+    <div class="heading-content">
+      <span class="icon-tile" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="m12 3 9 17H3L12 3Z" />
+          <path d="M12 9v4M12 16h.01" />
+        </svg>
+      </span>
+      <div>
+        <h2 id="latest-findings-heading">Latest Findings</h2>
+        <p>Recent issues found by analysis.</p>
+      </div>
+    </div>
+    <button class="view-all" type="button">View all</button>
+  </div>
+
+  @if (findings().length === 0) {
+    <p class="empty-state">No findings available yet.</p>
+  } @else {
+    <ul class="finding-list">
+      @for (finding of findings(); track finding.id) {
+        <li class="finding-row" [attr.data-severity]="finding.severity">
+          <span class="severity-icon" aria-hidden="true">
+            @if (finding.severity === 'HIGH') {
+              !
+            } @else if (finding.severity === 'MEDIUM') {
+              ~
+            } @else {
+              i
+            }
+          </span>
+          <div class="finding-details">
+            <strong>{{ finding.title }}</strong>
+            <p>{{ finding.description }}</p>
+            <div class="finding-meta">
+              <span>{{ finding.category }}</span>
+              <span>{{ finding.confidence }}% confidence</span>
+            </div>
+          </div>
+          <div class="finding-summary">
+            <span class="severity-badge">{{ finding.severity | titlecase }}</span>
+            <time [attr.datetime]="finding.createdAt">
+              {{ relativeTime(finding.createdAt) }}
+            </time>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

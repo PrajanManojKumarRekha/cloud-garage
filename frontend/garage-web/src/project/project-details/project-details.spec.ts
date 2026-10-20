@@ -16,6 +16,7 @@ import {
 import { ProjectDetailsPage } from './project-details';
 import { ProjectComponents } from './components/project-components/project-components';
 import { DatabaseTables } from './components/database-tables/database-tables';
+import { LatestFindings } from './components/latest-findings/latest-findings';
 
 const id = '0f070293-4040-4d38-8730-8085e49226a1';
 const project = {
@@ -152,14 +153,25 @@ describe('ProjectDetailsPage', () => {
 
   expect(element.querySelector('app-project-components')).not.toBeNull();
   expect(element.querySelector('app-database-tables')).not.toBeNull();
+  expect(element.querySelector('app-latest-findings')).not.toBeNull();
   expect(element.textContent).toContain('Project Service');
 
   const headings = Array.from(element.querySelectorAll('.dashboard-sections h2')).map(
     (heading) => heading.textContent,
   );
 
-  expect(headings).toContain('Errors / Findings');
+  expect(headings).not.toContain('Errors / Findings');
 });
+
+  it('passes the temporary latest findings presentation data to the panel', () => {
+    const { fixture, element } = setup(loaded);
+    const latestFindings = fixture.debugElement.query(
+      By.directive(LatestFindings),
+    ).componentInstance as LatestFindings;
+
+    expect(latestFindings.findings()).toHaveLength(3);
+    expect(element.textContent).toContain('N+1 queries in predictions');
+  });
 
   it('passes project-context database metadata to DatabaseTables', () => {
     const databaseTable = {
