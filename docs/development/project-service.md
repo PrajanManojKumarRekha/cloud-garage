@@ -79,9 +79,12 @@ be reused outside the Minikube environment.
 The shared Container Apps environment, registry, and Key Vault are defined in
 `infrastructure/terraform/` and documented in
 [azure-terraform.md](../cloud-environments/azure-terraform.md). Dev uses the Consumption
-environment `garage-dev-cae` in `northcentralus`. Application containers are not created by this
-Terraform stack. Kubernetes manifests under `infrastructure/kubernetes/` target local Minikube,
-not Azure.
+environment `garage-dev-cae` in `northcentralus`. The project-service Container App is deployed
+from `infrastructure/terraform-cloud-dev/` with the `dev-cloud` profile and internal-only
+ingress. It uses Supabase through the session pooler (`sslmode=require`), stores its tables in
+the `project_service` schema, and reads its password from the Key Vault secret `db-password`.
+See [environments.md](environments.md). Kubernetes manifests under `infrastructure/kubernetes/`
+target local Minikube, not Azure.
 
 ## Production preparation
 

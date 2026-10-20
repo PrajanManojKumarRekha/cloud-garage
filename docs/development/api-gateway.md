@@ -64,8 +64,10 @@ Invoke-RestMethod http://localhost:8080/actuator/health/readiness
 The shared Container Apps environment and Azure Container Registry are defined in
 `infrastructure/terraform/` and documented in
 [azure-terraform.md](../cloud-environments/azure-terraform.md). Dev uses the Consumption
-environment `garage-dev-cae` in `northcentralus`. The gateway Container App is not created by
-this Terraform stack. Kubernetes manifests are for local Minikube, not Azure.
+environment `garage-dev-cae` in `northcentralus`. The gateway Container App is deployed from
+`infrastructure/terraform-cloud-dev/` with the `dev-cloud` profile, public HTTPS ingress, and
+`PROJECT_SERVICE_URI=http://project-service` (Container Apps internal service discovery). See
+[environments.md](environments.md). Kubernetes manifests are for local Minikube, not Azure.
 
 ## Adding a routed service
 

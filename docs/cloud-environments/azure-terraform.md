@@ -119,6 +119,12 @@ changing the dev environment.
 
 ## What this stack does not deploy
 
-Kubernetes manifests under `infrastructure/kubernetes/` are historical local/Minikube files. They
-are not applied to Azure. Dockerfiles, Compose, and application configuration stay outside this
-Terraform root. A later task creates the Garage Container Apps in `garage-dev-cae`.
+Kubernetes manifests under `infrastructure/kubernetes/` are local Minikube files. They are not
+applied to Azure. Dockerfiles, Compose, and application configuration stay outside this
+Terraform root.
+
+The cloud-dev Container Apps (`api-gateway`, `project-service`, `redis`) live in a separate root,
+`infrastructure/terraform-cloud-dev/`, with its own state key (`garage/cloud-dev-apps.tfstate`).
+That root reads this stack's resources through data sources and never modifies them. It also
+grants `garage-dev-apps` **Key Vault Secrets User** on the `db-password` secret only. See
+[../development/environments.md](../development/environments.md).
