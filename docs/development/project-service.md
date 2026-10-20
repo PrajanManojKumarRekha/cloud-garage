@@ -5,7 +5,8 @@ registry, cluster, or secrets.
 
 ## Local Java development
 
-Run PostgreSQL and then start the service with the `dev` profile:
+Run PostgreSQL and then start the service with the `dev-local` profile (`dev` is still accepted
+as an alias):
 
 ```powershell
 docker run --rm --name garage-project-postgres `
@@ -14,7 +15,7 @@ docker run --rm --name garage-project-postgres `
   -e POSTGRES_PASSWORD=garage `
   -p 5432:5432 postgres:17-alpine
 
-$env:SPRING_PROFILES_ACTIVE = 'dev'
+$env:SPRING_PROFILES_ACTIVE = 'dev-local'
 backend\project-service\mvnw.cmd spring-boot:run
 ```
 

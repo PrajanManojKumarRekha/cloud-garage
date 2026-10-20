@@ -49,7 +49,7 @@ spec:
           imagePullPolicy: Never
           env:
             - name: SPRING_PROFILES_ACTIVE
-              value: dev
+              value: dev-local
             - name: PROJECT_DB_URL
               value: jdbc:postgresql://project-postgres:5432/garage_project
             - name: PROJECT_DB_USERNAME

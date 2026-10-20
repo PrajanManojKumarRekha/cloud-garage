@@ -52,7 +52,7 @@ metadata and signing keys.
 ```bash
 export JWT_ISSUER_URI='https://identity.example.com/'
 export JWT_AUDIENCE='garage-api'
-export SPRING_PROFILES_ACTIVE='dev'
+export SPRING_PROFILES_ACTIVE='dev-local'
 ./mvnw spring-boot:run
 ```
 
@@ -78,7 +78,7 @@ Frontend request
 Select a profile externally:
 
 ```powershell
-$env:SPRING_PROFILES_ACTIVE = 'dev'
+$env:SPRING_PROFILES_ACTIVE = 'dev-local'
 .\mvnw.cmd spring-boot:run
 ```
 

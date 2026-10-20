@@ -8,7 +8,7 @@ registry, cluster, or secrets.
 The gateway has no database of its own. Start it after `project-service` is already running:
 
 ```powershell
-$env:SPRING_PROFILES_ACTIVE = 'dev'
+$env:SPRING_PROFILES_ACTIVE = 'dev-local'
 $env:PROJECT_SERVICE_URI = 'http://localhost:8081'
 backend\api-gateway\mvnw.cmd spring-boot:run
 ```
