@@ -1,0 +1,14 @@
+output "acr_login_server" {
+  description = "Registry login server to tag and push images against."
+  value       = data.azurerm_container_registry.main.login_server
+}
+
+output "api_gateway_url" {
+  description = "Public HTTPS URL of the cloud-dev gateway. Must match frontend/garage-web/proxy.dev-cloud.json."
+  value       = "https://${azurerm_container_app.api_gateway.ingress[0].fqdn}"
+}
+
+output "project_service_internal_fqdn" {
+  description = "Internal-only FQDN of project-service. Not reachable from outside the environment."
+  value       = azurerm_container_app.project_service.ingress[0].fqdn
+}

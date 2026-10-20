@@ -82,6 +82,10 @@ $env:SPRING_PROFILES_ACTIVE = 'dev-local'
 .\mvnw.cmd spring-boot:run
 ```
 
+Profiles: `dev-local` (Docker Compose or Minikube; `dev` is still accepted as an alias),
+`dev-cloud` (Azure Container Apps), and `prod`. Both development profiles replace the forwarded
+`X-User-Id` with a fixed development user ID after the JWT is validated; `prod` does not.
+
 Each route file resolves its target `uri` from an environment variable with an in-cluster default,
 for example `PROJECT_SERVICE_URI` (defaults to `http://project-service:8080`).
 
