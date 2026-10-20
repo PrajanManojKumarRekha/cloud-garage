@@ -91,8 +91,17 @@ docker push "$acr/project-service:$sha"
 The cloud-dev root has its own state (`garage/cloud-dev-apps.tfstate`). It only *reads* the shared
 platform (resource group, registry, Key Vault, identity) through data sources. It creates its own
 standard Container Apps environment, `garage-cloud-dev-cae`, because the platform's
-`garage-dev-cae` was automatically migrated to Express mode, which can't run this design. See
+`garage-dev-cae` was automatically migrated to Express mode, which can't run this design. New
+environments in this subscription are also created as Express, so the root pins the mode to
+`WorkloadProfiles` through the `azapi` provider. On a fresh environment, that conversion
+archives and restores it, which takes about 5 minutes. See
 [the decision record](../decisions/0001-cloud-dev-public-gateway.md).
+
+If an app create fails with `ExpressEnvironmentFeatureNotSupported`, check the mode:
+
+```powershell
+az resource show -g garage-dev-rg -n garage-cloud-dev-cae --resource-type Microsoft.App/managedEnvironments --api-version 2026-07-01 --query properties.environmentMode
+```
 Quote arguments that contain `=` or `.` in PowerShell.
 
 ```powershell

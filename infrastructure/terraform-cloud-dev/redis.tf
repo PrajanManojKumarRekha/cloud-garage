@@ -40,4 +40,6 @@ resource "azurerm_container_app" "redis" {
       percentage      = 100
     }
   }
+
+  depends_on = [azapi_update_resource.cloud_dev_environment_mode]
 }

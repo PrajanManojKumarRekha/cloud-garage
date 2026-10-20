@@ -128,6 +128,8 @@ The cloud-dev Container Apps (`api-gateway`, `project-service`, `redis`) live in
 That root reads this stack's resources through data sources and never modifies them. Azure
 automatically migrated `garage-dev-cae` to Container Apps **Express** mode, which doesn't
 support TCP ingress, Key Vault secret references, or built-in service discovery. For that reason,
-the cloud-dev root runs its apps in its own standard environment, `garage-cloud-dev-cae`. It also
+the cloud-dev root runs its apps in its own standard environment, `garage-cloud-dev-cae`. That
+root pins the mode to `WorkloadProfiles` with the `azapi` provider, because new environments in
+this subscription are also created as Express. It also
 grants `garage-dev-apps` **Key Vault Secrets User** on the `db-password` secret only. See
 [../development/environments.md](../development/environments.md).

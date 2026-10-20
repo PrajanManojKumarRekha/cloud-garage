@@ -97,5 +97,8 @@ resource "azurerm_container_app" "project_service" {
     }
   }
 
-  depends_on = [time_sleep.db_password_rbac]
+  depends_on = [
+    azapi_update_resource.cloud_dev_environment_mode,
+    time_sleep.db_password_rbac,
+  ]
 }

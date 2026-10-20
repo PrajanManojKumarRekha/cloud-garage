@@ -42,7 +42,9 @@ team's timeline don't support right now.
   cloud-dev Terraform root. The platform's `garage-dev-cae` was automatically migrated to
   Container Apps Express mode, which does not support TCP ingress (Redis), Key Vault secret
   references, insecure internal HTTP, or built-in service discovery. `garage-dev-cae` is left
-  untouched and unused.
+  untouched and unused. New environments in this subscription are also created as Express,
+  so the cloud-dev root pins `garage-cloud-dev-cae` to the standard `WorkloadProfiles` mode
+  with the `azapi` provider (azurerm can't set the mode).
 - Scale-to-zero keeps costs near zero, but a cold project-service start can exceed the
   gateway's 10s response timeout. The first request after idle may return `503`.
 
