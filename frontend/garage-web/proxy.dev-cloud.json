@@ -1,0 +1,7 @@
+{
+  "/api/**": {
+    "target": "https://api-gateway.purplewave-4b00fe36.northcentralus.azurecontainerapps.io",
+    "secure": true,
+    "changeOrigin": true
+  }
+}

@@ -1,6 +1,7 @@
 {
   // Angular always runs locally. dev-local proxies /api/** to the Docker Compose gateway on
-  // 127.0.0.1:8080.
+  // 127.0.0.1:8080; dev-cloud proxies it to the Azure Container Apps gateway.
+  // See docs/development/environments.md.
   "version": "0.2.0",
   "configurations": [
     {
@@ -8,6 +9,14 @@
       "type": "chrome",
       "request": "launch",
       "preLaunchTask": "garage-web: serve dev-local",
+      "url": "http://localhost:4200/",
+      "webRoot": "${workspaceFolder}/frontend/garage-web"
+    },
+    {
+      "name": "Angular: dev-cloud",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "garage-web: serve dev-cloud",
       "url": "http://localhost:4200/",
       "webRoot": "${workspaceFolder}/frontend/garage-web"
     }
