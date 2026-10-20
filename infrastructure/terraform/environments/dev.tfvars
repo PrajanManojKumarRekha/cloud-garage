@@ -3,8 +3,6 @@ location            = "northcentralus"
 name_suffix         = "jawa"
 resource_group_name = "garage-dev-rg"
 
-container_app_environment_name = "garage-dev-cae"
-
 acr_sku       = "Basic"
 key_vault_sku = "standard"
 

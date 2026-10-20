@@ -79,7 +79,6 @@ subnet**. Those resources are not used by Container Apps.
 - `environment = "dev"`
 - `location = "northcentralus"`
 - `resource_group_name = "garage-dev-rg"`
-- `container_app_environment_name = "garage-dev-cae"`
 - `acr_sku = "Basic"`
 - `key_vault_sku = "standard"`
 
