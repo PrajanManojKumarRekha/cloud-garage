@@ -36,6 +36,8 @@
       (componentAdded)="addProjectComponent($event)"
     />
 
+    <app-database-tables class="panel" [tables]="projectDatabaseTables()" />
+
     @for (section of teammateSections; track section.id) {
       <section class="panel placeholder-section" [attr.aria-labelledby]="section.id">
         <h2 [id]="section.id">{{ section.title }}</h2>

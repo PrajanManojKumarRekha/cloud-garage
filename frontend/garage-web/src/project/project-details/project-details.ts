@@ -9,6 +9,7 @@ import { PageHeader } from '../../shared/components/ui/page-header/page-header';
 import { projectContextActions } from '../store/project-context/project-context.actions';
 import {
   selectArchitectureGraph,
+  selectProjectDatabaseTables,
   selectProjectComponents,
 } from '../store/project-context/project-context.selectors';
 import { projectDetailsActions } from '../store/project-details/project-details.actions';
@@ -17,6 +18,7 @@ import { ErrorPanel } from '../../shared/components/ui/error-panel/error-panel';
 import { OverviewHeader } from './components/overview-header/overview-header';
 import { ArchitectureDiagram } from './components/architecture-diagram/architecture-diagram';
 import { ProjectComponents } from './components/project-components/project-components';
+import { DatabaseTables } from './components/database-tables/database-tables';
 import { ComponentDraft } from './components/component-form/component-form';
 import { ProjectComponentDto } from '../../shared/data-access/project/project.types';
 
@@ -31,6 +33,7 @@ import { ProjectComponentDto } from '../../shared/data-access/project/project.ty
     OverviewHeader,
     ArchitectureDiagram,
     ProjectComponents,
+    DatabaseTables,
   ],
   templateUrl: './project-details.html',
   styleUrl: './project-details.scss',
@@ -51,14 +54,14 @@ export class ProjectDetailsPage {
   protected readonly architectureGraph = this.store.selectSignal(selectArchitectureGraph);
   private readonly localProjectComponents = signal<ProjectComponentDto[]>([]);
   private readonly storedProjectComponents = this.store.selectSignal(selectProjectComponents);
+  protected readonly projectDatabaseTables = this.store.selectSignal(selectProjectDatabaseTables);
   protected readonly projectComponents = computed(() => [
     ...this.storedProjectComponents(),
     ...this.localProjectComponents(),
   ]);
 
-  // These containers are still owned by teammates.
+  // Latest Findings is still owned by teammates.
   protected readonly teammateSections = [
-    { id: 'database-tables-heading', title: 'Database Tables' },
     { id: 'errors-findings-heading', title: 'Errors / Findings' },
   ];
 

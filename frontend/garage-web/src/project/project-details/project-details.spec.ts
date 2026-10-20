@@ -15,6 +15,7 @@ import {
 } from '../store/project-details/project-details.reducer';
 import { ProjectDetailsPage } from './project-details';
 import { ProjectComponents } from './components/project-components/project-components';
+import { DatabaseTables } from './components/database-tables/database-tables';
 
 const id = '0f070293-4040-4d38-8730-8085e49226a1';
 const project = {
@@ -150,15 +151,52 @@ describe('ProjectDetailsPage', () => {
   const { element } = setup(loaded, context);
 
   expect(element.querySelector('app-project-components')).not.toBeNull();
+  expect(element.querySelector('app-database-tables')).not.toBeNull();
   expect(element.textContent).toContain('Project Service');
 
   const headings = Array.from(element.querySelectorAll('.dashboard-sections h2')).map(
     (heading) => heading.textContent,
   );
 
-  expect(headings).toContain('Database Tables');
   expect(headings).toContain('Errors / Findings');
 });
+
+  it('passes project-context database metadata to DatabaseTables', () => {
+    const databaseTable = {
+      id: 'users',
+      databaseComponentId: 'database',
+      tableName: 'users',
+      schemaName: 'public',
+      description: null,
+      columns: [],
+      foreignKeys: [],
+      indexes: [],
+      createdAt: '',
+      updatedAt: '',
+    };
+    const context: ProjectContextState = {
+      projectId: id,
+      status: 'success',
+      error: null,
+      context: {
+        project,
+        repositories: [],
+        components: [],
+        relationships: [],
+        environments: [],
+        integrations: [],
+        databaseMetadata: [databaseTable],
+      },
+    };
+
+    const { fixture, element } = setup(loaded, context);
+    const databaseTables = fixture.debugElement.query(
+      By.directive(DatabaseTables),
+    ).componentInstance as DatabaseTables;
+
+    expect(databaseTables.tables()).toEqual([databaseTable]);
+    expect(element.textContent).toContain('users');
+  });
   it('shows a newly added component for the current page session', () => {
     const context: ProjectContextState = {
       projectId: id,

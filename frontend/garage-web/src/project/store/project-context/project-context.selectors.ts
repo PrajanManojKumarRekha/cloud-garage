@@ -1,5 +1,8 @@
 import { createSelector } from '@ngrx/store';
-import { RepositoryDto } from '../../../shared/data-access/project/project.types';
+import {
+  DatabaseTableDto,
+  RepositoryDto,
+} from '../../../shared/data-access/project/project.types';
 import {
   ArchitectureGraph,
   EMPTY_ARCHITECTURE_GRAPH,
@@ -37,6 +40,11 @@ export const selectArchitectureGraph = createSelector(
 export const selectProjectComponents = createSelector(
   projectContextFeature.selectContext,
   (context) => context?.components ?? [],
+);
+
+export const selectProjectDatabaseTables = createSelector(
+  projectContextFeature.selectContext,
+  (context): DatabaseTableDto[] => context?.databaseMetadata ?? [],
 );
 
 export const selectArchitectureCounts = createSelector(
