@@ -70,10 +70,14 @@
             },
             "development": {
               "buildTarget": "garage-web:build:development",
-              "proxyConfig": "proxy.conf.json"
+              "proxyConfig": "proxy.dev-local.json"
+            },
+            "dev-local": {
+              "buildTarget": "garage-web:build:development",
+              "proxyConfig": "proxy.dev-local.json"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "dev-local"
         },
         "test": {
           "builder": "@angular/build:unit-test"

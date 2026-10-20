@@ -1,0 +1,15 @@
+{
+  // Angular always runs locally. dev-local proxies /api/** to the Docker Compose gateway on
+  // 127.0.0.1:8080.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Angular: dev-local",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "garage-web: serve dev-local",
+      "url": "http://localhost:4200/",
+      "webRoot": "${workspaceFolder}/frontend/garage-web"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  // Shared tasks used by .vscode/launch.json. Run from the repository root workspace.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "garage-web: serve dev-local",
+      "type": "npm",
+      "script": "start:dev-local",
+      "path": "frontend/garage-web",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": {
+            "regexp": "Changes detected"
+          },
+          "endsPattern": {
+            "regexp": "bundle generation (complete|failed)"
+          }
+        }
+      }
+    }
+  ]
+}
