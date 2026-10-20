@@ -7,6 +7,7 @@ resource "azurerm_container_app" "project_service" {
   resource_group_name          = data.azurerm_resource_group.main.name
   revision_mode                = "Single"
   tags                         = local.common_tags
+  workload_profile_name        = "Consumption"
 
   identity {
     type         = "UserAssigned"
@@ -27,6 +28,11 @@ resource "azurerm_container_app" "project_service" {
   template {
     min_replicas = 0
     max_replicas = 1
+
+    http_scale_rule {
+      name                = "http-scaler"
+      concurrent_requests = 10
+    }
 
     container {
       cpu    = 0.5
