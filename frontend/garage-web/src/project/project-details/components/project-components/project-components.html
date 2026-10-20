@@ -1,9 +1,20 @@
 <section class="project-components" aria-labelledby="project-components-heading">
-  <div class="section-header">
-    <h2 id="project-components-heading">Project Components</h2>
+  <div class="panel-header">
+    <div class="heading-content">
+      <span class="icon-tile" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z" />
+          <path d="M10 7.5h4M7.5 10v4M16.5 10v4M10 16.5h4" />
+        </svg>
+      </span>
+      <div>
+        <h2 id="project-components-heading">Components</h2>
+        <p>Explore and inspect your project's components.</p>
+      </div>
+    </div>
 
     @if (!addingComponent()) {
-      <button type="button" (click)="showAddForm()">Add component</button>
+      <button class="add-button" type="button" (click)="showAddForm()">Add component</button>
     }
   </div>
 
@@ -17,21 +28,27 @@
   @if (components().length === 0) {
     <p class="empty-state">No components have been configured yet.</p>
   } @else {
-    <div class="component-list">
+    <ul class="component-list">
       @for (component of components(); track component.id) {
-        <article class="component-card">
-          <h3>{{ component.name }}</h3>
-          <p class="component-type">{{ component.componentType }}</p>
-
-          @if (component.technology) {
-            <p>{{ component.technology }}</p>
-          }
-
-          @if (component.sourcePath) {
-            <p>{{ component.sourcePath }}</p>
-          }
-        </article>
+        <li class="component-row">
+          <span class="component-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M5 6h14v12H5zM8 10h8M8 14h5" />
+            </svg>
+          </span>
+          <span class="component-details">
+            <strong>{{ component.name }}</strong>
+            @if (component.technology) {
+              <span>{{ component.technology }}</span>
+            }
+            @if (component.sourcePath) {
+              <span>{{ component.sourcePath }}</span>
+            }
+          </span>
+          <span class="component-type">{{ component.componentType }}</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </li>
       }
-    </div>
+    </ul>
   }
 </section>
