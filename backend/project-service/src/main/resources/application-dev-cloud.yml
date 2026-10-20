@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: ${PROJECT_DB_URL}
+    username: ${PROJECT_DB_USERNAME}
+    password: ${PROJECT_DB_PASSWORD}
+    hikari:
+      # Supabase's session pooler allows only a small number of client connections per project.
+      maximum-pool-size: 5
+      minimum-idle: 1
+  flyway:
+    default-schema: project_service
+    schemas: project_service
+    create-schemas: true
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        default_schema: project_service
+
+logging:
+  level:
+    com.garage.projectservice: INFO

@@ -45,7 +45,8 @@ The `dev-local` profile uses these overridable defaults:
 - `PROJECT_DB_USERNAME=garage`
 - `PROJECT_DB_PASSWORD=garage`
 
-The `prod` profile requires all three variables and has no credential defaults.
+The `dev-cloud` and `prod` profiles require all three variables and have no credential defaults.
+`dev-cloud` also stores tables and Flyway history in the `project_service` schema.
 
 ## Build and quality checks
 
