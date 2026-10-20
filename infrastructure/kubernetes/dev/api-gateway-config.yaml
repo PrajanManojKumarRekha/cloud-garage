@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-gateway-config
+  labels:
+    app.kubernetes.io/name: api-gateway
+    app.kubernetes.io/part-of: garage
+data:
+  SPRING_PROFILES_ACTIVE: dev-local
+  PROJECT_SERVICE_URI: http://project-service:8080
+  SPRING_DATA_REDIS_HOST: gateway-redis
+  SPRING_DATA_REDIS_PORT: "6379"
+  # Public Auth0 tenant identifiers, not secrets.
+  JWT_ISSUER_URI: https://dev-o6bi0egy5euafjnh.us.auth0.com/
+  JWT_AUDIENCE: https://garage-project-service

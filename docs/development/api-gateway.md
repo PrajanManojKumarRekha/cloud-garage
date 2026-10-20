@@ -34,12 +34,23 @@ The gateway is exposed on local port `8080`. `project-service` remains reachable
 Requirements: Docker, Minikube, and kubectl.
 
 ```powershell
+minikube start
 docker build -t garage/api-gateway:dev backend/api-gateway
+docker build -t garage/project-service:dev backend/project-service
 minikube image load garage/api-gateway:dev
+minikube image load garage/project-service:dev
 kubectl apply -f infrastructure/kubernetes/dev/
+kubectl rollout status deployment/project-postgres
+kubectl rollout status deployment/gateway-redis
+kubectl rollout status deployment/project-service
 kubectl rollout status deployment/api-gateway
 kubectl port-forward service/api-gateway 8080:8080
 ```
+
+`api-gateway-config.yaml` supplies the `dev-local` profile, the Auth0 issuer and audience, and
+the in-cluster Service DNS names (`project-service`, `gateway-redis`). Services reach each other
+only through Kubernetes Service DNS; nothing is exposed outside the cluster except through
+`port-forward`.
 
 In another terminal:
 
