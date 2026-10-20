@@ -16,7 +16,7 @@ variable "api_gateway_image_tag" {
 }
 
 variable "container_app_environment_name" {
-  description = "Name of the existing shared Container Apps environment."
+  description = "Name of the standard (non-Express) Container Apps environment this root creates for cloud-dev."
   type        = string
   nullable    = false
 }

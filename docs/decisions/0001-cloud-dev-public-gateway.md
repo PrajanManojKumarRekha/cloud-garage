@@ -8,7 +8,7 @@
 
 Developers run Angular on their own machines in both `dev-local` and `dev-cloud`. In
 `dev-cloud`, the Angular dev-server proxy has to reach the API Gateway running in Azure
-Container Apps (`garage-dev-cae`). That environment uses Azure-managed networking: no custom
+Container Apps (`garage-cloud-dev-cae`). That environment uses Azure-managed networking: no custom
 VNet, VPN gateway, or private endpoint. Adding private connectivity would need a VNet-injected
 environment (a dedicated subnet, a recreated environment) plus a VPN or Bastion path for every
 developer. That costs money and adds setup work the Azure for Students subscription and the
@@ -24,7 +24,7 @@ team's timeline don't support right now.
 - The gateway removes any client-supplied `X-User-Id` header and sets it itself after the JWT
   is validated.
 - `project-service` and `redis` have **internal ingress only**. They are reachable only from
-  apps in `garage-dev-cae`, never from the internet.
+  apps in `garage-cloud-dev-cae`, never from the internet.
 - CORS allows only `http://localhost:4200`.
 - The Supabase password is a Key Vault reference. It isn't stored in the repo, `.tfvars`, or
   Terraform state.
@@ -37,7 +37,12 @@ team's timeline don't support right now.
   (Auth0 subjects are not UUIDs yet). Every authenticated cloud-dev user shares one project
   owner and sees the same projects. Cloud-dev must not hold real or sensitive data.
 - Redis has no password. It's reachable only inside the environment, but any app deployed to
-  `garage-dev-cae` could reach it.
+  `garage-cloud-dev-cae` could reach it.
+- Cloud-dev runs in its own standard environment, `garage-cloud-dev-cae`, created by the
+  cloud-dev Terraform root. The platform's `garage-dev-cae` was automatically migrated to
+  Container Apps Express mode, which does not support TCP ingress (Redis), Key Vault secret
+  references, insecure internal HTTP, or built-in service discovery. `garage-dev-cae` is left
+  untouched and unused.
 - Scale-to-zero keeps costs near zero, but a cold project-service start can exceed the
   gateway's 10s response timeout. The first request after idle may return `503`.
 

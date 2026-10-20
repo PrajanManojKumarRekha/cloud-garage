@@ -1,8 +1,8 @@
-# Internal ingress only: reachable from apps in garage-dev-cae as http://project-service,
+# Internal ingress only: reachable from apps in this environment as http://project-service,
 # never from the public internet. Insecure (plain HTTP) connections are allowed so that call
 # is not redirected to HTTPS; traffic stays inside the environment.
 resource "azurerm_container_app" "project_service" {
-  container_app_environment_id = data.azurerm_container_app_environment.main.id
+  container_app_environment_id = azurerm_container_app_environment.cloud_dev.id
   name                         = "project-service"
   resource_group_name          = data.azurerm_resource_group.main.name
   revision_mode                = "Single"

@@ -89,7 +89,10 @@ docker push "$acr/project-service:$sha"
 ### 2. Apply Terraform
 
 The cloud-dev root has its own state (`garage/cloud-dev-apps.tfstate`). It only *reads* the shared
-platform (resource group, registry, Key Vault, identity, `garage-dev-cae`) through data sources.
+platform (resource group, registry, Key Vault, identity) through data sources. It creates its own
+standard Container Apps environment, `garage-cloud-dev-cae`, because the platform's
+`garage-dev-cae` was automatically migrated to Express mode, which can't run this design. See
+[the decision record](../decisions/0001-cloud-dev-public-gateway.md).
 Quote arguments that contain `=` or `.` in PowerShell.
 
 ```powershell
@@ -100,8 +103,9 @@ terraform apply 'cloud-dev.tfplan'
 terraform output api_gateway_url
 ```
 
-The first plan should show only creates: `api-gateway`, `project-service`, `redis`, one
-`Key Vault Secrets User` role assignment scoped to `db-password`, and a propagation wait.
+The first plan should show only creates: the `garage-cloud-dev-cae` environment, `api-gateway`,
+`project-service`, `redis`, one `Key Vault Secrets User` role assignment scoped to
+`db-password`, and a propagation wait.
 Later deploys change only the image tags.
 
 If `api_gateway_url` ever differs from the target in `frontend/garage-web/proxy.dev-cloud.json`

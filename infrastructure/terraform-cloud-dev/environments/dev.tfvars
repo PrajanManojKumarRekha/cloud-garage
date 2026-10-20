@@ -4,7 +4,7 @@
 subscription_id = "7f2d5655-1fdf-4c1b-9837-c2edae40696c"
 
 resource_group_name            = "garage-dev-rg"
-container_app_environment_name = "garage-dev-cae"
+container_app_environment_name = "garage-cloud-dev-cae"
 acr_name                       = "garagedevacrjawa"
 key_vault_name                 = "garage-dev-kv-jawa"
 container_apps_identity_name   = "garage-dev-apps"

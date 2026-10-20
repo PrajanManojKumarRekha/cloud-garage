@@ -1,7 +1,7 @@
 # Public HTTPS entry point for cloud-dev, protected by Auth0 JWT validation only.
 # Private networking is deferred; see docs/decisions/0001-cloud-dev-public-gateway.md.
 resource "azurerm_container_app" "api_gateway" {
-  container_app_environment_id = data.azurerm_container_app_environment.main.id
+  container_app_environment_id = azurerm_container_app_environment.cloud_dev.id
   name                         = "api-gateway"
   resource_group_name          = data.azurerm_resource_group.main.name
   revision_mode                = "Single"

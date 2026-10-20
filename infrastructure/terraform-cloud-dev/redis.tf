@@ -1,7 +1,7 @@
 # Gateway rate-limit store. Internal TCP ingress works without a custom VNet; the gateway
 # reaches it as redis:6379. No volume, so state is lost on restart (acceptable for dev).
 resource "azurerm_container_app" "redis" {
-  container_app_environment_id = data.azurerm_container_app_environment.main.id
+  container_app_environment_id = azurerm_container_app_environment.cloud_dev.id
   name                         = "redis"
   resource_group_name          = data.azurerm_resource_group.main.name
   revision_mode                = "Single"
