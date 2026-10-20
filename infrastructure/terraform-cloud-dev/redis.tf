@@ -6,6 +6,7 @@ resource "azurerm_container_app" "redis" {
   resource_group_name          = data.azurerm_resource_group.main.name
   revision_mode                = "Single"
   tags                         = local.common_tags
+  workload_profile_name        = "Consumption"
 
   template {
     min_replicas = 1
