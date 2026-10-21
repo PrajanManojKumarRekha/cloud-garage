@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: ${USER_DB_URL:jdbc:postgresql://localhost:5433/garage_user}
+    username: ${USER_DB_USERNAME:garage}
+    password: ${USER_DB_PASSWORD:garage}
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    com.garage.userservice: DEBUG
