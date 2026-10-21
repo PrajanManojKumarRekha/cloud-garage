@@ -1,0 +1,17 @@
+locals {
+  common_tags = merge(var.tags, {
+    environment = "cloud-dev"
+    managed_by  = "terraform"
+    project     = "garage"
+  })
+
+  # Versionless IDs always resolve the latest secret version. Built from names so the
+  # secret value is never read into Terraform state (no azurerm_key_vault_secret data source).
+  db_password_secret_id    = "${data.azurerm_key_vault.main.vault_uri}secrets/${var.db_password_secret_name}"
+  db_password_secret_scope = "${data.azurerm_key_vault.main.id}/secrets/${var.db_password_secret_name}"
+
+  project_db_url = "jdbc:postgresql://${var.project_db_host}:${var.project_db_port}/${var.project_db_name}?sslmode=require"
+
+  api_gateway_image     = "${data.azurerm_container_registry.main.login_server}/api-gateway:${var.api_gateway_image_tag}"
+  project_service_image = "${data.azurerm_container_registry.main.login_server}/project-service:${var.project_service_image_tag}"
+}

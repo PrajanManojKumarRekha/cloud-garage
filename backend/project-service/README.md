@@ -33,17 +33,20 @@ ArchUnit enforces the key package boundaries during `verify`.
 Select a profile externally:
 
 ```powershell
-$env:SPRING_PROFILES_ACTIVE = 'dev'
+$env:SPRING_PROFILES_ACTIVE = 'dev-local'
 .\mvnw.cmd spring-boot:run
 ```
 
-The `dev` profile uses these overridable defaults:
+`dev` is still accepted as an alias for `dev-local`.
+
+The `dev-local` profile uses these overridable defaults:
 
 - `PROJECT_DB_URL=jdbc:postgresql://localhost:5432/garage_project`
 - `PROJECT_DB_USERNAME=garage`
 - `PROJECT_DB_PASSWORD=garage`
 
-The `prod` profile requires all three variables and has no credential defaults.
+The `dev-cloud` and `prod` profiles require all three variables and have no credential defaults.
+`dev-cloud` also stores tables and Flyway history in the `project_service` schema.
 
 ## Build and quality checks
 

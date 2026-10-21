@@ -7,7 +7,7 @@ services:
       dockerfile: Dockerfile
     image: garage/api-gateway:dev
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      SPRING_PROFILES_ACTIVE: dev-local
       PROJECT_SERVICE_URI: http://project-service:8080
       SPRING_DATA_REDIS_HOST: gateway-redis
       SPRING_DATA_REDIS_PORT: 6379
@@ -39,7 +39,7 @@ services:
       dockerfile: Dockerfile
     image: garage/project-service:dev
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      SPRING_PROFILES_ACTIVE: dev-local
       PROJECT_DB_URL: jdbc:postgresql://project-postgres:5432/garage_project
       PROJECT_DB_USERNAME: garage
       PROJECT_DB_PASSWORD: garage

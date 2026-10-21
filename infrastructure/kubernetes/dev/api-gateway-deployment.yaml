@@ -26,15 +26,9 @@ spec:
         - name: api-gateway
           image: garage/api-gateway:dev
           imagePullPolicy: Never
-          env:
-            - name: SPRING_PROFILES_ACTIVE
-              value: dev
-            - name: PROJECT_SERVICE_URI
-              value: http://project-service:8080
-            - name: SPRING_DATA_REDIS_HOST
-              value: gateway-redis
-            - name: SPRING_DATA_REDIS_PORT
-              value: "6379"
+          envFrom:
+            - configMapRef:
+                name: api-gateway-config
           ports:
             - name: http
               containerPort: 8080

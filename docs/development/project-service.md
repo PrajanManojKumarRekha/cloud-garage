@@ -5,7 +5,8 @@ registry, cluster, or secrets.
 
 ## Local Java development
 
-Run PostgreSQL and then start the service with the `dev` profile:
+Run PostgreSQL and then start the service with the `dev-local` profile (`dev` is still accepted
+as an alias):
 
 ```powershell
 docker run --rm --name garage-project-postgres `
@@ -14,7 +15,7 @@ docker run --rm --name garage-project-postgres `
   -e POSTGRES_PASSWORD=garage `
   -p 5432:5432 postgres:17-alpine
 
-$env:SPRING_PROFILES_ACTIVE = 'dev'
+$env:SPRING_PROFILES_ACTIVE = 'dev-local'
 backend\project-service\mvnw.cmd spring-boot:run
 ```
 
@@ -78,9 +79,12 @@ be reused outside the Minikube environment.
 The shared Container Apps environment, registry, and Key Vault are defined in
 `infrastructure/terraform/` and documented in
 [azure-terraform.md](../cloud-environments/azure-terraform.md). Dev uses the Consumption
-environment `garage-dev-cae` in `northcentralus`. Application containers are not created by this
-Terraform stack. Kubernetes manifests under `infrastructure/kubernetes/` target local Minikube,
-not Azure.
+environment `garage-dev-cae` in `northcentralus`. The project-service Container App is deployed
+into the standard environment `garage-cloud-dev-cae`, created by
+`infrastructure/terraform-cloud-dev/`, with the `dev-cloud` profile and internal-only ingress. It uses Supabase through the session pooler (`sslmode=require`), stores its tables in
+the `project_service` schema, and reads its password from the Key Vault secret `db-password`.
+See [environments.md](environments.md). Kubernetes manifests under `infrastructure/kubernetes/`
+target local Minikube, not Azure.
 
 ## Production preparation
 

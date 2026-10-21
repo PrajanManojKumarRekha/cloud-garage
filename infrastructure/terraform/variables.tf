@@ -10,12 +10,6 @@ variable "acr_sku" {
   }
 }
 
-variable "container_app_environment_name" {
-  description = "Name of the shared Azure Container Apps environment. Individual apps are not created here."
-  type        = string
-  nullable    = false
-}
-
 variable "environment" {
   description = "Target deployment environment. Used in names, tags, and unique resource identifiers."
   type        = string

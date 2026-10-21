@@ -24,7 +24,11 @@ docker compose -f infrastructure/docker/compose.yml up --build -d
 ```
 
 The Angular development server forwards `/api/**` requests to the API Gateway at
-`http://127.0.0.1:8080` using `proxy.conf.json`. Requests keep their original path,
+`http://127.0.0.1:8080` using `proxy.dev-local.json` (the default `dev-local`
+configuration). `npm run start:dev-cloud` uses `proxy.dev-cloud.json` instead and
+forwards to the shared Azure gateway over HTTPS; see
+[docs/development/environments.md](../../docs/development/environments.md).
+Requests keep their original path,
 so `/api/v1/projects` reaches the gateway's project route. Restart `npm start`
 after changing proxy configuration. This proxy applies only to the development
 server; production hosting must route `/api` to the deployed gateway separately.

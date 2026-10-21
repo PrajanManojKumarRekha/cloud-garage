@@ -1,0 +1,123 @@
+variable "acr_name" {
+  description = "Name of the existing Azure Container Registry that holds Garage images."
+  type        = string
+  nullable    = false
+}
+
+variable "api_gateway_image_tag" {
+  description = "api-gateway image tag in ACR. Use the git short SHA of the commit that was built."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]{1,128}$", var.api_gateway_image_tag)) && var.api_gateway_image_tag != "latest"
+    error_message = "api_gateway_image_tag must be a valid, immutable image tag (not 'latest')."
+  }
+}
+
+variable "container_app_environment_name" {
+  description = "Name of the standard (non-Express) Container Apps environment this root creates for cloud-dev."
+  type        = string
+  nullable    = false
+}
+
+variable "container_apps_identity_name" {
+  description = "Name of the existing user-assigned identity that apps use for ACR pull and Key Vault reads."
+  type        = string
+  nullable    = false
+}
+
+variable "db_password_secret_name" {
+  description = "Name of the existing Key Vault secret holding the Supabase database password."
+  type        = string
+  default     = "db-password"
+  nullable    = false
+}
+
+variable "frontend_origin" {
+  description = "Browser origin allowed by the gateway CORS policy. Angular always runs locally."
+  type        = string
+  default     = "http://localhost:4200"
+  nullable    = false
+}
+
+variable "jwt_audience" {
+  description = "Expected access-token audience (the Auth0 API identifier). Not a secret."
+  type        = string
+  nullable    = false
+}
+
+variable "jwt_issuer_uri" {
+  description = "OIDC issuer URI used to validate access tokens (the Auth0 tenant). Not a secret."
+  type        = string
+  nullable    = false
+}
+
+variable "key_vault_name" {
+  description = "Name of the existing Key Vault."
+  type        = string
+  nullable    = false
+}
+
+variable "project_db_host" {
+  description = "Supabase session-pooler host."
+  type        = string
+  nullable    = false
+}
+
+variable "project_db_name" {
+  description = "Supabase database name."
+  type        = string
+  default     = "postgres"
+  nullable    = false
+}
+
+variable "project_db_port" {
+  description = "Supabase session-pooler port."
+  type        = number
+  default     = 5432
+  nullable    = false
+}
+
+variable "project_db_username" {
+  description = "Supabase session-pooler username (postgres.<project-ref>). Not a secret."
+  type        = string
+  nullable    = false
+}
+
+variable "project_service_image_tag" {
+  description = "project-service image tag in ACR. Use the git short SHA of the commit that was built."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]{1,128}$", var.project_service_image_tag)) && var.project_service_image_tag != "latest"
+    error_message = "project_service_image_tag must be a valid, immutable image tag (not 'latest')."
+  }
+}
+
+variable "redis_image" {
+  description = "Redis image for the gateway rate limiter."
+  type        = string
+  default     = "docker.io/library/redis:7.4-alpine"
+  nullable    = false
+}
+
+variable "resource_group_name" {
+  description = "Name of the existing resource group that holds the shared platform."
+  type        = string
+  nullable    = false
+}
+
+variable "subscription_id" {
+  description = "Azure subscription ID for the azurerm provider. Omit to use ARM_SUBSCRIPTION_ID or Azure CLI."
+  type        = string
+  default     = null
+}
+
+variable "tags" {
+  description = "Tags applied to the cloud-dev Container Apps."
+  type        = map(string)
+  nullable    = false
+  default     = {}
+}
