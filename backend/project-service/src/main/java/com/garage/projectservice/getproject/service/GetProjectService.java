@@ -16,6 +16,7 @@ public class GetProjectService {
     this.repository = repository;
   }
 
+  // get project by project id and owner user id
   @Transactional(readOnly = true)
   public ProjectResponse get(UUID projectId, UUID ownerUserId) {
     return repository
