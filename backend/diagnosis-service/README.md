@@ -37,6 +37,32 @@ Open <http://127.0.0.1:8000/docs> for FastAPI's generated API documentation.
 Port 8000 is a local development example, not a deployment contract.
 Stop the server with Ctrl+C. Run `deactivate` to leave the virtual environment.
 
+## Run in Docker
+
+From the repository root:
+
+```sh
+docker build -t garage/diagnosis-service:dev backend/diagnosis-service
+docker run --rm -d --name garage-diagnosis-check -p 127.0.0.1:8082:8080 -e DIAGNOSIS_ENVIRONMENT=dev garage/diagnosis-service:dev
+curl --fail http://127.0.0.1:8082/health
+docker inspect --format '{{.State.Health.Status}}' garage-diagnosis-check
+docker exec garage-diagnosis-check id
+docker stop garage-diagnosis-check
+```
+
+The container listens on port 8080; this example maps host port 8082 to avoid
+the gateway's host port 8080. The runtime user has UID/GID 10001, without root
+privileges. Application files are owned by root and readable by the runtime user.
+The image installs runtime dependencies only and excludes local environments,
+tests, caches, and Git files from its build context.
+
+Pass `DIAGNOSIS_ENVIRONMENT=prod` instead to disable API documentation. Both
+environments retain `/health` as liveness only. The Docker health check requests
+that endpoint using Python's standard library; it needs no curl installation.
+Health status can initially be `starting`; allow time for the scheduled check.
+Azure probes must be configured separately to use port 8080 and `/health`.
+Compose and gateway integration are separate SCRUM-104 steps.
+
 ## Health endpoint
 
 With the server running locally:
