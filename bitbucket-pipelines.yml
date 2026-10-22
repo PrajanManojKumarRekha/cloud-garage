@@ -1,0 +1,197 @@
+# Garage monorepo CI (Bitbucket Pipelines)
+# CI on all pull requests. Deployments to Azure are manual (see .bitbucket/README.md).
+
+image: atlassian/default-image:4
+
+definitions:
+  caches:
+    maven-api-gateway: ~/.m2/repository
+    maven-project-service: ~/.m2/repository
+    maven-user-service: ~/.m2/repository
+    npm-garage-web: frontend/garage-web/node_modules
+
+  services:
+    docker:
+      memory: 3072
+    redis:
+      image: redis:7.4-alpine
+
+  steps:
+    - step: &api-gateway-test
+        name: API Gateway — test
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-api-gateway]
+        services: [redis]
+        condition:
+          changesets:
+            includePaths: &api-gateway-paths
+              - backend/api-gateway/**
+              - config/checkstyle/**
+        script:
+          - export MAVEN_REDIS_HOST=redis
+          - bash .bitbucket/scripts/maven-service.sh api-gateway test
+
+    - step: &api-gateway-lint
+        name: API Gateway — lint
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-api-gateway]
+        condition:
+          changesets:
+            includePaths: *api-gateway-paths
+        script:
+          - bash .bitbucket/scripts/maven-service.sh api-gateway lint
+
+    - step: &api-gateway-build
+        name: API Gateway — build
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-api-gateway]
+        condition:
+          changesets:
+            includePaths: *api-gateway-paths
+        script:
+          - bash .bitbucket/scripts/maven-service.sh api-gateway build
+
+    - step: &project-service-test
+        name: Project Service — test
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-project-service]
+        services: [docker]
+        condition:
+          changesets:
+            includePaths: &project-service-paths
+              - backend/project-service/**
+              - config/checkstyle/**
+        script:
+          - bash .bitbucket/scripts/maven-service.sh project-service test
+
+    - step: &project-service-lint
+        name: Project Service — lint
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-project-service]
+        condition:
+          changesets:
+            includePaths: *project-service-paths
+        script:
+          - bash .bitbucket/scripts/maven-service.sh project-service lint
+
+    - step: &project-service-build
+        name: Project Service — build
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-project-service]
+        condition:
+          changesets:
+            includePaths: *project-service-paths
+        script:
+          - bash .bitbucket/scripts/maven-service.sh project-service build
+
+    - step: &user-service-test
+        name: User Service — test
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-user-service]
+        condition:
+          changesets:
+            includePaths: &user-service-paths
+              - backend/user-service/**
+              - config/checkstyle/**
+        script:
+          - bash .bitbucket/scripts/maven-service.sh user-service test
+
+    - step: &user-service-lint
+        name: User Service — lint
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-user-service]
+        condition:
+          changesets:
+            includePaths: *user-service-paths
+        script:
+          - bash .bitbucket/scripts/maven-service.sh user-service lint
+
+    - step: &user-service-build
+        name: User Service — build
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-user-service]
+        condition:
+          changesets:
+            includePaths: *user-service-paths
+        script:
+          - bash .bitbucket/scripts/maven-service.sh user-service build
+
+    - step: &diagnosis-service-test
+        name: Diagnosis Service — test
+        image: python:3.13-bookworm
+        condition:
+          changesets:
+            includePaths: &diagnosis-service-paths
+              - backend/diagnosis-service/**
+        script:
+          - bash .bitbucket/scripts/diagnosis-service-ci.sh test
+
+    - step: &diagnosis-service-lint
+        name: Diagnosis Service — lint
+        image: python:3.13-bookworm
+        condition:
+          changesets:
+            includePaths: *diagnosis-service-paths
+        script:
+          - bash .bitbucket/scripts/diagnosis-service-ci.sh lint
+
+    - step: &diagnosis-service-build
+        name: Diagnosis Service — build
+        image: python:3.13-bookworm
+        condition:
+          changesets:
+            includePaths: *diagnosis-service-paths
+        script:
+          - bash .bitbucket/scripts/diagnosis-service-ci.sh build
+
+    - step: &frontend-test
+        name: Frontend (garage-web) — test
+        image: node:24-bookworm
+        caches: [npm-garage-web]
+        condition:
+          changesets:
+            includePaths: &frontend-paths
+              - frontend/garage-web/**
+        script:
+          - bash .bitbucket/scripts/frontend-ci.sh test
+
+    - step: &frontend-lint
+        name: Frontend (garage-web) — lint
+        image: node:24-bookworm
+        caches: [npm-garage-web]
+        condition:
+          changesets:
+            includePaths: *frontend-paths
+        script:
+          - bash .bitbucket/scripts/frontend-ci.sh lint
+
+    - step: &frontend-build
+        name: Frontend (garage-web) — build
+        image: node:24-bookworm
+        caches: [npm-garage-web]
+        condition:
+          changesets:
+            includePaths: *frontend-paths
+        script:
+          - bash .bitbucket/scripts/frontend-ci.sh build
+
+pipelines:
+  pull-requests:
+    "**":
+      - parallel:
+          steps:
+            - step: *api-gateway-test
+            - step: *api-gateway-lint
+            - step: *api-gateway-build
+            - step: *project-service-test
+            - step: *project-service-lint
+            - step: *project-service-build
+            - step: *user-service-test
+            - step: *user-service-lint
+            - step: *user-service-build
+            - step: *diagnosis-service-test
+            - step: *diagnosis-service-lint
+            - step: *diagnosis-service-build
+            - step: *frontend-test
+            - step: *frontend-lint
+            - step: *frontend-build
