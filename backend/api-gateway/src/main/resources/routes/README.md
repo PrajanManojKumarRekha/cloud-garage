@@ -1,27 +1,30 @@
 # Route definitions
 
-Each backend service has its own route definition file in this directory.
+All backend routes are defined in one shared list in `services.yml`, imported
+explicitly by `spring.config.import` in `application.yml`.
 
-Route files are imported by name from `spring.config.import` in `application.yml`. Spring Boot
-does not automatically load arbitrary YAML files from a classpath directory — a directory import
-only looks for `application.yml`.
+## Why one shared list?
 
-## Adding a new service
+Spring Boot replaces a list when the same property is defined in multiple
+configuration sources; it does not append the entries. Separate service files
+that each define `spring.cloud.gateway.server.webflux.routes` therefore override
+one another, even when their route IDs differ. This caused Project Service
+routing tests to return 404 when a separate Diagnosis route list was imported.
+Reversing import order would only change which service loses its routes.
 
-1. Add `<service-name>.yml` in this directory, following `project-service.yml`.
-2. Add `classpath:/routes/<service-name>.yml` to `spring.config.import` in `application.yml`.
-3. Set the route `uri` from an environment variable with a sensible in-cluster default, the same
-   way `PROJECT_SERVICE_URI` is done.
+See [Spring Boot: Merging Complex Types](https://docs.spring.io/spring-boot/reference/features/external-config.html#features.external-config.typesafe-configuration-properties.merging-complex-types).
 
-The import is deliberately not marked `optional:` — a missing or renamed route file fails startup
-instead of silently producing a gateway with no routes.
+## Adding or removing a service
 
-## Removing a service
+1. Edit the shared `routes` list in `services.yml`; use unique route IDs.
+2. Resolve each target `uri` from a service-specific environment variable with a
+   sensible Compose default, following `PROJECT_SERVICE_URI` and
+   `DIAGNOSIS_SERVICE_URI`. Cloud deployments can override these addresses.
+3. Keep specific routes ahead of general routes using explicit order where
+   necessary. Diagnosis health maps GET `/api/v1/diagnoses/health` to `/health`;
+   other diagnosis paths pass through unchanged.
+4. Run the gateway tests, including Project Service routing, before merging.
 
-1. Delete the service's route file.
-2. Remove its corresponding entry from `spring.config.import` in `application.yml`.
-
-## Future improvement
-
-After the MVP, automatic route discovery can be considered if the number of backend services
-grows enough to justify a custom route-loading mechanism.
+Do not add another imported file defining the same route list. Adding a service
+no longer requires another import line. Keep the shared file's import mandatory
+so a missing file fails startup. Route changes do not bypass gateway authentication.

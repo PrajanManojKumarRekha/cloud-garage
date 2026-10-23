@@ -61,7 +61,46 @@ environments retain `/health` as liveness only. The Docker health check requests
 that endpoint using Python's standard library; it needs no curl installation.
 Health status can initially be `starting`; allow time for the scheduled check.
 Azure probes must be configured separately to use port 8080 and `/health`.
-Compose and gateway integration are separate SCRUM-104 steps.
+
+## Run behind the gateway with Compose
+
+From the repository root, supply the gateway's existing `JWT_ISSUER_URI` and
+`JWT_AUDIENCE` environment variables, then run:
+
+```sh
+docker compose -f infrastructure/docker/compose.yml config --quiet
+docker compose -f infrastructure/docker/compose.yml up --build -d
+docker compose -f infrastructure/docker/compose.yml ps
+```
+
+Compose starts Diagnosis Service in `dev` mode. The gateway waits for its
+inherited Dockerfile health check to pass. Diagnosis has no published host port;
+other containers reach it at `http://diagnosis-service:8080`.
+
+With a valid access token for the configured issuer and audience in
+`ACCESS_TOKEN`, check through the gateway:
+
+```sh
+curl --fail --header "Authorization: Bearer ${ACCESS_TOKEN}" http://localhost:8080/api/v1/diagnoses/health
+```
+
+The gateway maps this GET request to Diagnosis `/health`, returning
+`{"status":"UP"}`. All `/api/**` requests require authentication under existing
+gateway security rules. Direct Docker/Azure probes use `/health` without a token.
+The health route takes priority over the general diagnosis route. Other
+`/api/v1/diagnoses` requests retain their original path; diagnosis endpoints are
+not implemented yet and return 404 after successful gateway authentication.
+
+The gateway reads `DIAGNOSIS_SERVICE_URI`, defaulting to
+`http://diagnosis-service:8080`. Compose accepts an override through the same
+environment variable. For Azure Container Apps, the deployment owner can set
+the gateway variable to `http://diagnosis-service` once a Container App with that
+name and internal HTTP ingress targeting port 8080 is configured in the same
+environment. Azure resources are outside this change. The Diagnosis environment
+setting remains `dev` or `prod`, not Spring's `dev-cloud` profile name.
+
+Stop the local stack with `docker compose -f infrastructure/docker/compose.yml down`.
+Do not add `--volumes` unless you intend to delete local database data.
 
 ## Health endpoint
 
