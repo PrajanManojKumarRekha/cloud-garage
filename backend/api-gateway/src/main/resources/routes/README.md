@@ -28,3 +28,11 @@ See [Spring Boot: Merging Complex Types](https://docs.spring.io/spring-boot/refe
 Do not add another imported file defining the same route list. Adding a service
 no longer requires another import line. Keep the shared file's import mandatory
 so a missing file fails startup. Route changes do not bypass gateway authentication.
+
+## Shared-list verification
+
+On 2026-10-22, `clean verify` passed all 17 gateway tests after consolidation,
+including the previously failing Project Service checks. Live authenticated
+requests through gateway port 8080 returned HTTP 200 for both Diagnosis health
+(`{"status":"UP"}`) and the Project Service list. Diagnosis health without a
+token returned HTTP 401. The Project Service route settings were preserved.

@@ -102,6 +102,22 @@ setting remains `dev` or `prod`, not Spring's `dev-cloud` profile name.
 Stop the local stack with `docker compose -f infrastructure/docker/compose.yml down`.
 Do not add `--volumes` unless you intend to delete local database data.
 
+### Verified integration
+
+Local SCRUM-104 verification on 2026-10-22 confirmed:
+
+- Diagnosis starts under Compose and its Docker health check reports healthy.
+- An authenticated GET to `http://localhost:8080/api/v1/diagnoses/health`
+  returns HTTP 200 with `{"status":"UP"}` through the gateway.
+- The same request without a token returns HTTP 401.
+- A live Project Service list request through the gateway returns HTTP 200.
+- Gateway `clean verify` passes all 17 tests, formatting and Checkstyle.
+
+The browser's Project list initially displayed a timeout although its gateway
+request completed with HTTP 200; this verification does not establish that the
+frontend timeout is resolved. Azure deployment and a production-mode container
+run were not verified.
+
 ## Health endpoint
 
 With the server running locally:
