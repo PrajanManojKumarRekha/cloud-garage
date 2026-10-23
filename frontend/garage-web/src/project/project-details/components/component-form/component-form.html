@@ -35,7 +35,7 @@
         <option value="" disabled>Select a component type</option>
 
         @for (type of componentTypes; track type) {
-          <option [value]="type">{{ type }}</option>
+          <option [value]="type">{{ componentTypeLabels[type] }}</option>
         }
       </select>
 
@@ -84,6 +84,9 @@
   </div>
 
   <div class="form-actions">
+    @if (showCancel()) {
+      <button class="cancel-button" type="button" (click)="cancelRequested.emit()">Cancel</button>
+    }
     <button type="submit">Save component</button>
   </div>
 </form>

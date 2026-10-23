@@ -1,4 +1,13 @@
-import { Component, input, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  effect,
+  HostListener,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import { ProjectComponentDto } from '../../../../shared/data-access/project/project.types';
 import {
@@ -17,6 +26,16 @@ export class ProjectComponents {
   readonly componentAdded = output<ComponentDraft>();
 
   readonly addingComponent = signal(false);
+  private readonly componentDialog = viewChild<ElementRef<HTMLDialogElement>>('componentDialog');
+
+  constructor() {
+    effect(() => {
+      const dialog = this.componentDialog()?.nativeElement;
+      if (dialog && !dialog.open && typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      }
+    });
+  }
 
   showAddForm(): void {
     this.addingComponent.set(true);
@@ -29,5 +48,12 @@ export class ProjectComponents {
   addComponent(draft: ComponentDraft): void {
     this.componentAdded.emit(draft);
     this.addingComponent.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  closeOnEscape(): void {
+    if (this.addingComponent()) {
+      this.cancelAdd();
+    }
   }
 }

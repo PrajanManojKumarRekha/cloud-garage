@@ -52,7 +52,11 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 1rem;
+  display: flex;
+  flex-direction: column;
+  height: 22rem;
   min-width: 0;
+  overflow: hidden;
   padding: 1.25rem;
 }
 
@@ -145,6 +149,11 @@ a:focus-visible {
   .dashboard-top,
   .dashboard-sections {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel {
+    height: auto;
+    min-height: 18rem;
   }
 }
 

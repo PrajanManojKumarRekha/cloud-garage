@@ -54,4 +54,27 @@ describe('ComponentForm', () => {
       },
     ]);
   });
+
+  it('renders readable component type labels while preserving enum values', () => {
+    const select = fixture.nativeElement.querySelector('#component-type') as HTMLSelectElement;
+    const options = Array.from(select.options);
+
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      'Select a component type',
+      'Application',
+      'Module',
+      'Service',
+      'Frontend',
+      'Gateway',
+      'Worker',
+      'Database',
+      'Cache',
+      'Queue',
+      'External Service',
+      'Function',
+    ]);
+    expect(options.find((option) => option.textContent?.trim() === 'External Service')?.value).toBe(
+      'EXTERNAL_SERVICE',
+    );
+  });
 });

@@ -44,29 +44,31 @@ describe('ProjectComponents', () => {
     expect(text).toContain('backend/project-service');
   });
 
-  it('shows the component form when Add component is clicked', () => {
+  it('does not render the component form inline by default', () => {
     fixture.componentRef.setInput('components', []);
     fixture.detectChanges();
 
-    const addButton = fixture.nativeElement.querySelector(
-      'button',
-    ) as HTMLButtonElement;
+    expect(fixture.nativeElement.querySelector('app-component-form')).toBeNull();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+  });
 
+  it('opens the component form in a dialog when Add component is clicked', () => {
+    fixture.componentRef.setInput('components', []);
+    fixture.detectChanges();
+
+    const addButton = fixture.nativeElement.querySelector('.add-button') as HTMLButtonElement;
     addButton.click();
     fixture.detectChanges();
 
-    expect(
-      fixture.nativeElement.querySelector('app-component-form'),
-    ).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('dialog')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('dialog app-component-form')).not.toBeNull();
   });
 
   it('hides the component form when Cancel is clicked', () => {
     fixture.componentRef.setInput('components', []);
     fixture.detectChanges();
 
-    const addButton = fixture.nativeElement.querySelector(
-      'button',
-    ) as HTMLButtonElement;
+    const addButton = fixture.nativeElement.querySelector('.add-button') as HTMLButtonElement;
 
     addButton.click();
     fixture.detectChanges();
@@ -82,9 +84,19 @@ describe('ProjectComponents', () => {
     cancelButton.click();
     fixture.detectChanges();
 
-    expect(
-      fixture.nativeElement.querySelector('app-component-form'),
-    ).toBeNull();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+  });
+
+  it('closes the dialog when Escape is pressed', () => {
+    fixture.componentRef.setInput('components', []);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('.add-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
   });
 
   it('emits a component draft and closes the form after a valid submission', () => {
@@ -112,8 +124,6 @@ describe('ProjectComponents', () => {
     fixture.detectChanges();
 
     expect(emitted).toEqual([draft]);
-    expect(
-      fixture.nativeElement.querySelector('app-component-form'),
-    ).toBeNull();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
   });
 });

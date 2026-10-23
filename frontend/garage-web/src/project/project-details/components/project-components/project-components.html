@@ -9,7 +9,7 @@
       </span>
       <div>
         <h2 id="project-components-heading">Components</h2>
-        <p>Explore and inspect your project's components.</p>
+        <p>Explore project components</p>
       </div>
     </div>
 
@@ -18,37 +18,58 @@
     }
   </div>
 
-  @if (addingComponent()) {
-    <div class="component-form-container">
-      <app-component-form (submitted)="addComponent($event)" />
-      <button type="button" class="cancel-button" (click)="cancelAdd()">Cancel</button>
-    </div>
-  }
-
-  @if (components().length === 0) {
-    <p class="empty-state">No components have been configured yet.</p>
-  } @else {
-    <ul class="component-list">
-      @for (component of components(); track component.id) {
-        <li class="component-row">
-          <span class="component-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M5 6h14v12H5zM8 10h8M8 14h5" />
-            </svg>
-          </span>
-          <span class="component-details">
-            <strong>{{ component.name }}</strong>
-            @if (component.technology) {
-              <span>{{ component.technology }}</span>
-            }
-            @if (component.sourcePath) {
-              <span>{{ component.sourcePath }}</span>
-            }
-          </span>
-          <span class="component-type">{{ component.componentType }}</span>
-          <span class="chevron" aria-hidden="true">›</span>
-        </li>
+  <div class="panel-body">
+    <div class="panel-content">
+      @if (components().length === 0) {
+        <div class="empty-state">
+          <p>No components have been configured yet.</p>
+        </div>
+      } @else {
+        <ul class="component-list">
+          @for (component of components(); track component.id) {
+            <li class="component-row">
+              <span class="component-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 6h14v12H5zM8 10h8M8 14h5" />
+                </svg>
+              </span>
+              <span class="component-details">
+                <strong>{{ component.name }}</strong>
+                @if (component.technology) {
+                  <span>{{ component.technology }}</span>
+                }
+                @if (component.sourcePath) {
+                  <span>{{ component.sourcePath }}</span>
+                }
+              </span>
+              <span class="component-type">{{ component.componentType }}</span>
+              <span class="chevron" aria-hidden="true">›</span>
+            </li>
+          }
+        </ul>
       }
-    </ul>
-  }
+    </div>
+  </div>
 </section>
+
+@if (addingComponent()) {
+  <dialog
+    #componentDialog
+    class="component-dialog"
+    aria-labelledby="component-dialog-heading"
+    (cancel)="cancelAdd()"
+    (close)="cancelAdd()"
+  >
+    <div class="dialog-header">
+      <h2 id="component-dialog-heading">Add component</h2>
+      <button class="dialog-close" type="button" aria-label="Close dialog" (click)="cancelAdd()">
+        <span class="dialog-close-icon">×</span>
+      </button>
+    </div>
+    <app-component-form
+      [showCancel]="true"
+      (submitted)="addComponent($event)"
+      (cancelRequested)="cancelAdd()"
+    />
+  </dialog>
+}

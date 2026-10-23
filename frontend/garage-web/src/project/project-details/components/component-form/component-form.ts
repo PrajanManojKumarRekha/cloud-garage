@@ -1,4 +1,4 @@
-import { Component, inject, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import {
@@ -25,7 +25,22 @@ export class ComponentForm {
   private readonly formBuilder = inject(FormBuilder);
 
   readonly submitted = output<ComponentDraft>();
+  readonly cancelRequested = output<void>();
+  readonly showCancel = input(false);
   readonly componentTypes = COMPONENT_TYPES;
+  readonly componentTypeLabels: Record<ComponentType, string> = {
+    APPLICATION: 'Application',
+    MODULE: 'Module',
+    SERVICE: 'Service',
+    FRONTEND: 'Frontend',
+    GATEWAY: 'Gateway',
+    WORKER: 'Worker',
+    DATABASE: 'Database',
+    CACHE: 'Cache',
+    QUEUE: 'Queue',
+    EXTERNAL_SERVICE: 'External Service',
+    FUNCTION: 'Function',
+  };
 
   readonly form = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)]],
