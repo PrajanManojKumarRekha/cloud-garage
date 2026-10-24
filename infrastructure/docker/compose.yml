@@ -42,7 +42,7 @@ services:
       dockerfile: Dockerfile
     image: garage/diagnosis-service:dev
     environment:
-      DIAGNOSIS_ENVIRONMENT: dev
+      DIAGNOSIS_ENVIRONMENT: dev-local
     restart: unless-stopped
 
   project-service:

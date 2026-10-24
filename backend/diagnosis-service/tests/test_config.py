@@ -26,7 +26,7 @@ def clear_service_environment(monkeypatch):
 def test_defaults_support_local_development():
     settings = Settings()
 
-    assert settings.environment == "dev"
+    assert settings.environment == "dev-local"
     assert settings.app_name == "Garage Diagnosis Service"
 
 
@@ -61,7 +61,9 @@ def test_blank_app_name_is_rejected(monkeypatch, app_name):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("environment,docs_enabled", [("dev", True), ("prod", False)])
+@pytest.mark.parametrize(
+    "environment,docs_enabled", [("dev-local", True), ("dev", True), ("prod", False)]
+)
 async def test_app_uses_environment_settings(monkeypatch, environment, docs_enabled):
     from app.main import create_app
 
