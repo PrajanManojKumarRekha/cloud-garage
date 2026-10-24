@@ -11,10 +11,9 @@ questions but their specificity: the student repeatedly asked what a result
 actually established, what it did not establish, and whether a proposed
 implementation respected architecture and story scope.
 
-The exact non-enhanced report path named in the grading request was not present
-in the workspace. This grade uses the available
-`curiosity-report-Ghimire-SCRUM-106-2026-10-19-enhanced.md` report only, without
-modifying it.
+This grade uses the existing
+`curiosity-report-Ghimire-SCRUM-106-2026-10-19.md` report, including its final
+diagnosis-dashboard implementation and closeout-verification addendum.
 
 ## 2. Curiosity rubric
 
@@ -46,7 +45,7 @@ claims. The evidence appendix also records focused tests, a full 185-test
 suite, a production build, and manual browser verification as checks rather
 than treating the AI's approval as sufficient.
 
-**Ungraded event count:** 8 challenge/verification events.
+**Ungraded event count:** 10 challenge/verification events.
 
 ### (iii) Why / tradeoffs — **3/3**
 
@@ -62,7 +61,7 @@ existing contract and inventing a new audience. Similar tradeoff questions
 addressed state ownership, temporary identity, scope, reviewability, and
 warning triage.
 
-**Ungraded event count:** 8 why/tradeoff events.
+**Ungraded event count:** 9 why/tradeoff events.
 
 ### (iv) Error-response behavior — **3/3**
 
@@ -83,7 +82,7 @@ display behavior without inventing backend persistence. The student also
 verified the exact diff before restoring unrelated configuration and delayed
 commit until tests and browser verification were complete.
 
-**Ungraded event count:** 8 error/unexpected-behavior episodes.
+**Ungraded event count:** 9 error/unexpected-behavior episodes.
 
 **Error episodes:** 8 (PROBED 8, ACCEPTED 0, LOOPED 0)
 
@@ -103,14 +102,18 @@ commit until tests and browser verification were complete.
   what to keep.
 - Episode 8: **PROBED** — commit timing was questioned and tied to focused tests
   and browser verification.
+- Episode 9: **PROBED** — a diagnosis-dashboard test assertion mismatch was
+  corrected and the focused suite was rerun successfully.
 
 ## 3. Notes for the grader (neutral)
 
 Curiosity was distributed across task clarification, verification boundaries,
 service configuration, frontend state ownership, responsive behavior, Git
-cleanliness, and commit quality. The student also worked by approval at several
+cleanliness, commit quality, diagnosis API gaps, fixture boundaries, and
+presentation architecture. The student also worked by approval at several
 explicit checkpoints: focused tests, manual browser behavior, the exact diff,
-the full frontend suite, the production build, and final repository status.
+the full frontend suite, the production build, branch diff checks, direct API
+and store dependency searches, and final repository status.
 These are descriptive observations; event counts are not being converted into
 additional points.
 
@@ -136,15 +139,15 @@ self-context field.
 
 The questioning appears specific and substantively connected to the work:
 questions name concrete commands, acceptance criteria, Auth0 fields, request
-paths, component boundaries, state ownership, temporary identity, test limits,
-diff contents, and commit semantics. The questions therefore read as
-engineering checks tied to observable outcomes rather than generic
-for-show prompts. This is a preliminary signal, not a definitive judgment of
-intent.
+paths, component boundaries, state ownership, temporary identity, diagnosis
+fixture boundaries, missing endpoints, test limits, diff contents, and commit
+semantics. The questions therefore read as engineering checks tied to
+observable outcomes rather than generic for-show prompts. This is a
+preliminary signal, not a definitive judgment of intent.
 
 ## 6. CSV score-row
 
 ```csv
 student_id,student_name,assignment,dim_i,dim_ii,dim_iii,dim_iv,events_i,events_ii,events_iii,err_episodes,probed,accepted,looped,date
-kma204,Mohit Ghimire,SCRUM-106 — Create Project Setup and Component Configuration UI,3,3,3,3,11,8,8,8,8,0,0,2026-10-19
+kma204,Mohit Ghimire,SCRUM-106 — Create Project Setup and Component Configuration UI,3,3,3,3,11,10,9,9,9,9,0,0,2026-10-19
 ```
