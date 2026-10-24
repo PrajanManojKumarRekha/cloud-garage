@@ -1,0 +1,26 @@
+<article class="summary-card">
+  <div class="card-heading">
+    <div>
+      <p class="eyebrow">Latest diagnosis</p>
+      <h2>{{ run().status === 'COMPLETED' ? 'Analysis complete' : 'Analysis in progress' }}</h2>
+    </div>
+    <span class="status">{{ run().status }}</span>
+  </div>
+  <div class="metrics">
+    <div>
+      <strong>{{ run().findingsCount }}</strong>
+      <span>findings</span>
+    </div>
+    <div>
+      <strong>{{ run().duration }}</strong>
+      <span>duration</span>
+    </div>
+    <div>
+      <strong>{{ run().highestSeverity || 'None' }}</strong>
+      <span>highest severity</span>
+    </div>
+  </div>
+  <time [attr.datetime]="run().completedAt || run().startedAt">
+    Completed {{ run().completedAt || run().startedAt | date: 'MMM d, y · h:mm a' }}
+  </time>
+</article>

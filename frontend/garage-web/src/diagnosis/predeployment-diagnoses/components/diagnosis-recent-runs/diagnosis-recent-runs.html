@@ -1,0 +1,25 @@
+<article class="side-card">
+  <div class="card-heading">
+    <div>
+      <p class="eyebrow">History</p>
+      <h2>Recent runs</h2>
+    </div>
+    <button class="view-all" type="button">View all</button>
+  </div>
+
+  <div class="runs">
+    @for (run of runs(); track run.id) {
+      <div class="run-row">
+        <span class="status-dot" [class.failed]="run.status === 'FAILED'" aria-hidden="true"></span>
+        <div class="run-details">
+          <strong>{{ statusLabel(run.status) }}</strong>
+          <span>{{ run.relativeTime }} · {{ run.findingCount }} findings</span>
+        </div>
+        <div class="run-duration">
+          <span>{{ run.duration }}</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </div>
+      </div>
+    }
+  </div>
+</article>

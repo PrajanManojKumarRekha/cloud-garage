@@ -1,9 +1,37 @@
-<app-page-header
-  title="Predeployment diagnoses"
-  description="Find bottlenecks before they reach production."
-/>
+<header class="diagnosis-header">
+  <div>
+    <p class="eyebrow">Cloud diagnostics</p>
+    <h1>Predeployment diagnoses</h1>
+    <p class="subtitle">Find bottlenecks before they reach production.</p>
+  </div>
+  <button class="run-button" type="button" (click)="requestDiagnosis()">Run diagnosis</button>
+</header>
 
-<section class="placeholder" aria-labelledby="diagnoses-coming-soon">
-  <h2 id="diagnoses-coming-soon">Coming soon</h2>
-  <p>Diagnoses aren’t available yet. No diagnosis has been run for this project.</p>
-</section>
+<main class="diagnosis-dashboard">
+  <app-diagnosis-toolbar (changed)="updateToolbar($event)" />
+
+  <section class="summary-grid" aria-label="Diagnosis summary">
+    <app-diagnosis-latest-summary [run]="dashboard.latestRun" />
+    <app-diagnosis-summary [summary]="dashboard" />
+  </section>
+
+  <app-diagnosis-severity-filters
+    [counts]="severityCounts()"
+    [selected]="selectedSeverity()"
+    (selectedChange)="setSeverityFilter($event)"
+  />
+
+  <section class="diagnosis-content-grid">
+    <app-diagnosis-findings-list [findings]="filteredFindings()" />
+    <aside class="diagnosis-side-column" aria-label="Diagnosis context">
+      <app-diagnosis-recent-runs [runs]="recentRuns" />
+      <app-diagnosis-components-analyzed [components]="analyzedComponents" />
+    </aside>
+  </section>
+
+  @if (runRequested()) {
+    <p class="request-note" role="status">
+      Diagnosis run requested. Backend execution will be connected in a later slice.
+    </p>
+  }
+</main>
