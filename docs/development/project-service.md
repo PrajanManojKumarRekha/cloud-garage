@@ -9,15 +9,14 @@ Run PostgreSQL and then start the service with the `dev-local` profile (`dev` is
 as an alias):
 
 ```powershell
-docker run --rm --name garage-project-postgres `
-  -e POSTGRES_DB=garage_project `
-  -e POSTGRES_USER=garage `
-  -e POSTGRES_PASSWORD=garage `
-  -p 5432:5432 postgres:17-alpine
+docker compose -f infrastructure/docker/compose.yml up -d project-postgres
 
 $env:SPRING_PROFILES_ACTIVE = 'dev-local'
 backend\project-service\mvnw.cmd spring-boot:run
 ```
+
+The shared local PostgreSQL container hosts separate `garage_project` and `garage_user` databases.
+Each service connects to its own database and maintains its own Flyway migration history.
 
 Use `PROJECT_DB_URL`, `PROJECT_DB_USERNAME`, and `PROJECT_DB_PASSWORD` to override the development
 defaults.

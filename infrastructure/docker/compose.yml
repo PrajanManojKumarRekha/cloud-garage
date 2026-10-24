@@ -95,25 +95,5 @@ services:
       retries: 10
     restart: unless-stopped
 
-  user-postgres:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: garage_user
-      POSTGRES_USER: garage
-      POSTGRES_PASSWORD: garage
-    ports:
-      - "${USER_DB_PORT:-5433}:5432"
-    volumes:
-      - user-postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - pg_isready -U garage -d garage_user
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-
 volumes:
   project-postgres-data:
-  user-postgres-data:

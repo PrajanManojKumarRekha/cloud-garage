@@ -9,7 +9,7 @@ requests go.
 | API Gateway | Docker Compose | Azure Container Apps (public HTTPS) | Kubernetes Deployment |
 | Project Service | Docker Compose | Azure Container Apps (internal only) | Kubernetes Deployment |
 | Redis (rate limiting) | Docker Compose | Azure Container App `redis` (internal TCP) | Kubernetes Deployment |
-| Database | Local PostgreSQL (`public` schema) | Supabase PostgreSQL (`project_service` schema) | PostgreSQL in the cluster |
+| Database | One local PostgreSQL server with separate service databases (`public` schemas) | Supabase PostgreSQL (`project_service` schema) | PostgreSQL in the cluster |
 | Secrets | `infrastructure/docker/.env` (gitignored) | Azure Key Vault | Kubernetes Secret (local-only values) |
 | Infrastructure | `infrastructure/docker/compose.yml` | `infrastructure/terraform-cloud-dev/` | `infrastructure/kubernetes/dev/` |
 | Spring profile | `dev-local` | `dev-cloud` | `dev-local` |
