@@ -1,8 +1,5 @@
 import { createSelector } from '@ngrx/store';
-import {
-  DatabaseTableDto,
-  RepositoryDto,
-} from '../../../shared/data-access/project/project.types';
+import { DatabaseTableDto, RepositoryDto } from '../../../shared/data-access/project/project.types';
 import {
   ArchitectureGraph,
   EMPTY_ARCHITECTURE_GRAPH,

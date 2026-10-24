@@ -65,12 +65,10 @@ export class ProjectDetailsPage {
   ]);
 
   constructor() {
-    this.projectId$
-      .pipe(takeUntilDestroyed())
-      .subscribe((projectId) => {
-        this.localProjectComponents.set([]);
-        this.store.dispatch(projectContextActions.loadRequested({ projectId }));
-      });
+    this.projectId$.pipe(takeUntilDestroyed()).subscribe((projectId) => {
+      this.localProjectComponents.set([]);
+      this.store.dispatch(projectContextActions.loadRequested({ projectId }));
+    });
   }
 
   protected retry(): void {

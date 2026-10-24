@@ -105,12 +105,8 @@ describe('DatabaseTables', () => {
   });
 
   it('does not render a schema badge for a table without a schema', () => {
-    const rows = Array.from(
-      fixture.nativeElement.querySelectorAll('.table-row'),
-    ) as HTMLElement[];
-    const eventsRow = Array.from(rows).find((row) =>
-      row.textContent?.includes('events'),
-    )!;
+    const rows = Array.from(fixture.nativeElement.querySelectorAll('.table-row')) as HTMLElement[];
+    const eventsRow = Array.from(rows).find((row) => row.textContent?.includes('events'))!;
 
     expect(eventsRow.querySelector('.schema-badge')).toBeNull();
   });

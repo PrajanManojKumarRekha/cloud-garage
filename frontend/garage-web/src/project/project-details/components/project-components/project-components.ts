@@ -10,10 +10,7 @@ import {
 } from '@angular/core';
 
 import { ProjectComponentDto } from '../../../../shared/data-access/project/project.types';
-import {
-  ComponentDraft,
-  ComponentForm,
-} from '../component-form/component-form';
+import { ComponentDraft, ComponentForm } from '../component-form/component-form';
 
 @Component({
   selector: 'app-project-components',

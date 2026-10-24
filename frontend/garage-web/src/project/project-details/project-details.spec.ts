@@ -124,50 +124,49 @@ describe('ProjectDetailsPage', () => {
     expect(element.textContent).not.toMatch(/healthy|bottleneck|last diagnosis/i);
   });
   it('renders project components and preserves the remaining teammate sections', () => {
-  const context: ProjectContextState = {
-    projectId: id,
-    status: 'success',
-    error: null,
-    context: {
-      project,
-      repositories: [],
-      components: [
-        {
-          id: 'component-1',
-          repositoryId: null,
-          name: 'Project Service',
-          componentType: 'SERVICE',
-          description: 'Stores project metadata.',
-          technology: 'Spring Boot',
-          sourcePath: 'backend/project-service',
-        },
-      ],
-      relationships: [],
-      environments: [],
-      integrations: [],
-      databaseMetadata: [],
-    },
-  };
+    const context: ProjectContextState = {
+      projectId: id,
+      status: 'success',
+      error: null,
+      context: {
+        project,
+        repositories: [],
+        components: [
+          {
+            id: 'component-1',
+            repositoryId: null,
+            name: 'Project Service',
+            componentType: 'SERVICE',
+            description: 'Stores project metadata.',
+            technology: 'Spring Boot',
+            sourcePath: 'backend/project-service',
+          },
+        ],
+        relationships: [],
+        environments: [],
+        integrations: [],
+        databaseMetadata: [],
+      },
+    };
 
-  const { element } = setup(loaded, context);
+    const { element } = setup(loaded, context);
 
-  expect(element.querySelector('app-project-components')).not.toBeNull();
-  expect(element.querySelector('app-database-tables')).not.toBeNull();
-  expect(element.querySelector('app-latest-findings')).not.toBeNull();
-  expect(element.textContent).toContain('Project Service');
+    expect(element.querySelector('app-project-components')).not.toBeNull();
+    expect(element.querySelector('app-database-tables')).not.toBeNull();
+    expect(element.querySelector('app-latest-findings')).not.toBeNull();
+    expect(element.textContent).toContain('Project Service');
 
-  const headings = Array.from(element.querySelectorAll('.dashboard-sections h2')).map(
-    (heading) => heading.textContent,
-  );
+    const headings = Array.from(element.querySelectorAll('.dashboard-sections h2')).map(
+      (heading) => heading.textContent,
+    );
 
-  expect(headings).not.toContain('Errors / Findings');
-});
+    expect(headings).not.toContain('Errors / Findings');
+  });
 
   it('passes the temporary latest findings presentation data to the panel', () => {
     const { fixture, element } = setup(loaded);
-    const latestFindings = fixture.debugElement.query(
-      By.directive(LatestFindings),
-    ).componentInstance as LatestFindings;
+    const latestFindings = fixture.debugElement.query(By.directive(LatestFindings))
+      .componentInstance as LatestFindings;
 
     expect(latestFindings.findings()).toHaveLength(3);
     expect(element.textContent).toContain('N+1 queries in predictions');
@@ -202,9 +201,8 @@ describe('ProjectDetailsPage', () => {
     };
 
     const { fixture, element } = setup(loaded, context);
-    const databaseTables = fixture.debugElement.query(
-      By.directive(DatabaseTables),
-    ).componentInstance as DatabaseTables;
+    const databaseTables = fixture.debugElement.query(By.directive(DatabaseTables))
+      .componentInstance as DatabaseTables;
 
     expect(databaseTables.tables()).toEqual([databaseTable]);
     expect(element.textContent).toContain('users');
@@ -234,9 +232,8 @@ describe('ProjectDetailsPage', () => {
       sourcePath: 'backend/project-service',
       repositoryId: null,
     };
-    const projectComponents = fixture.debugElement.query(
-      By.directive(ProjectComponents),
-    ).componentInstance as ProjectComponents;
+    const projectComponents = fixture.debugElement.query(By.directive(ProjectComponents))
+      .componentInstance as ProjectComponents;
 
     projectComponents.componentAdded.emit(componentDraft);
     fixture.detectChanges();
@@ -265,9 +262,8 @@ describe('ProjectDetailsPage', () => {
     };
 
     const { fixture, element } = setup(loaded, context);
-    const projectComponents = fixture.debugElement.query(
-      By.directive(ProjectComponents),
-    ).componentInstance as ProjectComponents;
+    const projectComponents = fixture.debugElement.query(By.directive(ProjectComponents))
+      .componentInstance as ProjectComponents;
 
     projectComponents.componentAdded.emit({
       name: 'Project Service',

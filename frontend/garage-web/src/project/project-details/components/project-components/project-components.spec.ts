@@ -17,9 +17,7 @@ describe('ProjectComponents', () => {
     fixture.componentRef.setInput('components', []);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain(
-      'No components have been configured yet.',
-    );
+    expect(fixture.nativeElement.textContent).toContain('No components have been configured yet.');
   });
 
   it('renders configured project components', () => {
@@ -77,9 +75,7 @@ describe('ProjectComponents', () => {
       fixture.nativeElement.querySelectorAll('button'),
     ) as HTMLButtonElement[];
 
-    const cancelButton = buttons.find((button) =>
-      button.textContent?.includes('Cancel'),
-    )!;
+    const cancelButton = buttons.find((button) => button.textContent?.includes('Cancel'))!;
 
     cancelButton.click();
     fixture.detectChanges();

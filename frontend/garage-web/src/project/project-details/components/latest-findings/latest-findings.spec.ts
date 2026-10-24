@@ -85,10 +85,6 @@ describe('LatestFindings', () => {
     ) as HTMLElement[];
 
     expect(rows).toHaveLength(3);
-    expect(badges.map((badge) => badge.textContent?.trim())).toEqual([
-      'High',
-      'Medium',
-      'Low',
-    ]);
+    expect(badges.map((badge) => badge.textContent?.trim())).toEqual(['High', 'Medium', 'Low']);
   });
 });

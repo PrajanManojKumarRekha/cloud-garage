@@ -18,9 +18,7 @@ export class LatestFindings {
       return 'Unknown date';
     }
 
-    const elapsedDays = Math.floor(
-      Math.max(0, now.getTime() - createdDate.getTime()) / 86_400_000,
-    );
+    const elapsedDays = Math.floor(Math.max(0, now.getTime() - createdDate.getTime()) / 86_400_000);
 
     if (elapsedDays === 0) {
       return 'today';
