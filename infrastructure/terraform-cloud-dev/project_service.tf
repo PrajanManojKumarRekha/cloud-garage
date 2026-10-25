@@ -60,6 +60,17 @@ resource "azurerm_container_app" "project_service" {
         secret_name = "db-password"
       }
 
+      env {
+        name  = "REPO_CREDENTIALS_VAULT_URI"
+        value = data.azurerm_key_vault.repo_credentials.vault_uri
+      }
+
+      # Tells DefaultAzureCredential which user-assigned identity to sign in as.
+      env {
+        name  = "AZURE_CLIENT_ID"
+        value = data.azurerm_user_assigned_identity.apps.client_id
+      }
+
       # JVM start, Flyway, and the first Supabase connection can take ~40s.
       startup_probe {
         failure_count_threshold = 10
@@ -106,5 +117,6 @@ resource "azurerm_container_app" "project_service" {
   depends_on = [
     azapi_update_resource.cloud_dev_environment_mode,
     time_sleep.db_password_rbac,
+    azurerm_role_assignment.apps_repo_credentials_officer,
   ]
 }

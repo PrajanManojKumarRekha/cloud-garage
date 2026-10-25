@@ -7,6 +7,7 @@ resource_group_name            = "garage-dev-rg"
 container_app_environment_name = "garage-cloud-dev-cae"
 acr_name                       = "garagedevacrjawa"
 key_vault_name                 = "garage-dev-kv-jawa"
+repo_credentials_key_vault_name = "garage-dev-rc-jawa"
 container_apps_identity_name   = "garage-dev-apps"
 
 jwt_issuer_uri = "https://dev-o6bi0egy5euafjnh.us.auth0.com/"
