@@ -26,4 +26,12 @@
   @if (error(); as authError) {
     <p class="error" role="alert">{{ authError.message }}</p>
   }
+  @if (garageUserError(); as initializationError) {
+    <p class="error" role="alert">{{ initializationError.message }}</p>
+    @if (initializationError.retryable) {
+      <button class="button secondary" type="button" (click)="retryGarageUserInitialization()">
+        Try again
+      </button>
+    }
+  }
 </section>

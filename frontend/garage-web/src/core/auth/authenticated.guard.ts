@@ -1,7 +1,9 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '@auth0/auth0-angular';
-import { map, take } from 'rxjs';
+import { map, switchMap, take } from 'rxjs';
+
+import { GarageUserInitializer } from '../../user/shared/garage-user-initializer';
 
 /**
  * Keeps signed-out visitors out of the project pages, sending them to the Garage sign-in page
@@ -12,13 +14,24 @@ import { map, take } from 'rxjs';
  */
 export const authenticatedGuard: CanActivateFn = (_route, state) => {
   const router = inject(Router);
+  const initializer = inject(GarageUserInitializer);
 
   return inject(AuthService).isAuthenticated$.pipe(
     take(1),
-    map(
-      (isAuthenticated) =>
-        isAuthenticated ||
-        router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } }),
-    ),
+    switchMap((isAuthenticated) => {
+      if (!isAuthenticated) {
+        return [router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } })];
+      }
+
+      return initializer
+        .waitUntilReady()
+        .pipe(
+          map(
+            (isReady) =>
+              isReady ||
+              router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } }),
+          ),
+        );
+    }),
   );
 };

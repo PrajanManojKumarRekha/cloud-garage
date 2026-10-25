@@ -12,5 +12,6 @@ export const userProfileActions = createActionGroup({
     }>(),
     'Update Succeeded': props<{ user: User }>(),
     Failed: props<{ error: string }>(),
+    Cleared: emptyProps(),
   },
 });

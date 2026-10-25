@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '@auth0/auth0-angular';
+import { GarageUserInitializer } from '../shared/garage-user-initializer';
 
 const DEFAULT_POST_LOGIN_ROUTE = '/projects';
 
@@ -14,6 +15,7 @@ const DEFAULT_POST_LOGIN_ROUTE = '/projects';
 export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly garageUser = inject(GarageUserInitializer);
 
   // The application runs zoneless, so Auth0's observables are bridged into signals.
   protected readonly isLoading = toSignal(this.auth.isLoading$, { initialValue: true });
@@ -22,6 +24,7 @@ export class LoginPage {
   });
   protected readonly user = toSignal(this.auth.user$, { initialValue: null });
   protected readonly error = toSignal(this.auth.error$, { initialValue: null });
+  protected readonly garageUserError = toSignal(this.garageUser.error$, { initialValue: null });
 
   /**
    * Where the guard was taking the visitor before sign-in interrupted them. Only in-app paths are
@@ -47,5 +50,9 @@ export class LoginPage {
 
   signOut(): void {
     this.auth.logout({ logoutParams: { returnTo: window.location.origin } });
+  }
+
+  retryGarageUserInitialization(): void {
+    this.garageUser.retry();
   }
 }

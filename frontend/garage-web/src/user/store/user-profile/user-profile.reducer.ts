@@ -25,16 +25,21 @@ export const userProfileFeature = createFeature({
       error: null,
       status: 'loading' as const,
     })),
-    on(userProfileActions.loadSucceeded, userProfileActions.updateSucceeded, (_state, { user }) => ({
-      error: null,
-      status: 'success' as const,
-      user,
-    })),
+    on(
+      userProfileActions.loadSucceeded,
+      userProfileActions.updateSucceeded,
+      (_state, { user }) => ({
+        error: null,
+        status: 'success' as const,
+        user,
+      }),
+    ),
     on(userProfileActions.failed, (state, { error }) => ({
       ...state,
       error,
       status: 'error' as const,
     })),
+    on(userProfileActions.cleared, () => initialUserProfileState),
   ),
 });
 

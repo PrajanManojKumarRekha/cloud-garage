@@ -5,7 +5,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { provideEffects } from '@ngrx/effects';
 import { provideStore } from '@ngrx/store';
 import { AuthService } from '@auth0/auth0-angular';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, ReplaySubject } from 'rxjs';
+import { GarageUserInitializer } from '../../user/shared/garage-user-initializer';
 
 import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
 import { ProjectService } from '../../shared/data-access/project/project.service';
@@ -28,10 +29,12 @@ describe('application routes', () => {
   // The guard reads this when a navigation starts, so a test can flip it beforehand to
   // choose whether the visitor is signed in. Defaults to signed in.
   let isAuthenticated$: BehaviorSubject<boolean>;
+  let waitUntilReady: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.stubGlobal('ResizeObserver', NoopResizeObserver);
     isAuthenticated$ = new BehaviorSubject(true);
+    waitUntilReady = vi.fn().mockReturnValue(of(true));
 
     TestBed.configureTestingModule({
       providers: [
@@ -48,6 +51,10 @@ describe('application routes', () => {
             user$: of(null),
             error$: of(null),
           },
+        },
+        {
+          provide: GarageUserInitializer,
+          useValue: { waitUntilReady, error$: of(null), retry: vi.fn() },
         },
         {
           provide: ProjectService,
@@ -81,9 +88,11 @@ describe('application routes', () => {
         {
           provide: DiagnosisService,
           useValue: {
-            listProjectDiagnoses: vi.fn().mockReturnValue(
-              of({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, last: true }),
-            ),
+            listProjectDiagnoses: vi
+              .fn()
+              .mockReturnValue(
+                of({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, last: true }),
+              ),
           },
         },
       ],
@@ -137,6 +146,22 @@ describe('application routes', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('Projects | Garage');
   });
 
+  it('waits for Garage user initialization before loading projects', async () => {
+    const initialization = new ReplaySubject<boolean>(1);
+    waitUntilReady.mockReturnValue(initialization);
+    const listProjects = TestBed.inject(ProjectService).listProjects as ReturnType<typeof vi.fn>;
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/projects');
+
+    await Promise.resolve();
+    expect(listProjects).not.toHaveBeenCalled();
+
+    initialization.next(true);
+    initialization.complete();
+    await navigation;
+    expect(listProjects).toHaveBeenCalled();
+  });
+
   it('matches the create page before the project ID route', async () => {
     const harness = await RouterTestingHarness.create();
 
@@ -162,22 +187,25 @@ describe('application routes', () => {
     ['diagnoses', 'Predeployment diagnoses', 'Predeployment diagnoses | Garage'],
     ['diagnoses/history', 'Diagnosis history', 'Diagnosis history | Garage'],
     ['settings', 'Project settings', 'Project settings | Garage'],
-  ])('renders the project child page %s with the project sidebar', async (child, heading, title) => {
-    const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
-    const harness = await RouterTestingHarness.create();
+  ])(
+    'renders the project child page %s with the project sidebar',
+    async (child, heading, title) => {
+      const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
+      const harness = await RouterTestingHarness.create();
 
-    await harness.navigateByUrl(`/projects/${projectId}/${child}`);
+      await harness.navigateByUrl(`/projects/${projectId}/${child}`);
 
-    const shell = harness.routeNativeElement!;
-    expect(shell.tagName).toBe('APP-SHELL');
-    expect(shell.querySelector('.shell-content h1')?.textContent).toBe(heading);
-    expect(shell.querySelector('app-project-sidebar nav')).not.toBeNull();
-    expect(shell.querySelector('a.active')?.getAttribute('href')).toBe(
-      `/projects/${projectId}/${child}`,
-    );
-    expect(TestBed.inject(Title).getTitle()).toBe(title);
-    expect(TestBed.inject(ProjectService).getProjectById).toHaveBeenCalledWith(projectId);
-  });
+      const shell = harness.routeNativeElement!;
+      expect(shell.tagName).toBe('APP-SHELL');
+      expect(shell.querySelector('.shell-content h1')?.textContent).toBe(heading);
+      expect(shell.querySelector('app-project-sidebar nav')).not.toBeNull();
+      expect(shell.querySelector('a.active')?.getAttribute('href')).toBe(
+        `/projects/${projectId}/${child}`,
+      );
+      expect(TestBed.inject(Title).getTitle()).toBe(title);
+      expect(TestBed.inject(ProjectService).getProjectById).toHaveBeenCalledWith(projectId);
+    },
+  );
 
   it('shows the project sidebar only inside a selected project', async () => {
     const harness = await RouterTestingHarness.create();
