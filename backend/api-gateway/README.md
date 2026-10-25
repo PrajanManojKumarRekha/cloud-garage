@@ -13,11 +13,12 @@ Maven is provided by the wrapper.
 ## Architecture
 
 The gateway routes purely by static, declarative config — it never decides which backend to call
-based on request content. Each backend service owns exactly one file under
-`src/main/resources/routes/`. For the MVP, each route file must also be explicitly listed under
-`spring.config.import` in `application.yml`. Adding or removing a service therefore requires
-adding or removing its route file and the corresponding import entry. See
-`src/main/resources/routes/README.md`.
+based on request content. All backend routes share one list in
+`src/main/resources/routes/services.yml`, imported once by `application.yml`.
+Add or remove services by editing that list. Do not define separate imported
+route lists: Spring replaces lists from different configuration sources instead
+of combining them, which can remove existing service routes. See
+`src/main/resources/routes/README.md` for the explanation and Spring documentation.
 
 Every request passes through a global `RequestIdFilter`, which stamps a fresh `X-Request-Id` on
 both the forwarded request and the response, and logs route ID, method, path, status and
@@ -64,7 +65,7 @@ Gateway.
 Frontend request
   -> CORS policy
   -> JWT validation           (issuer, audience, signature and expiry)
-  -> route match              (routes/<service>.yml)
+  -> route match              (routes/services.yml)
   -> RequestIdFilter          (correlation id, access log)
   -> UserIdHeaderFilter       (trusted JWT subject replaces X-User-Id)
   -> RequestRateLimiter       (Redis token bucket, per client)
@@ -86,8 +87,10 @@ Profiles: `dev-local` (Docker Compose or Minikube; `dev` is still accepted as an
 `dev-cloud` (Azure Container Apps), and `prod`. Both development profiles replace the forwarded
 `X-User-Id` with a fixed development user ID after the JWT is validated; `prod` does not.
 
-Each route file resolves its target `uri` from an environment variable with an in-cluster default,
-for example `PROJECT_SERVICE_URI` (defaults to `http://project-service:8080`).
+Each route resolves its target `uri` from an environment variable with a Compose default,
+for example `PROJECT_SERVICE_URI` (defaults to `http://project-service:8080`) or
+`DIAGNOSIS_SERVICE_URI` (defaults to `http://diagnosis-service:8080`). Cloud
+deployments can override these variables to use their ingress addresses.
 
 ## Build and quality checks
 

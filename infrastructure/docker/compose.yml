@@ -9,6 +9,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: dev-local
       PROJECT_SERVICE_URI: http://project-service:8080
+      DIAGNOSIS_SERVICE_URI: ${DIAGNOSIS_SERVICE_URI:-http://diagnosis-service:8080}
       SPRING_DATA_REDIS_HOST: gateway-redis
       SPRING_DATA_REDIS_PORT: 6379
       JWT_ISSUER_URI: ${JWT_ISSUER_URI}
@@ -16,6 +17,8 @@ services:
     ports:
       - "8080:8080"
     depends_on:
+      diagnosis-service:
+        condition: service_healthy
       project-service:
         condition: service_healthy
       gateway-redis:
@@ -31,6 +34,15 @@ services:
       timeout: 3s
       retries: 3
       start_period: 30s
+    restart: unless-stopped
+
+  diagnosis-service:
+    build:
+      context: ../../backend/diagnosis-service
+      dockerfile: Dockerfile
+    image: garage/diagnosis-service:dev
+    environment:
+      DIAGNOSIS_ENVIRONMENT: dev-local
     restart: unless-stopped
 
   project-service:

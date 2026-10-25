@@ -14,11 +14,9 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 20s
   config:
-    # One entry per backend service. Adding a service means adding its file under
-    # resources/routes/ AND a line here — Spring Boot's directory import only looks for
-    # application.yml, so per-service files must be named explicitly.
+    # Keep all service routes in one list; separate imported lists replace each other.
     import:
-      - classpath:/routes/project-service.yml
+      - classpath:/routes/services.yml
 
   cloud:
     gateway:

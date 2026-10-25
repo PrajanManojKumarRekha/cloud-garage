@@ -12,7 +12,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings is None:
         settings = Settings()
 
-    docs_enabled = settings.environment == "dev"
+    docs_enabled = settings.environment in ("dev-local", "dev")
     application = FastAPI(
         title=settings.app_name,
         docs_url="/docs" if docs_enabled else None,

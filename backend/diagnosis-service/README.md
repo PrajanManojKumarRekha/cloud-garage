@@ -37,6 +37,88 @@ Open <http://127.0.0.1:8000/docs> for FastAPI's generated API documentation.
 Port 8000 is a local development example, not a deployment contract.
 Stop the server with Ctrl+C. Run `deactivate` to leave the virtual environment.
 
+## Run in Docker
+
+From the repository root:
+
+```sh
+docker build -t garage/diagnosis-service:dev backend/diagnosis-service
+docker run --rm -d --name garage-diagnosis-check -p 127.0.0.1:8082:8080 -e DIAGNOSIS_ENVIRONMENT=dev-local garage/diagnosis-service:dev
+curl --fail http://127.0.0.1:8082/health
+docker inspect --format '{{.State.Health.Status}}' garage-diagnosis-check
+docker exec garage-diagnosis-check id
+docker stop garage-diagnosis-check
+```
+
+The container listens on port 8080; this example maps host port 8082 to avoid
+the gateway's host port 8080. The runtime user has UID/GID 10001, without root
+privileges. Application files are owned by root and readable by the runtime user.
+The image installs runtime dependencies only and excludes local environments,
+tests, caches, and Git files from its build context.
+
+Pass `DIAGNOSIS_ENVIRONMENT=prod` instead to disable API documentation. Both
+environments retain `/health` as liveness only. The Docker health check requests
+that endpoint using Python's standard library; it needs no curl installation.
+Health status can initially be `starting`; allow time for the scheduled check.
+Azure probes must be configured separately to use port 8080 and `/health`.
+
+## Run behind the gateway with Compose
+
+From the repository root, supply the gateway's existing `JWT_ISSUER_URI` and
+`JWT_AUDIENCE` environment variables, then run:
+
+```sh
+docker compose -f infrastructure/docker/compose.yml config --quiet
+docker compose -f infrastructure/docker/compose.yml up --build -d
+docker compose -f infrastructure/docker/compose.yml ps
+```
+
+Compose starts Diagnosis Service in `dev-local` mode, matching the other services. The gateway waits for its
+inherited Dockerfile health check to pass. Diagnosis has no published host port;
+other containers reach it at `http://diagnosis-service:8080`.
+
+With a valid access token for the configured issuer and audience in
+`ACCESS_TOKEN`, check through the gateway:
+
+```sh
+curl --fail --header "Authorization: Bearer ${ACCESS_TOKEN}" http://localhost:8080/api/v1/diagnoses/health
+```
+
+The gateway maps this GET request to Diagnosis `/health`, returning
+`{"status":"UP"}`. All `/api/**` requests require authentication under existing
+gateway security rules. Direct Docker/Azure probes use `/health` without a token.
+The health route takes priority over the general diagnosis route. Other
+`/api/v1/diagnoses` requests retain their original path; diagnosis endpoints are
+not implemented yet and return 404 after successful gateway authentication.
+
+The gateway reads `DIAGNOSIS_SERVICE_URI`, defaulting to
+`http://diagnosis-service:8080`. Compose accepts an override through the same
+environment variable. For Azure Container Apps, the deployment owner can set
+the gateway variable to `http://diagnosis-service` once a Container App with that
+name and internal HTTP ingress targeting port 8080 is configured in the same
+environment. Azure resources are outside this change. The Diagnosis environment
+setting accepts `dev-local` or `prod`; `dev` remains a compatibility alias for
+local development. `dev-cloud` is not currently a supported Diagnosis setting.
+
+Stop the local stack with `docker compose -f infrastructure/docker/compose.yml down`.
+Do not add `--volumes` unless you intend to delete local database data.
+
+### Verified integration
+
+Local SCRUM-104 verification on 2026-10-22 confirmed:
+
+- Diagnosis starts under Compose and its Docker health check reports healthy.
+- An authenticated GET to `http://localhost:8080/api/v1/diagnoses/health`
+  returns HTTP 200 with `{"status":"UP"}` through the gateway.
+- The same request without a token returns HTTP 401.
+- A live Project Service list request through the gateway returns HTTP 200.
+- Gateway `clean verify` passes all 17 tests, formatting and Checkstyle.
+
+The browser's Project list initially displayed a timeout although its gateway
+request completed with HTTP 200; this verification does not establish that the
+frontend timeout is resolved. Azure deployment and a production-mode container
+run were not verified.
+
 ## Health endpoint
 
 With the server running locally:
@@ -45,7 +127,7 @@ With the server running locally:
 curl --fail --include http://127.0.0.1:8000/health
 ```
 
-`GET /health` returns HTTP 200 with JSON `{"status":"UP"}` in both dev and prod,
+`GET /health` returns HTTP 200 with JSON `{"status":"UP"}` in both dev-local and prod,
 even when API documentation is disabled. Its handler is async and returns
 immediately, without network calls or credentials.
 
@@ -56,16 +138,16 @@ cannot start, there is no running endpoint to return a health response.
 ## Environment configuration
 
 Settings are read from environment variables when the app is created. No `.env`
-file is loaded automatically. With no settings supplied, the app uses dev defaults.
+file is loaded automatically. With no settings supplied, the app uses dev-local defaults.
 
 | Variable | Default | Allowed values |
 |---|---|---|
-| `DIAGNOSIS_ENVIRONMENT` | `dev` | `dev` or `prod` (lowercase) |
+| `DIAGNOSIS_ENVIRONMENT` | `dev-local` | `dev-local`, `prod`, or legacy `dev` (lowercase) |
 | `DIAGNOSIS_APP_NAME` | `Garage Diagnosis Service` | Nonblank text; surrounding whitespace is removed |
 | `DIAGNOSIS_LLM_PROVIDER` | `mock` | `mock` or `openai`; `openai` is reserved and stops startup until implemented |
 | `DIAGNOSIS_LLM_MOCK_RESPONSE` | `simulated response` | Text returned by the mock, including empty text; surrounding whitespace is removed |
 
-In `dev`, FastAPI exposes `/docs`, `/redoc`, and `/openapi.json`. In `prod`, those
+In `dev-local` (or legacy `dev`), FastAPI exposes `/docs`, `/redoc`, and `/openapi.json`. In `prod`, those
 three routes are disabled. This setting does not add authentication or change
 diagnosis behavior. Invalid settings cause a validation error and prevent startup.
 Unrecognized environment variable names do not override these settings.
@@ -73,7 +155,7 @@ Unrecognized environment variable names do not override these settings.
 Examples from the service directory, with the virtual environment active:
 
 ```sh
-DIAGNOSIS_ENVIRONMENT=dev python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+DIAGNOSIS_ENVIRONMENT=dev-local python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 DIAGNOSIS_ENVIRONMENT=prod DIAGNOSIS_APP_NAME="Garage Diagnosis" python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -87,7 +169,7 @@ call `create_app(settings)` with a supplied `Settings` object.
 App creation automatically selects the client using `Settings` in `app/config.py`.
 `DIAGNOSIS_LLM_PROVIDER=mock` creates a `MockLlmClient` and stores it on
 `application.state.llm_client`. When the variable is absent, `mock` is the default
-in both dev and prod. Future diagnosis code should use this selected client.
+in both dev-local and prod. Future diagnosis code should use this selected client.
 Changing the selection requires restarting the app, not editing callers.
 
 Example, with the virtual environment active:

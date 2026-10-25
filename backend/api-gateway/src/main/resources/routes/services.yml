@@ -1,6 +1,4 @@
-# Route definition owned by project-service. Adding or removing this file also requires the
-# matching entry under spring.config.import in application.yml — Spring Boot's directory
-# config import does not pick up per-service file names on its own.
+# One shared route list: Spring configuration imports replace lists rather than merge them.
 spring:
   cloud:
     gateway:
@@ -26,3 +24,15 @@ spring:
                     backoff:
                       firstBackoff: 50ms
                       maxBackoff: 500ms
+            - id: diagnosis-service-health
+              order: -1
+              uri: ${DIAGNOSIS_SERVICE_URI:http://diagnosis-service:8080}
+              predicates:
+                - Path=/api/v1/diagnoses/health
+                - Method=GET
+              filters:
+                - SetPath=/health
+            - id: diagnosis-service
+              uri: ${DIAGNOSIS_SERVICE_URI:http://diagnosis-service:8080}
+              predicates:
+                - Path=/api/v1/diagnoses,/api/v1/diagnoses/**
