@@ -1,0 +1,34 @@
+<article class="finding-card" [class.expanded]="expanded()">
+  <button class="finding-toggle" type="button" [attr.aria-expanded]="expanded()" (click)="toggle()">
+    <span class="finding-icon" aria-hidden="true">!</span>
+    <span class="finding-main">
+      <span class="finding-title">{{ finding().title }}</span>
+      <span class="finding-description">{{ finding().description }}</span>
+      <span class="finding-meta">
+        <span class="badge" [class]="severityClass()">{{ finding().severity }}</span>
+        <span>{{ finding().category }}</span>
+        <span>{{ finding().component }}</span>
+        <span>{{ finding().confidence }}% confidence</span>
+        <span>{{ finding().createdAt | date: 'MMM d, h:mm a' }}</span>
+      </span>
+    </span>
+    <span class="chevron" aria-hidden="true">{{ expanded() ? '−' : '+' }}</span>
+  </button>
+
+  @if (expanded()) {
+    <div class="finding-details">
+      <div>
+        <h3>Evidence</h3>
+        <ul>
+          @for (item of finding().evidence; track item) {
+            <li>{{ item }}</li>
+          }
+        </ul>
+      </div>
+      <div>
+        <h3>Recommendation</h3>
+        <p>{{ finding().recommendation }}</p>
+      </div>
+    </div>
+  }
+</article>

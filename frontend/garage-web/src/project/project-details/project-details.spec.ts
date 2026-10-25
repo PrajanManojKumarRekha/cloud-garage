@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { BehaviorSubject } from 'rxjs';
@@ -13,6 +14,9 @@ import {
   ProjectDetailsState,
 } from '../store/project-details/project-details.reducer';
 import { ProjectDetailsPage } from './project-details';
+import { ProjectComponents } from './components/project-components/project-components';
+import { DatabaseTables } from './components/database-tables/database-tables';
+import { LatestFindings } from './components/latest-findings/latest-findings';
 
 const id = '0f070293-4040-4d38-8730-8085e49226a1';
 const project = {
@@ -119,12 +123,164 @@ describe('ProjectDetailsPage', () => {
     expect(element.querySelector('app-architecture-diagram')).not.toBeNull();
     expect(element.textContent).not.toMatch(/healthy|bottleneck|last diagnosis/i);
   });
-  it('reserves labeled sections for teammate-owned features', () => {
-    const { element } = setup(loaded);
+  it('renders project components and preserves the remaining teammate sections', () => {
+    const context: ProjectContextState = {
+      projectId: id,
+      status: 'success',
+      error: null,
+      context: {
+        project,
+        repositories: [],
+        components: [
+          {
+            id: 'component-1',
+            repositoryId: null,
+            name: 'Project Service',
+            componentType: 'SERVICE',
+            description: 'Stores project metadata.',
+            technology: 'Spring Boot',
+            sourcePath: 'backend/project-service',
+          },
+        ],
+        relationships: [],
+        environments: [],
+        integrations: [],
+        databaseMetadata: [],
+      },
+    };
+
+    const { element } = setup(loaded, context);
+
+    expect(element.querySelector('app-project-components')).not.toBeNull();
+    expect(element.querySelector('app-database-tables')).not.toBeNull();
+    expect(element.querySelector('app-latest-findings')).not.toBeNull();
+    expect(element.textContent).toContain('Project Service');
+
     const headings = Array.from(element.querySelectorAll('.dashboard-sections h2')).map(
       (heading) => heading.textContent,
     );
-    expect(headings).toEqual(['Project Components', 'Database Tables', 'Errors / Findings']);
+
+    expect(headings).not.toContain('Errors / Findings');
+  });
+
+  it('passes the temporary latest findings presentation data to the panel', () => {
+    const { fixture, element } = setup(loaded);
+    const latestFindings = fixture.debugElement.query(By.directive(LatestFindings))
+      .componentInstance as LatestFindings;
+
+    expect(latestFindings.findings()).toHaveLength(3);
+    expect(element.textContent).toContain('N+1 queries in predictions');
+  });
+
+  it('passes project-context database metadata to DatabaseTables', () => {
+    const databaseTable = {
+      id: 'users',
+      databaseComponentId: 'database',
+      tableName: 'users',
+      schemaName: 'public',
+      description: null,
+      columns: [],
+      foreignKeys: [],
+      indexes: [],
+      createdAt: '',
+      updatedAt: '',
+    };
+    const context: ProjectContextState = {
+      projectId: id,
+      status: 'success',
+      error: null,
+      context: {
+        project,
+        repositories: [],
+        components: [],
+        relationships: [],
+        environments: [],
+        integrations: [],
+        databaseMetadata: [databaseTable],
+      },
+    };
+
+    const { fixture, element } = setup(loaded, context);
+    const databaseTables = fixture.debugElement.query(By.directive(DatabaseTables))
+      .componentInstance as DatabaseTables;
+
+    expect(databaseTables.tables()).toEqual([databaseTable]);
+    expect(element.textContent).toContain('users');
+  });
+  it('shows a newly added component for the current page session', () => {
+    const context: ProjectContextState = {
+      projectId: id,
+      status: 'success',
+      error: null,
+      context: {
+        project,
+        repositories: [],
+        components: [],
+        relationships: [],
+        environments: [],
+        integrations: [],
+        databaseMetadata: [],
+      },
+    };
+
+    const { fixture, element } = setup(loaded, context);
+    const componentDraft = {
+      name: 'Project Service',
+      componentType: 'SERVICE' as const,
+      description: 'Stores project metadata.',
+      technology: 'Spring Boot',
+      sourcePath: 'backend/project-service',
+      repositoryId: null,
+    };
+    const projectComponents = fixture.debugElement.query(By.directive(ProjectComponents))
+      .componentInstance as ProjectComponents;
+
+    projectComponents.componentAdded.emit(componentDraft);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Project Service');
+    expect(element.textContent).toContain('Spring Boot');
+    expect(element.textContent).toContain('backend/project-service');
+    expect(projectComponents.components()).toEqual([
+      expect.objectContaining({ id: expect.any(String), ...componentDraft }),
+    ]);
+  });
+  it('clears locally added components when the project changes', () => {
+    const context: ProjectContextState = {
+      projectId: id,
+      status: 'success',
+      error: null,
+      context: {
+        project,
+        repositories: [],
+        components: [],
+        relationships: [],
+        environments: [],
+        integrations: [],
+        databaseMetadata: [],
+      },
+    };
+
+    const { fixture, element } = setup(loaded, context);
+    const projectComponents = fixture.debugElement.query(By.directive(ProjectComponents))
+      .componentInstance as ProjectComponents;
+
+    projectComponents.componentAdded.emit({
+      name: 'Project Service',
+      componentType: 'SERVICE',
+      description: 'Stores project metadata.',
+      technology: 'Spring Boot',
+      sourcePath: 'backend/project-service',
+      repositoryId: null,
+    });
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Project Service');
+
+    params.next(convertToParamMap({ projectId: 'another-id' }));
+    fixture.detectChanges();
+
+    expect(element.textContent).not.toContain('Project Service');
+    expect(element.textContent).toContain('No components have been configured yet.');
   });
   it('offers navigation rather than retry for a missing project', () => {
     const { element } = setup({ project: null, status: 'not-found', error: null });

@@ -1,0 +1,21 @@
+<article class="side-card">
+  <div class="card-heading">
+    <div>
+      <p class="eyebrow">Coverage</p>
+      <h2>Components analyzed</h2>
+    </div>
+    <span class="component-total">{{ components().length }}</span>
+  </div>
+
+  <div class="components">
+    @for (component of components(); track component.id) {
+      <div class="component-row">
+        <span>{{ component.name }}</span>
+        <span class="complete">
+          <span aria-hidden="true">✓</span>
+          Complete
+        </span>
+      </div>
+    }
+  </div>
+</article>

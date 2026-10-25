@@ -1,0 +1,19 @@
+<section class="findings-list" aria-labelledby="findings-heading">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Diagnosis output</p>
+      <h2 id="findings-heading">Findings</h2>
+    </div>
+    <span class="result-count">{{ findings().length }} shown</span>
+  </div>
+
+  @if (findings().length) {
+    <div class="cards">
+      @for (finding of findings(); track finding.id) {
+        <app-diagnosis-finding-card [finding]="finding" />
+      }
+    </div>
+  } @else {
+    <p class="empty-state">No findings match the selected filters.</p>
+  }
+</section>

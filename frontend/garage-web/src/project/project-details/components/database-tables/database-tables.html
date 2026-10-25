@@ -1,0 +1,70 @@
+<section aria-labelledby="database-tables-heading">
+  <div class="panel-header">
+    <div class="heading-content">
+      <span class="icon-tile" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 5.5C4 4.67 7.58 4 12 4s8 .67 8 1.5S16.42 7 12 7 4 6.33 4 5.5Z" />
+          <path
+            d="M4 5.5v6C4 12.33 7.58 13 12 13s8-.67 8-1.5v-6M4 11.5v6c0 .83 3.58 1.5 8 1.5s8-.67 8-1.5v-6"
+          />
+        </svg>
+      </span>
+      <div>
+        <h2 id="database-tables-heading">Database Tables</h2>
+        <p>Browse database tables</p>
+      </div>
+    </div>
+    <button class="view-all" type="button">View all</button>
+  </div>
+
+  <div class="panel-body">
+    <div class="filters" aria-label="Filter database tables">
+      @for (schema of schemas(); track schema) {
+        <button
+          type="button"
+          class="filter"
+          [class.active]="selectedSchema() === schema"
+          [attr.aria-pressed]="selectedSchema() === schema"
+          (click)="selectSchema(schema)"
+        >
+          {{ schema }}
+          @if (schema === 'All') {
+            <span class="filter-count">{{ tables().length }}</span>
+          } @else {
+            <span class="filter-count">
+              {{ tables().filter((table) => table.schemaName === schema).length }}
+            </span>
+          }
+        </button>
+      }
+    </div>
+
+    <div class="panel-content">
+      @if (filteredTables().length === 0) {
+        <div class="empty-state">
+          <p>No database tables available yet.</p>
+        </div>
+      } @else {
+        <ul class="table-list">
+          @for (table of filteredTables(); track table.id) {
+            <li class="table-row">
+              <span class="table-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 4h14v16H5zM5 9h14M10 9v11" />
+                </svg>
+              </span>
+              <span class="table-details">
+                <strong>{{ table.tableName }}</strong>
+                <span>{{ table.columns.length }} columns</span>
+              </span>
+              @if (table.schemaName) {
+                <span class="schema-badge">{{ table.schemaName }}</span>
+              }
+              <span class="chevron" aria-hidden="true">›</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+</section>

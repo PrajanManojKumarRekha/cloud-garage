@@ -1,0 +1,13 @@
+<div class="filters" role="group" aria-label="Filter findings by severity">
+  @for (filter of filters; track filter) {
+    <button
+      type="button"
+      [class.active]="selected() === filter"
+      [attr.aria-pressed]="selected() === filter"
+      (click)="selectedChange.emit(filter)"
+    >
+      <span>{{ label(filter) }}</span>
+      <span class="count">{{ counts()[filter] }}</span>
+    </button>
+  }
+</div>

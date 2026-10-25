@@ -30,12 +30,15 @@
   </div>
 
   <div class="dashboard-sections">
-    @for (section of teammateSections; track section.id) {
-      <section class="panel placeholder-section" [attr.aria-labelledby]="section.id">
-        <h2 [id]="section.id">{{ section.title }}</h2>
-        <p class="panel-note">Coming soon.</p>
-      </section>
-    }
+    <app-project-components
+      class="panel"
+      [components]="projectComponents()"
+      (componentAdded)="addProjectComponent($event)"
+    />
+
+    <app-database-tables class="panel" [tables]="projectDatabaseTables()" />
+
+    <app-latest-findings class="panel" [findings]="latestFindings" />
   </div>
 } @else {
   <nav class="breadcrumb" aria-label="Breadcrumb">
