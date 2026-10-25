@@ -85,6 +85,7 @@ services:
       - "${PROJECT_DB_PORT:-5432}:5432"
     volumes:
       - project-postgres-data:/var/lib/postgresql/data
+      - ./postgres/init/01-create-user-database.sql:/docker-entrypoint-initdb.d/01-create-user-database.sql:ro
     healthcheck:
       test:
         - CMD-SHELL

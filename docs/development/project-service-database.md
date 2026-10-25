@@ -196,9 +196,10 @@ erDiagram
 
 ## Local database
 
-Local development uses a Postgres container defined in `infrastructure/docker/compose.yml`
-(`project-postgres`, database `garage_project`, user `garage`). The schema does not exist until
-Project Service starts against a database and Flyway runs the migrations. See
+Local development uses the shared `project-postgres` container defined in
+`infrastructure/docker/compose.yml`. It hosts separate `garage_project` and `garage_user`
+databases under the local `garage` role. The Project Service schema does not exist until Project
+Service starts against `garage_project` and Flyway runs the migrations. See
 [project-service.md](project-service.md) for how to start it.
 
 Postgres is a running server, not a file in the repository. To browse tables and rows, connect a
