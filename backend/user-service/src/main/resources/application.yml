@@ -5,6 +5,12 @@ spring:
     group:
       # Legacy alias: SPRING_PROFILES_ACTIVE=dev keeps loading the local profile.
       dev: dev-local
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI}
+          audiences: ${JWT_AUDIENCE}
   jpa:
     hibernate:
       ddl-auto: none
