@@ -279,6 +279,10 @@ Comprehensive tests for real LLM provider integration and fallback flow:
 
 Tests use mock providers that simulate all scenarios without network calls or credentials.
 
+**Verification status (SCRUM-51):**
+- ✅ Verified: Provider initialization, API key validation, error detection (timeout, rate limit), fallback triggering, service unavailable error when all providers fail
+- ⚠️ Unverified: Successful responses from real providers (Gemini and OpenAI both failed in live test due to timeout and insufficient quota), actual fallback recovery (secondary provider returning a successful response after primary fails). These require valid, funded API keys and should be verified once account credentials are properly set up.
+
 ## Current scope
 
 The service provides environment-based configuration, async `GET /health`, real LLM provider
