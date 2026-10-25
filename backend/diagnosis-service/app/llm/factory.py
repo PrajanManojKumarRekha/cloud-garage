@@ -2,15 +2,18 @@
 
 from app.config import Settings
 from app.llm.client import LlmClient
-from app.llm.mock import MockLlmClient
+from app.llm.fallback import FallbackLlmClient
+from app.llm.providers.gemini import GeminiProvider
+from app.llm.providers.openai import OpenAIProvider
 
 
 def create_llm_client(settings: Settings) -> LlmClient:
-    """Select a mock or reject a provider that has not been implemented yet."""
-    if settings.llm_provider == "mock":
-        return MockLlmClient(response=settings.llm_mock_response)
-
-    raise NotImplementedError(
-        "OpenAI LLM provider is not implemented; real providers belong to a later "
-        "ticket. Set DIAGNOSIS_LLM_PROVIDER=mock for SCRUM-89."
+    """Create fallback coordinator with Gemini (primary) and OpenAI (secondary)."""
+    primary = GeminiProvider(api_key=settings.gemini_api_key, model=settings.gemini_model)
+    secondary = OpenAIProvider(api_key=settings.openai_api_key, model=settings.openai_model)
+    return FallbackLlmClient(
+        primary=primary,
+        secondary=secondary,
+        timeout_per_provider=settings.llm_timeout_per_provider,
+        timeout_overall=settings.llm_timeout_overall,
     )
