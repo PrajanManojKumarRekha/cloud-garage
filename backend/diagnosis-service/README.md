@@ -264,16 +264,27 @@ The optional `test` dependencies install pytest, pytest-asyncio, and HTTPX. Asyn
 `@pytest.mark.asyncio`; pytest-asyncio runs them in an event loop so they can await
 the client. HTTPX sends health-test requests directly to the app without a network
 server. These requests do not run startup/shutdown hooks; separate live checks
-verify server startup and shutdown. Tests run sequentially, and the mock needs no
-credentials or network.
+verify server startup and shutdown. Tests run sequentially.
+
+### Provider fallback tests (SCRUM-51)
+
+Comprehensive tests for real LLM provider integration and fallback flow:
+
+- **Primary success**: Gemini responds successfully; OpenAI not called
+- **Fallback scenarios**: Primary times out, connection fails, rate limited, or returns 500/502/503/504 → secondary (OpenAI) succeeds
+- **No-fallback errors**: Bad request, invalid credentials, unsupported model, or safety refusal → error propagates immediately, secondary not tried
+- **All providers fail**: Both Gemini and OpenAI fail or timeout → clear LlmServiceUnavailable error
+- **Timeout and deadlines**: Per-provider (30s) and overall (60s) deadlines enforced correctly
+- **Provider attribution**: Service tracks which provider answered each request
+
+Tests use mock providers that simulate all scenarios without network calls or credentials.
 
 ## Current scope
 
-The service provides environment-based configuration, async `GET /health`, the
-async LLM interface, a mock, and configuration/health/interface/mock tests.
-Configuration-driven mock selection is implemented. Tests demonstrate that the
-same caller accepts a different test implementation, not a real provider.
-The literal "real for mock" acceptance interpretation still needs team agreement;
-real LLM providers remain outside SCRUM-89.
-There are no diagnosis endpoints yet; requesting `/` returns 404.
-Docker and gateway integration belong to SCRUM-104.
+The service provides environment-based configuration, async `GET /health`, real LLM provider
+integration with fallback (Gemini primary, OpenAI secondary), and comprehensive tests.
+API keys are required at startup (DIAGNOSIS_GEMINI_API_KEY, DIAGNOSIS_OPENAI_API_KEY);
+service fails with clear error if missing. Fallback flow handles eligible errors (timeout,
+connection, rate limit, 50x) and propagates non-eligible errors (bad request, invalid
+credentials, model not found, safety refusal). There are no diagnosis endpoints yet;
+requesting `/` returns 404. Docker and gateway integration belong to SCRUM-104.
