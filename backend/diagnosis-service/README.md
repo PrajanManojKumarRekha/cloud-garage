@@ -62,6 +62,32 @@ that endpoint using Python's standard library; it needs no curl installation.
 Health status can initially be `starting`; allow time for the scheduled check.
 Azure probes must be configured separately to use port 8080 and `/health`.
 
+## Credential setup for local development
+
+To test the Diagnosis Service with real LLM providers (Gemini and OpenAI), you need API keys.
+
+1. **Obtain API keys:**
+   - Google Gemini: Sign up at https://aistudio.google.com/ and create an API key.
+   - OpenAI: Sign up at https://platform.openai.com/ and create an API key.
+
+2. **Create `.env` file** in the repository root (it is gitignored):
+   ```
+   GEMINI_API_KEY=your-gemini-key-here
+   OPENAI_API_KEY=your-openai-key-here
+   ```
+
+3. **Load the environment** before running:
+   ```sh
+   export $(cat .env | xargs)
+   ```
+
+4. **Run with fallback mode** to use real providers:
+   ```sh
+   DIAGNOSIS_LLM_PROVIDER=fallback docker compose -f infrastructure/docker/compose.yml up --build -d
+   ```
+
+**Security note**: API keys are never logged, committed, or baked into Docker images. They are read from environment variables at startup. The `.env` file is gitignored.
+
 ## Run behind the gateway with Compose
 
 From the repository root, supply the gateway's existing `JWT_ISSUER_URI` and
@@ -140,23 +166,49 @@ cannot start, there is no running endpoint to return a health response.
 Settings are read from environment variables when the app is created. No `.env`
 file is loaded automatically. With no settings supplied, the app uses dev-local defaults.
 
+### Core settings
+
 | Variable | Default | Allowed values |
 |---|---|---|
 | `DIAGNOSIS_ENVIRONMENT` | `dev-local` | `dev-local`, `prod`, or legacy `dev` (lowercase) |
 | `DIAGNOSIS_APP_NAME` | `Garage Diagnosis Service` | Nonblank text; surrounding whitespace is removed |
-| `DIAGNOSIS_LLM_PROVIDER` | `mock` | `mock` or `openai`; `openai` is reserved and stops startup until implemented |
-| `DIAGNOSIS_LLM_MOCK_RESPONSE` | `simulated response` | Text returned by the mock, including empty text; surrounding whitespace is removed |
 
 In `dev-local` (or legacy `dev`), FastAPI exposes `/docs`, `/redoc`, and `/openapi.json`. In `prod`, those
 three routes are disabled. This setting does not add authentication or change
 diagnosis behavior. Invalid settings cause a validation error and prevent startup.
 Unrecognized environment variable names do not override these settings.
 
-Examples from the service directory, with the virtual environment active:
+### LLM provider settings (required)
+
+The service uses real LLM providers with fallback: Gemini (primary) → OpenAI (secondary). Both API keys are required; the service will not start without them.
+
+| Variable | Default | Description |
+|---|---|---|
+| `DIAGNOSIS_GEMINI_API_KEY` | (required) | Google Gemini API key; service fails to start if missing or empty |
+| `DIAGNOSIS_OPENAI_API_KEY` | (required) | OpenAI API key; service fails to start if missing or empty |
+| `DIAGNOSIS_GEMINI_MODEL` | `gemini-3.8-flash` | Google Gemini model ID (primary provider) |
+| `DIAGNOSIS_OPENAI_MODEL` | `gpt-6.1-sol` | OpenAI model ID (secondary/fallback provider) |
+| `DIAGNOSIS_LLM_TIMEOUT_PER_PROVIDER` | `30` | Timeout in seconds per provider attempt (min 1) |
+| `DIAGNOSIS_LLM_TIMEOUT_OVERALL` | `60` | Overall timeout in seconds for fallback sequence (min 1) |
+
+**Credential handling:**
+- **Local development**: Create a `.env` file (gitignored) with `GEMINI_API_KEY` and `OPENAI_API_KEY`, then load before running.
+- **Azure**: Key Vault secrets exposed as environment variables by Container Apps (Trey's SCRUM-94).
+- **Never log or commit credentials**; they are only read at startup and validated for presence/non-emptiness.
+
+### Examples
+
+From the service directory, with the virtual environment active:
 
 ```sh
+# Local development (dev-local with real providers)
+export DIAGNOSIS_GEMINI_API_KEY=your-gemini-key
+export DIAGNOSIS_OPENAI_API_KEY=your-openai-key
 DIAGNOSIS_ENVIRONMENT=dev-local python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-DIAGNOSIS_ENVIRONMENT=prod DIAGNOSIS_APP_NAME="Garage Diagnosis" python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# Production (real providers via environment variables)
+# In Azure Container Apps, credentials are provided by Key Vault
+DIAGNOSIS_ENVIRONMENT=prod DIAGNOSIS_APP_NAME="Garage Diagnosis" python -m uvicorn app.main:app --host 0.0.0.0 --port 8080
 ```
 
 Run one command at a time; stop the server before starting another on the same port.
@@ -166,22 +218,16 @@ call `create_app(settings)` with a supplied `Settings` object.
 
 ## LLM interface
 
-App creation automatically selects the client using `Settings` in `app/config.py`.
-`DIAGNOSIS_LLM_PROVIDER=mock` creates a `MockLlmClient` and stores it on
-`application.state.llm_client`. When the variable is absent, `mock` is the default
-in both dev-local and prod. Future diagnosis code should use this selected client.
-Changing the selection requires restarting the app, not editing callers.
+The service uses real LLM providers with fallback:
+- **Primary**: Google Gemini (`gemini-3.8-flash`)
+- **Secondary**: OpenAI (`gpt-6.1-sol`) if Gemini fails on eligible errors (connection, timeout, 429, 500/502/503/504)
+- **No mock runtime fallback**: If both providers are unavailable, the service returns a clear service-unavailable error. It never returns a mock diagnosis.
+- **Credentials required**: Both `DIAGNOSIS_GEMINI_API_KEY` and `DIAGNOSIS_OPENAI_API_KEY` must be set and non-empty. The service fails to start if they are missing.
 
-Example, with the virtual environment active:
+App creation loads settings and creates a `FallbackLlmClient` from `app/config.py`, stored on `application.state.llm_client`. Future diagnosis code should use this selected client.
+Changing credentials requires restarting the app, not editing callers.
 
-```sh
-DIAGNOSIS_LLM_PROVIDER=mock DIAGNOSIS_LLM_MOCK_RESPONSE='{"recommendations": []}' python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-`openai` is reserved for later provider work and raises `NotImplementedError`
-during app creation. It never silently selects the mock. Other provider names are
-rejected during settings validation. No provider SDK, key, or network call is
-needed for the mock. The factory currently supports only the mock implementation.
+**MockLlmClient for automated tests:** Tests can inject a `MockLlmClient` to verify diagnosis logic without network calls. The mock is never used at runtime; it is supplied only in test code:
 
 The engine uses `LlmClient` from `app.llm.client`. Implementations must provide
 `async def complete(self, prompt: str) -> str`. Callers await the result:
@@ -218,16 +264,31 @@ The optional `test` dependencies install pytest, pytest-asyncio, and HTTPX. Asyn
 `@pytest.mark.asyncio`; pytest-asyncio runs them in an event loop so they can await
 the client. HTTPX sends health-test requests directly to the app without a network
 server. These requests do not run startup/shutdown hooks; separate live checks
-verify server startup and shutdown. Tests run sequentially, and the mock needs no
-credentials or network.
+verify server startup and shutdown. Tests run sequentially.
+
+### Provider fallback tests (SCRUM-51)
+
+Comprehensive tests for real LLM provider integration and fallback flow:
+
+- **Primary success**: Gemini responds successfully; OpenAI not called
+- **Fallback scenarios**: Primary times out, connection fails, rate limited, or returns 500/502/503/504 → secondary (OpenAI) succeeds
+- **No-fallback errors**: Bad request, invalid credentials, unsupported model, or safety refusal → error propagates immediately, secondary not tried
+- **All providers fail**: Both Gemini and OpenAI fail or timeout → clear LlmServiceUnavailable error
+- **Timeout and deadlines**: Per-provider (30s) and overall (60s) deadlines enforced correctly
+- **Provider attribution**: Service tracks which provider answered each request
+
+Tests use mock providers that simulate all scenarios without network calls or credentials.
+
+**Verification status (SCRUM-51):**
+- ✅ Verified: Provider initialization, API key validation, error detection (timeout, rate limit), fallback triggering, service unavailable error when all providers fail
+- ⚠️ Unverified: Successful responses from real providers (Gemini and OpenAI both failed in live test due to timeout and insufficient quota), actual fallback recovery (secondary provider returning a successful response after primary fails). These require valid, funded API keys and should be verified once account credentials are properly set up.
 
 ## Current scope
 
-The service provides environment-based configuration, async `GET /health`, the
-async LLM interface, a mock, and configuration/health/interface/mock tests.
-Configuration-driven mock selection is implemented. Tests demonstrate that the
-same caller accepts a different test implementation, not a real provider.
-The literal "real for mock" acceptance interpretation still needs team agreement;
-real LLM providers remain outside SCRUM-89.
-There are no diagnosis endpoints yet; requesting `/` returns 404.
-Docker and gateway integration belong to SCRUM-104.
+The service provides environment-based configuration, async `GET /health`, real LLM provider
+integration with fallback (Gemini primary, OpenAI secondary), and comprehensive tests.
+API keys are required at startup (DIAGNOSIS_GEMINI_API_KEY, DIAGNOSIS_OPENAI_API_KEY);
+service fails with clear error if missing. Fallback flow handles eligible errors (timeout,
+connection, rate limit, 50x) and propagates non-eligible errors (bad request, invalid
+credentials, model not found, safety refusal). There are no diagnosis endpoints yet;
+requesting `/` returns 404. Docker and gateway integration belong to SCRUM-104.

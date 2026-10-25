@@ -43,6 +43,10 @@ services:
     image: garage/diagnosis-service:dev
     environment:
       DIAGNOSIS_ENVIRONMENT: dev-local
+      DIAGNOSIS_GEMINI_API_KEY: ${DIAGNOSIS_GEMINI_API_KEY}
+      DIAGNOSIS_OPENAI_API_KEY: ${DIAGNOSIS_OPENAI_API_KEY}
+      DIAGNOSIS_GEMINI_MODEL: ${DIAGNOSIS_GEMINI_MODEL:-gemini-3.8-flash}
+      DIAGNOSIS_OPENAI_MODEL: ${DIAGNOSIS_OPENAI_MODEL:-gpt-6.1-sol}
     restart: unless-stopped
 
   project-service:
