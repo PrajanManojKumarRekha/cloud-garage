@@ -116,4 +116,19 @@ class KeyVaultCredentialStoreTest {
     assertThatCode(() -> store.delete(integrationId)).doesNotThrowAnyException();
     verify(secrets, never()).purgeDeletedSecret(anyString());
   }
+
+  @Test
+  void waitsForAPurgeInProgressThenSaves() {
+    HttpResponse conflict = mock(HttpResponse.class);
+    when(conflict.getStatusCode()).thenReturn(409);
+    when(secrets.setSecret(eq(name), anyString()))
+        .thenThrow(new HttpResponseException("conflict", conflict))
+        .thenReturn(null);
+    when(secrets.beginRecoverDeletedSecret(name))
+        .thenThrow(new ResourceNotFoundException("already purged", null));
+
+    store.save(integrationId, credential);
+
+    verify(secrets, times(2)).setSecret(eq(name), anyString());
+  }
 }

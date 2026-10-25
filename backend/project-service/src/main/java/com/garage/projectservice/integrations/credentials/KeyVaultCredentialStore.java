@@ -3,6 +3,7 @@ package com.garage.projectservice.integrations.credentials;
 import com.azure.core.exception.HttpResponseException;
 import com.azure.core.exception.ResourceNotFoundException;
 import com.azure.security.keyvault.secrets.SecretClient;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -15,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class KeyVaultCredentialStore implements CredentialStore {
 
   private static final int CONFLICT = 409;
+  private static final int MAX_SAVE_ATTEMPTS = 6;
 
   private final SecretClient secrets;
   private final JsonMapper jsonMapper;
@@ -29,17 +31,20 @@ public class KeyVaultCredentialStore implements CredentialStore {
     String name = secretName(integrationId);
     String value = jsonMapper.writeValueAsString(credential);
     try {
-      secrets.setSecret(name, value);
-    } catch (HttpResponseException e) {
-      if (e.getResponse() == null || e.getResponse().getStatusCode() != CONFLICT) {
-        throw new CredentialStoreException("save", integrationId, e);
-      }
-      // A soft-deleted secret still holds this name; restore it, then overwrite it.
-      try {
-        secrets.beginRecoverDeletedSecret(name).waitForCompletion();
-        secrets.setSecret(name, value);
-      } catch (RuntimeException retry) {
-        throw new CredentialStoreException("save", integrationId, retry);
+      for (int attempt = 1; ; attempt++) {
+        try {
+          secrets.setSecret(name, value);
+          return;
+        } catch (HttpResponseException e) {
+          if (!isConflict(e) || attempt == MAX_SAVE_ATTEMPTS) {
+            throw e;
+          }
+          // A deleted secret still holds this name. Restore it if it is soft-deleted;
+          // otherwise a purge is finishing and the name frees up within seconds.
+          if (!recoverIfSoftDeleted(name)) {
+            pause(attempt);
+          }
+        }
       }
     } catch (RuntimeException e) {
       throw new CredentialStoreException("save", integrationId, e);
@@ -69,6 +74,33 @@ public class KeyVaultCredentialStore implements CredentialStore {
       // Already gone.
     } catch (RuntimeException e) {
       throw new CredentialStoreException("delete", integrationId, e);
+    }
+  }
+
+  private boolean recoverIfSoftDeleted(String name) {
+    try {
+      secrets.beginRecoverDeletedSecret(name).waitForCompletion();
+      return true;
+    } catch (ResourceNotFoundException e) {
+      return false;
+    } catch (HttpResponseException e) {
+      if (isConflict(e)) {
+        return false;
+      }
+      throw e;
+    }
+  }
+
+  private static boolean isConflict(HttpResponseException e) {
+    return e.getResponse() != null && e.getResponse().getStatusCode() == CONFLICT;
+  }
+
+  private static void pause(int attempt) {
+    try {
+      Thread.sleep(Duration.ofSeconds(attempt));
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Interrupted while waiting for Key Vault", e);
     }
   }
 
