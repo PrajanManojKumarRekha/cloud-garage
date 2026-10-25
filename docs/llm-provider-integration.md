@@ -99,10 +99,10 @@ API keys are never committed to the repository and are provided at runtime throu
 
 ### Local Development
 
-1. **Create a `.env` file** in the repository root (or service directory):
+1. **Create a `.env` file** in the repository root:
    ```
-   GEMINI_API_KEY=your-gemini-api-key-here
-   OPENAI_API_KEY=your-openai-api-key-here
+   DIAGNOSIS_GEMINI_API_KEY=your-gemini-api-key-here
+   DIAGNOSIS_OPENAI_API_KEY=your-openai-api-key-here
    ```
 
 2. **`.env` is gitignored** — it will not be committed.
@@ -112,8 +112,8 @@ API keys are never committed to the repository and are provided at runtime throu
    services:
      diagnosis-service:
        environment:
-         - GEMINI_API_KEY=${GEMINI_API_KEY}
-         - OPENAI_API_KEY=${OPENAI_API_KEY}
+         - DIAGNOSIS_GEMINI_API_KEY=${DIAGNOSIS_GEMINI_API_KEY}
+         - DIAGNOSIS_OPENAI_API_KEY=${DIAGNOSIS_OPENAI_API_KEY}
    ```
 
 4. **Load the environment** before running Compose:
@@ -127,8 +127,8 @@ API keys are never committed to the repository and are provided at runtime throu
 ### Azure Deployment
 
 1. **Key Vault secrets** (configured by Trey in SCRUM-94):
-   - `gemini-api-key` → `GEMINI_API_KEY`
-   - `openai-api-key` → `OPENAI_API_KEY`
+   - `gemini-api-key` → `DIAGNOSIS_GEMINI_API_KEY`
+   - `openai-api-key` → `DIAGNOSIS_OPENAI_API_KEY`
 
 2. **Container Apps** exposes these as environment variables in the pod.
 
