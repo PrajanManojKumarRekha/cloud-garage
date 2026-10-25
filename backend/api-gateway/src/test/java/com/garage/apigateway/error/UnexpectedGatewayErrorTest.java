@@ -36,7 +36,7 @@ class UnexpectedGatewayErrorTest {
 
     client
         .get()
-        .uri("/api/v1/projects")
+        .uri("/api/v1/users/me")
         .exchange()
         .expectStatus()
         .is5xxServerError()
@@ -61,7 +61,7 @@ class UnexpectedGatewayErrorTest {
       return new GlobalFilter() {
         @Override
         public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-          if (exchange.getRequest().getPath().value().equals("/api/v1/projects")) {
+          if (exchange.getRequest().getPath().value().equals("/api/v1/users/me")) {
             return Mono.error(new IllegalStateException("simulated internal failure"));
           }
           return chain.filter(exchange);

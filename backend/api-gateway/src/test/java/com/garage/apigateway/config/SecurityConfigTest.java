@@ -29,6 +29,17 @@ class SecurityConfigTest {
   }
 
   @Test
+  void userRegistrationWithoutTokenIsUnauthorized() {
+    client.post().uri("/api/v1/users").exchange().expectStatus().isUnauthorized();
+  }
+
+  @Test
+  void currentUserRequestWithoutTokenIsUnauthorized() {
+    client.get().uri("/api/v1/users/me").exchange().expectStatus().isUnauthorized();
+    client.put().uri("/api/v1/users/me").exchange().expectStatus().isUnauthorized();
+  }
+
+  @Test
   void healthEndpointIsPublic() {
     client.get().uri("/actuator/health/liveness").exchange().expectStatus().isOk();
   }
