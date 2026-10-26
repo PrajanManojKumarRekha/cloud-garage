@@ -17,6 +17,7 @@ PROJECT = ProjectContext(
     components=[Component(id=COMPONENT_A, name="checkout-db"), Component(id=COMPONENT_B, name="cart-api")],
 )
 
+MEASURED = ["latencyP95", "errorRate"]
 METRIC_LIST = "latencyP50, latencyP95, latencyP99, throughput, errorRate"
 BOTTLENECK_TYPES = "database, cpu, memory, network, diskIo, concurrency, externalDependency, other"
 STRATEGIES = "caching, async, scaling, pooling, batching, indexing, other"
@@ -50,7 +51,8 @@ def valid_list() -> dict:
 
 
 def problems_for(raw) -> list[tuple[str, str]]:
-    return [(problem.path, problem.message) for problem in validate_recommendation_list(raw, PROJECT)]
+    found = validate_recommendation_list(raw, PROJECT, measured_metrics=MEASURED)
+    return [(problem.path, problem.message) for problem in found]
 
 
 def with_first(**changes) -> dict:
@@ -77,7 +79,7 @@ def test_component_ids_match_whatever_the_letter_case():
     for item in raw["recommendations"]:
         item["bottleneck"]["componentId"] = lower.upper()
 
-    assert validate_recommendation_list(raw, project) == []
+    assert validate_recommendation_list(raw, project, measured_metrics=MEASURED) == []
 
 
 ITEM_PROBLEMS = [
@@ -255,6 +257,8 @@ def test_validation_does_not_change_the_input():
         {"recommendations": [1, 2, 3, 4, 5]},
         {"recommendations": [{"rank": True}] * 5},
         {"recommendations": [{"rank": 1, "bottleneck": "db", "synergiesWith": "x", "conflictsWith": 2}] * 5},
+        {"recommendations": [{"rank": 1, "expectedGain": 5}] * 5},
+        {"recommendations": [{"rank": 1, "expectedGain": {"metric": ["latencyP95"]}}] * 5},
     ],
 )
 def test_malformed_input_is_reported_rather_than_crashing(raw):
@@ -267,3 +271,53 @@ def test_a_root_that_is_not_an_object_is_named():
 
 def test_recommendations_that_is_not_a_list_is_named():
     assert problems_for({"recommendations": "none"}) == [("recommendations", "must be a list (got 'none')")]
+
+
+# --- the metrics the spec measures ---------------------------------------------------------------
+
+
+def test_measured_metrics_must_be_given():
+    with pytest.raises(TypeError):
+        validate_recommendation_list(valid_list(), PROJECT)
+
+
+def test_a_real_metric_the_spec_does_not_measure_is_rejected():
+    raw = valid_list()
+    raw["recommendations"][2]["expectedGain"]["metric"] = "throughput"
+
+    assert problems_for(raw) == [
+        (
+            "recommendations[2].expectedGain.metric",
+            "'throughput' is not one of the measured metrics (latencyP95, errorRate)",
+        )
+    ]
+
+
+def test_every_recommendation_with_an_unmeasured_metric_is_named():
+    raw = valid_list()
+    for index in (0, 4):
+        raw["recommendations"][index]["expectedGain"]["metric"] = "latencyP99"
+
+    paths = [path for path, _ in problems_for(raw)]
+
+    assert paths == ["recommendations[0].expectedGain.metric", "recommendations[4].expectedGain.metric"]
+
+
+def test_a_name_that_is_not_a_metric_gets_only_the_schemas_line():
+    raw = with_first(expectedGain={"metric": "latency", "estimatedImprovementPercent": 25})
+
+    assert problems_for(raw) == [("recommendations[0].expectedGain.metric", f"'latency' is not one of: {METRIC_LIST}")]
+
+
+def test_measured_metrics_can_be_any_sequence_and_each_one_is_allowed():
+    raw = valid_list()
+    raw["recommendations"][1]["expectedGain"]["metric"] = "errorRate"
+
+    assert validate_recommendation_list(raw, PROJECT, measured_metrics=("latencyP95", "errorRate")) == []
+
+
+def test_a_spec_that_measures_one_other_metric_rejects_all_five():
+    found = validate_recommendation_list(valid_list(), PROJECT, measured_metrics=["throughput"])
+
+    assert len(found) == 5
+    assert all(problem.message.endswith("(throughput)") for problem in found)

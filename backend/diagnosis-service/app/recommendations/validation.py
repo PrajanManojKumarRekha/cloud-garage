@@ -1,12 +1,13 @@
 """Check a model-written recommendation list against the shared contract and the project."""
 
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 
 from jsonschema import ValidationError
 
 from app.recommendations.context import ProjectContext
-from app.spec.contracts import check_contracts_dir, load_validator
+from app.spec.contracts import check_contracts_dir, load_metric_names, load_validator
 from app.spec.validation import SpecProblem, _format_path, _got, _plain_message
 
 RECOMMENDATION_LIST_SCHEMA = "recommendation-list.schema.json"
@@ -58,8 +59,21 @@ def _rank_problems(items: list) -> list[SpecProblem]:
     return problems
 
 
-def _item_problems(path: str, item: dict, known_components: set[str]) -> list[SpecProblem]:
+def _item_problems(
+    path: str, item: dict, known_components: set[str], measured: Sequence[str], metric_names: list[str]
+) -> list[SpecProblem]:
     problems: list[SpecProblem] = []
+    gain = item.get("expectedGain")
+    if isinstance(gain, dict):
+        metric = gain.get("metric")
+        # A name that is not a real metric is left to the schema's own error, so each gets one line.
+        if isinstance(metric, str) and metric in metric_names and metric not in measured:
+            problems.append(
+                SpecProblem(
+                    f"{path}.expectedGain.metric",
+                    f"'{metric}' is not one of the measured metrics ({', '.join(measured)})",
+                )
+            )
     bottleneck = item.get("bottleneck")
     if isinstance(bottleneck, dict):
         component_id = bottleneck.get("componentId")
@@ -82,7 +96,9 @@ def _item_problems(path: str, item: dict, known_components: set[str]) -> list[Sp
     return problems
 
 
-def _cross_field_problems(raw: object, project: ProjectContext) -> list[SpecProblem]:
+def _cross_field_problems(
+    raw: object, project: ProjectContext, measured: Sequence[str], metric_names: list[str]
+) -> list[SpecProblem]:
     """The rules JSON Schema cannot express. Skipped where the shape is wrong, so the schema's own error stands alone."""
     if not isinstance(raw, dict) or not isinstance(raw.get("recommendations"), list):
         return []
@@ -91,14 +107,18 @@ def _cross_field_problems(raw: object, project: ProjectContext) -> list[SpecProb
     problems = _rank_problems(items)
     for index, item in enumerate(items):
         if isinstance(item, dict):
-            problems += _item_problems(f"recommendations[{index}]", item, known_components)
+            problems += _item_problems(f"recommendations[{index}]", item, known_components, measured, metric_names)
     return problems
 
 
 def validate_recommendation_list(
-    raw: object, project: ProjectContext, contracts_dir: Path | None = None
+    raw: object, project: ProjectContext, *, measured_metrics: Sequence[str], contracts_dir: Path | None = None
 ) -> list[SpecProblem]:
-    """Return every problem with the model's recommendation list; an empty list means it is valid."""
+    """Return every problem with the model's recommendation list; an empty list means it is valid.
+
+    `measured_metrics` is the metrics of the locked spec the list is ranked against. It has no default, so a
+    caller cannot forget it: every expectedGain.metric must be one of them.
+    """
     directory = check_contracts_dir(contracts_dir)
     problems: set[SpecProblem] = set()
     for error in load_validator(RECOMMENDATION_LIST_SCHEMA, directory).iter_errors(raw):
@@ -115,5 +135,5 @@ def validate_recommendation_list(
                     problems.add(SpecProblem(_format_path([*location, name]), f"'{name}' is not an allowed property"))
         else:
             problems.add(SpecProblem(_format_path(location), _message(error)))
-    problems.update(_cross_field_problems(raw, project))
+    problems.update(_cross_field_problems(raw, project, measured_metrics, load_metric_names(directory)))
     return sorted(problems, key=lambda problem: (problem.path, problem.message))

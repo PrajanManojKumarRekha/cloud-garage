@@ -299,15 +299,16 @@ Errors from the model client are not caught and not retried.
   stop the current image from starting.
 - There is no endpoint for this yet.
 
-## Ranked recommendations (SCRUM-99, in progress)
+## Ranked recommendations (SCRUM-99)
 
-`app/recommendations` will ask the model for five ranked fixes for a project. So far it has the
-project types and the check for the model's reply: `validate_recommendation_list(raw, project)`
-returns every problem (an empty list means valid) as `SpecProblem(path, message)`, the same type
-the spec compiler uses. It checks the reply against `contracts/recommendation-list.schema.json`,
-then the rules that schema cannot express: each rank from 1 to 5 is used once, every `componentId`
-is a component of the project, and a recommendation's `synergiesWith` and `conflictsWith` neither
-include its own rank nor overlap. The model call and the retry loop are not written yet.
+`app/recommendations` asks the model for five ranked fixes for a project and checks what it returns.
+The check is `validate_recommendation_list(raw, project, measured_metrics=...)`. It returns every problem
+(an empty list means valid) as `SpecProblem(path, message)`, the same type the spec compiler uses. It checks
+the reply against `contracts/recommendation-list.schema.json`, then the rules that schema cannot express:
+each rank from 1 to 5 is used once, every `componentId` is a component of the project, every
+`expectedGain.metric` is one the locked spec measures, and a recommendation's `synergiesWith` and
+`conflictsWith` neither include its own rank nor overlap. `measured_metrics` has no default, so a caller
+cannot forget it.
 
 `build_prompt(project, locked_spec["spec"], list_schema, item_schema)` builds the first prompt and
 `build_retry_prompt(first_prompt_text, previous_reply, problems)` the later ones. The prompt tells the model
@@ -330,9 +331,51 @@ prompt only asks the model to ignore instructions in it; that does not protect s
 step exists, do not send a repository that contains real credentials, and whatever supplies the files
 should leave out `.env` files and similar.
 
-**The measured-metrics rule is not enforced yet.** The prompt limits `expectedGain.metric` to the spec's
-metrics, but `validate_recommendation_list` still accepts any of the five shared metric names. The
-retry loop must pass the spec's metrics to it.
+`generate_recommendations` is the loop. It does for recommendations what `compile_spec` does for specs: ask,
+read the reply, check it, send any problems back to the model, and give up after `max_attempts` (default 3).
+
+```python
+from app.recommendations import generate_recommendations
+
+result = await generate_recommendations(locked_spec, project, application.state.llm_client)
+result.recommendations   # five dicts matching recommendation-list.schema.json, sorted by rank
+result.spec_hash         # the locked spec they were ranked against
+result.attempts          # how many times the model was asked
+result.omitted_paths, result.clipped_paths   # files the model was not shown in full; say so to the user
+```
+
+It takes a `LockedSpec` and calls `verify_lock` first, so nothing is ranked against a spec that was edited
+after it was locked. The metrics it passes to the validator are always the locked spec's `metrics`. Replies
+are read with `extract_json_object(reply, "recommendation list")`, so the retry messages talk about the list,
+not a spec. Only a bad reply counts as a failed attempt; errors from the model client are not caught.
+
+**Errors, for whoever builds the endpoint.**
+
+| Raised | Meaning | Suggested response |
+|---|---|---|
+| `GoalTooLong` | The goal is over 2000 characters (before any model call) | 422 |
+| `BadComponents` | The project has no components, or too many (before any model call) | 422 |
+| `SpecHashMismatch` | The locked spec was edited after locking (before any model call) | 500 |
+| `RecommendationsFailed` | No valid list within the attempt limit; `.problems` has the last reply's field paths and messages | 502, or 422 with the problems |
+| `LlmServiceUnavailable` | Both providers are down | 503 |
+| `ValueError` from the model client | Bad credentials, bad request, safety refusal or unknown model (not retried) | 500 |
+| `ContractsNotFound` | The `contracts/` folder or a schema is missing | 500 |
+
+**Limits of what is checked**
+- **Duplicate fixes are not caught.** Two recommendations can describe the same fix in different words, and
+  nothing checks for it. The checks compare each recommendation with the contract, the project and the
+  other ranks, never the wording of one against another. Do not treat the five as independent fixes.
+- **The order is the model's opinion.** The prompt asks for ranking by the spec's primary metric and weights,
+  but nothing checks that the ranks follow the estimated gains.
+- **Gains are predictions.** `estimatedImprovementPercent` is the model's guess; nothing checks it against a
+  measurement.
+- **A reply cut off part way may get a misleading message.** When the cut falls after some inner objects have
+  closed, the extractor counts each as a separate object and the model is told "the reply has N JSON
+  objects" instead of that the reply was incomplete. It is still retried, and a stray inner object is never
+  accepted as a list. The spec compiler shares this behaviour.
+- **Only tried with fake clients.** No real Gemini or OpenAI model has been asked for recommendations, so how
+  often real models return a valid list, and how well the prompt resists hostile code, are unknown.
+- There is no endpoint for this yet.
 
 **The project context has no contract yet.** `ProjectContext` (the goal, a repo summary, `SourceFile`
 entries with a path and content, and `Component` entries with a UUID `id` and a `name`) is plain
