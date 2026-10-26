@@ -4,7 +4,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
-    CheckConstraint, DateTime, FetchedValue, ForeignKeyConstraint, Index,
+    CheckConstraint, DateTime, FetchedValue, ForeignKey, ForeignKeyConstraint, Index,
     Integer, String, Text, UniqueConstraint, Uuid, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -43,6 +43,9 @@ class Diagnosis(Base):
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     jobs: Mapped[list["DiagnosisJob"]] = relationship(back_populates="diagnosis", passive_deletes="all")
+    locked_spec: Mapped["LockedSpecRecord | None"] = relationship(
+        back_populates="diagnosis", passive_deletes="all",
+    )
 
 
 class DiagnosisJob(Base):
@@ -82,3 +85,23 @@ class DiagnosisJob(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     diagnosis: Mapped[Diagnosis] = relationship(back_populates="jobs")
+
+
+class LockedSpecRecord(Base):
+    """One confirmed spec per diagnosis; database migration prevents updates."""
+
+    __tablename__ = "locked_specs"
+    __table_args__ = (
+        CheckConstraint("jsonb_typeof(spec_payload) = 'object'", name="ck_locked_specs_payload_object"),
+        CheckConstraint("spec_hash ~ '^sha256:[0-9a-f]{64}$'", name="ck_locked_specs_hash_format"),
+        Index("ix_locked_specs_hash", "spec_hash"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_locked_specs_diagnosis", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    spec_payload: Mapped[dict] = mapped_column(JSONB)
+    spec_hash: Mapped[str] = mapped_column(String(71))
+    locked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    diagnosis: Mapped[Diagnosis] = relationship(back_populates="locked_spec")

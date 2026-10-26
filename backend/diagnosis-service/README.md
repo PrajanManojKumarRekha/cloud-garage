@@ -445,9 +445,10 @@ estimated gain, and nothing here tests which is best, only that the plan is vali
 ## Diagnosis storage design (SCRUM-31)
 
 The [storage design](docs/data-model.md) maps diagnosis inputs, findings, results,
-and background job records to database tables. The diagnosis and job tables are
-implemented in the first migration. Spec, finding, experiment, and result storage
-are planned next; completed result retrieval is not implemented yet.
+and background job records to database tables. Diagnosis/job tables are in the
+first migration; confirmed spec storage is in `0002_locked_specs`. Finding,
+experiment, and result storage are planned next; completed result retrieval is
+not implemented yet.
 
 The agreed status for a successfully finished diagnosis is `COMPLETED`, replacing
 the earlier `COMPLETE` spelling. Proposed diagnosis statuses are `SPEC_DRAFT`,
@@ -499,6 +500,30 @@ In-place changes to nested JSON are not tracked: assign a new complete object
 to save an update. Completed-record immutability and worker claiming are not
 implemented in this increment.
 
+### Locked spec storage
+
+Migration `0002_locked_specs` adds at most one locked spec per diagnosis. Run
+`python -m alembic upgrade head` to apply it after the diagnosis/job migration.
+`LockedSpecRecord` stores the confirmed settings, their `spec_hash`, and UTC
+confirmation time. A diagnosis must exist first. Identical settings may have
+the same hash across different diagnoses; the hash is not a unique diagnosis ID.
+
+`save_locked_spec(session, diagnosis_id, locked)` and
+`get_locked_spec(session, diagnosis_id)` live in `app/storage/specs.py`. They reuse
+the shared spec schema, existing cross-field validation, and `verify_lock`.
+The save helper validates and inserts without committing; the caller owns the
+transaction and any diagnosis-status changes. The read helper returns the
+existing engine `LockedSpec` format, or `None` when there is no saved spec. It
+checks the saved data and hash again, and performs no LLM call.
+
+A PostgreSQL trigger rejects all updates to saved locked-spec rows, including
+direct SQL updates. No edit or delete helper is exposed. Privileged direct SQL
+deletion is not prohibited; database maintenance and access permissions remain
+the database owner's responsibility. Raw SQL inserts are checked for a parent,
+object-shaped payload, and hash format, but full spec/hash agreement requires
+the storage helper. Callers must check diagnosis ownership before using these
+internal helpers. These functions do not generate or confirm specs for users.
+
 ### Isolated PostgreSQL storage tests
 
 The regular suite skips storage integration tests unless
@@ -522,11 +547,17 @@ connects to the explicitly selected test database; no real LLM calls are made.
 The current CI does not provision this database, so integration tests need an
 explicit database setup before they can run there.
 
-Local verification (2026-10-26): PostgreSQL 17 empty-database migration, repeated
+Diagnosis/job verification (2026-10-26): PostgreSQL 17 empty-database migration, repeated
 upgrade, downgrade/reapply, model/schema comparison, persistence, retry constraints,
 and transaction rollback checks passed. Full suite including storage: **217 passed**,
 one existing Google SDK deprecation warning. Cloud database and container-image
 migration packaging were not verified.
+
+Locked-spec verification (2026-10-26): full combined suite **380 passed**, with
+the existing Google SDK warning. Checks include spec round-trip through a new
+session, invalid hash/spec/time rejection, update rejection through SQL and ORM,
+transaction rollback, and upgrade from the first migration preserving diagnosis
+and job records. Shared recommendation code is included in this full-suite run.
 
 ## Tests
 

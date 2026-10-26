@@ -1,16 +1,17 @@
 # Diagnosis storage design (SCRUM-31)
 
-Status: diagnosis/job storage implemented for the second SCRUM-31 increment.
-Later experiment/result storage remains a proposal.
+Status: diagnosis/job storage and locked-spec storage implemented.
+Recommendation and experiment/result storage remain proposals.
 Kripa approved PostgreSQL, SQLAlchemy, Alembic, multiple jobs with at most one
 active job per diagnosis, retries retaining the job ID, and retry_limit counting
 additional attempts (2026-10-26). Diagnosis completion is `COMPLETED`.
 
 Current files: `app/storage/models.py`, `app/storage/database.py`, and migration
-`0001_diagnosis_and_jobs`. They implement `diagnoses` and `diagnosis_jobs` only.
-Persistence is available through SQLAlchemy sessions; no HTTP or worker wiring
-has been added. Specs, recommendations, variants, runs/metrics and result records
-remain for the next increments. Full SCRUM-31 acceptance is not complete yet.
+`0001_diagnosis_and_jobs`, plus `app/storage/specs.py` and `0002_locked_specs`.
+They implement `diagnoses`, `diagnosis_jobs`, and `locked_specs`. Persistence is
+available through SQLAlchemy sessions; no HTTP or worker wiring has been added.
+Recommendations, variants, runs/metrics and result records remain for the next
+increments. Full SCRUM-31 acceptance is not complete yet.
 
 ## Purpose and boundaries
 
@@ -105,6 +106,14 @@ and `locked_at`, preserving the complete existing LockedSpec contract. Use the
 existing `lock_spec`/`verify_lock` functions rather than inventing another hash
 algorithm. A hash is a fingerprint of the confirmed settings. It is not unique
 across diagnoses: identical specs intentionally have identical hashes.
+
+Implemented through `LockedSpecRecord` and the save/read helpers in
+`app/storage/specs.py`. Helpers validate the shared contract, cross-field rules,
+and hash on both save and read. The database rejects UPDATE statements through
+a trigger. Direct administrative deletion is not prohibited; there is no public
+delete helper. Raw inserts cannot bypass parent/uniqueness/hash-format rules, but
+content/hash agreement is checked by Python helpers, not recomputed by PostgreSQL.
+Helpers never commit or change diagnosis status; callers own those decisions.
 
 Draft specs can be stored as a separate optional `draft_spec_payload` on the
 diagnosis until confirmation. After confirmation, the locked spec cannot change.
