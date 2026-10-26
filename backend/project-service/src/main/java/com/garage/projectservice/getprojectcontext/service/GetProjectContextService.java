@@ -1,6 +1,7 @@
 package com.garage.projectservice.getprojectcontext.service;
 
 import com.garage.projectservice.api.dto.ComponentRelationshipResponse;
+import com.garage.projectservice.api.dto.DatabaseTableResponse;
 import com.garage.projectservice.api.dto.EnvironmentResponse;
 import com.garage.projectservice.api.dto.IntegrationResponse;
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
@@ -9,6 +10,7 @@ import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextDatabaseTableRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextIntegrationRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
@@ -27,6 +29,7 @@ public class GetProjectContextService {
   private final GetProjectContextRelationshipRepository relationshipRepository;
   private final GetProjectContextEnvironmentRepository environmentRepository;
   private final GetProjectContextIntegrationRepository integrationRepository;
+  private final GetProjectContextDatabaseTableRepository databaseTableRepository;
 
   public GetProjectContextService(
       GetProjectRepository repository,
@@ -34,13 +37,15 @@ public class GetProjectContextService {
       GetProjectContextComponentRepository componentRepository,
       GetProjectContextRelationshipRepository relationshipRepository,
       GetProjectContextEnvironmentRepository environmentRepository,
-      GetProjectContextIntegrationRepository integrationRepository) {
+      GetProjectContextIntegrationRepository integrationRepository,
+      GetProjectContextDatabaseTableRepository databaseTableRepository) {
     this.repository = repository;
     this.codeRepositoryRepository = codeRepositoryRepository;
     this.componentRepository = componentRepository;
     this.relationshipRepository = relationshipRepository;
     this.environmentRepository = environmentRepository;
     this.integrationRepository = integrationRepository;
+    this.databaseTableRepository = databaseTableRepository;
   }
 
   @Transactional(readOnly = true)
@@ -49,23 +54,41 @@ public class GetProjectContextService {
         repository
             .findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId)
             .orElseThrow(() -> new ProjectNotFoundException(projectId));
-    return new ProjectContextResponse(
-        ProjectResponse.from(project),
+    var repositories =
         codeRepositoryRepository.findAllByProjectId(projectId).stream()
             .map(com.garage.projectservice.api.dto.RepositoryResponse::from)
-            .toList(),
-        componentRepository.findAllByProjectId(projectId).stream()
-            .map(ProjectComponentResponse::from)
-            .toList(),
+            .toList();
+    var components = componentRepository.findAllByProjectId(projectId);
+    var relationships =
         relationshipRepository.findAllByProjectId(projectId).stream()
             .map(ComponentRelationshipResponse::from)
-            .toList(),
+            .toList();
+    var environments =
         environmentRepository.findAllByProjectId(projectId).stream()
             .map(EnvironmentResponse::from)
-            .toList(),
+            .toList();
+    var integrations =
         integrationRepository.findAllByProjectId(projectId).stream()
             .map(IntegrationResponse::from)
-            .toList(),
-        List.of());
+            .toList();
+    var databaseComponentIds =
+        components.stream()
+            .filter(component -> "database".equals(component.getComponentType()))
+            .map(com.garage.projectservice.domain.model.ProjectComponent::getComponentId)
+            .toList();
+    var databaseMetadata =
+        databaseComponentIds.isEmpty()
+            ? List.<DatabaseTableResponse>of()
+            : databaseTableRepository.findAllByDatabaseComponentIdIn(databaseComponentIds).stream()
+                .map(DatabaseTableResponse::from)
+                .toList();
+    return new ProjectContextResponse(
+        ProjectResponse.from(project),
+        repositories,
+        components.stream().map(ProjectComponentResponse::from).toList(),
+        relationships,
+        environments,
+        integrations,
+        databaseMetadata);
   }
 }

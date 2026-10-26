@@ -9,12 +9,14 @@ import static org.mockito.Mockito.verify;
 
 import com.garage.projectservice.domain.model.CodeRepository;
 import com.garage.projectservice.domain.model.ComponentRelationship;
+import com.garage.projectservice.domain.model.DatabaseTable;
 import com.garage.projectservice.domain.model.Environment;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.domain.model.ProjectIntegration;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextDatabaseTableRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextIntegrationRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
@@ -42,6 +44,8 @@ class GetProjectContextServiceTest {
   @Mock private GetProjectContextEnvironmentRepository environmentRepository;
 
   @Mock private GetProjectContextIntegrationRepository integrationRepository;
+
+  @Mock private GetProjectContextDatabaseTableRepository databaseTableRepository;
 
   @InjectMocks private GetProjectContextService service;
 
@@ -249,6 +253,87 @@ class GetProjectContextServiceTest {
   }
 
   @Test
+  void returnsOwnedProjectContextWithDatabaseMetadata() {
+    UUID projectId = UUID.randomUUID();
+    UUID ownerUserId = UUID.randomUUID();
+    UUID databaseComponentId = UUID.randomUUID();
+    UUID serviceComponentId = UUID.randomUUID();
+    ProjectComponent databaseComponent =
+        new ProjectComponent(
+            projectId,
+            null,
+            "Garage database",
+            "Database component",
+            "database",
+            "PostgreSQL",
+            "database");
+    ProjectComponent serviceComponent =
+        new ProjectComponent(
+            projectId, null, "Garage API", "Service component", "service", "Java", "services/api");
+    ReflectionTestUtils.setField(databaseComponent, "componentId", databaseComponentId);
+    ReflectionTestUtils.setField(serviceComponent, "componentId", serviceComponentId);
+    DatabaseTable table =
+        new DatabaseTable(databaseComponentId, "projects", "public", "Project records");
+    UUID tableId = UUID.randomUUID();
+    ReflectionTestUtils.setField(table, "databaseTableId", tableId);
+    ReflectionTestUtils.setField(
+        table, "createdAt", java.time.Instant.parse("2026-01-01T00:00:00Z"));
+    ReflectionTestUtils.setField(
+        table, "updatedAt", java.time.Instant.parse("2026-01-02T00:00:00Z"));
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
+        .willReturn(Optional.of(project(projectId)));
+    given(codeRepositoryRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(componentRepository.findAllByProjectId(projectId))
+        .willReturn(java.util.List.of(databaseComponent, serviceComponent));
+    given(relationshipRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(environmentRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(integrationRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(
+            databaseTableRepository.findAllByDatabaseComponentIdIn(
+                java.util.List.of(databaseComponentId)))
+        .willReturn(java.util.List.of(table));
+
+    var response = service.get(projectId, ownerUserId);
+
+    assertThat(response.databaseMetadata())
+        .singleElement()
+        .satisfies(
+            actual -> {
+              assertThat(actual.id()).isEqualTo(tableId);
+              assertThat(actual.databaseComponentId()).isEqualTo(databaseComponentId);
+              assertThat(actual.tableName()).isEqualTo("projects");
+              assertThat(actual.schemaName()).isEqualTo("public");
+              assertThat(actual.description()).isEqualTo("Project records");
+              assertThat(actual.createdAt()).isEqualTo(table.getCreatedAt());
+              assertThat(actual.updatedAt()).isEqualTo(table.getUpdatedAt());
+              assertThat(actual.columns()).isEmpty();
+              assertThat(actual.foreignKeys()).isEmpty();
+              assertThat(actual.indexes()).isEmpty();
+            });
+    verify(databaseTableRepository)
+        .findAllByDatabaseComponentIdIn(java.util.List.of(databaseComponentId));
+  }
+
+  @Test
+  void doesNotQueryDatabaseTablesWhenNoDatabaseComponentExists() {
+    UUID projectId = UUID.randomUUID();
+    UUID ownerUserId = UUID.randomUUID();
+    ProjectComponent serviceComponent =
+        new ProjectComponent(
+            projectId, null, "Garage API", "Service component", "service", "Java", "services/api");
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
+        .willReturn(Optional.of(project(projectId)));
+    given(componentRepository.findAllByProjectId(projectId))
+        .willReturn(java.util.List.of(serviceComponent));
+
+    var response = service.get(projectId, ownerUserId);
+
+    assertThat(response.databaseMetadata()).isEmpty();
+    verify(databaseTableRepository, never())
+        .findAllByDatabaseComponentIdIn(org.mockito.ArgumentMatchers.any());
+  }
+
+  @Test
   void throwsWhenProjectDoesNotExistOrBelongToOwner() {
     UUID projectId = UUID.randomUUID();
     UUID ownerUserId = UUID.randomUUID();
@@ -264,5 +349,7 @@ class GetProjectContextServiceTest {
     verify(relationshipRepository, never()).findAllByProjectId(projectId);
     verify(environmentRepository, never()).findAllByProjectId(projectId);
     verify(integrationRepository, never()).findAllByProjectId(projectId);
+    verify(databaseTableRepository, never())
+        .findAllByDatabaseComponentIdIn(org.mockito.ArgumentMatchers.any());
   }
 }

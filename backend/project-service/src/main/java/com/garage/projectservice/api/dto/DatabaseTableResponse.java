@@ -1,5 +1,6 @@
 package com.garage.projectservice.api.dto;
 
+import com.garage.projectservice.domain.model.DatabaseTable;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -14,4 +15,19 @@ public record DatabaseTableResponse(
     List<DatabaseForeignKeyResponse> foreignKeys,
     List<DatabaseIndexResponse> indexes,
     Instant createdAt,
-    Instant updatedAt) {}
+    Instant updatedAt) {
+
+  public static DatabaseTableResponse from(DatabaseTable table) {
+    return new DatabaseTableResponse(
+        table.getDatabaseTableId(),
+        table.getDatabaseComponentId(),
+        table.getTableName(),
+        table.getSchemaName(),
+        table.getDescription(),
+        List.of(),
+        List.of(),
+        List.of(),
+        table.getCreatedAt(),
+        table.getUpdatedAt());
+  }
+}

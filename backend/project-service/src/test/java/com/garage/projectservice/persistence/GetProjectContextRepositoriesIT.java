@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.garage.projectservice.domain.model.ArchitectureType;
 import com.garage.projectservice.domain.model.CodeRepository;
 import com.garage.projectservice.domain.model.ComponentRelationship;
+import com.garage.projectservice.domain.model.DatabaseTable;
 import com.garage.projectservice.domain.model.Environment;
 import com.garage.projectservice.domain.model.Project;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.domain.model.ProjectIntegration;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextDatabaseTableRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextIntegrationRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
@@ -37,6 +39,8 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
   @Autowired private GetProjectContextEnvironmentRepository environmentRepository;
 
   @Autowired private GetProjectContextIntegrationRepository integrationRepository;
+
+  @Autowired private GetProjectContextDatabaseTableRepository databaseTableRepository;
 
   @Test
   void returnsRepositoriesForRequestedProjectOnly() {
@@ -118,6 +122,26 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
         .containsExactly(requested.getIntegrationId());
   }
 
+  @Test
+  void returnsDatabaseTablesForRequestedComponentIdsOnly() {
+    UUID ownerId = UUID.randomUUID();
+    Project project = persistProject(ownerId, "Requested");
+    ProjectComponent requestedComponent =
+        persistComponent(project.getProjectId(), "Requested database", "database");
+    ProjectComponent unrequestedComponent =
+        persistComponent(project.getProjectId(), "Unrequested database", "database");
+    DatabaseTable requested =
+        persistDatabaseTable(requestedComponent.getComponentId(), "requested_table");
+    persistDatabaseTable(unrequestedComponent.getComponentId(), "unrequested_table");
+    entityManager.clear();
+
+    assertThat(
+            databaseTableRepository.findAllByDatabaseComponentIdIn(
+                java.util.List.of(requestedComponent.getComponentId())))
+        .extracting(DatabaseTable::getDatabaseTableId)
+        .containsExactly(requested.getDatabaseTableId());
+  }
+
   private Project persistProject(UUID ownerId, String name) {
     return entityManager.persistAndFlush(
         new Project(ownerId, name, "Description", ArchitectureType.MONOLITH));
@@ -129,9 +153,13 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
   }
 
   private ProjectComponent persistComponent(UUID projectId, String name) {
+    return persistComponent(projectId, name, "service");
+  }
+
+  private ProjectComponent persistComponent(UUID projectId, String name, String componentType) {
     return entityManager.persistAndFlush(
         new ProjectComponent(
-            projectId, null, name, "Description", "service", "Java", "services/api"));
+            projectId, null, name, "Description", componentType, "Java", "services/api"));
   }
 
   private ComponentRelationship persistRelationship(
@@ -147,5 +175,10 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
   private ProjectIntegration persistIntegration(UUID projectId, String name) {
     return entityManager.persistAndFlush(
         new ProjectIntegration(projectId, "logs", name, "garage-logs", "active"));
+  }
+
+  private DatabaseTable persistDatabaseTable(UUID componentId, String tableName) {
+    return entityManager.persistAndFlush(
+        new DatabaseTable(componentId, tableName, "public", "Description"));
   }
 }
