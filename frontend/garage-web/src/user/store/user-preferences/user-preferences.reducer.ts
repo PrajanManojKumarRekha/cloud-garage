@@ -23,15 +23,11 @@ export const userPreferencesFeature = createFeature({
   name: 'userPreferences',
   reducer: createReducer(
     initialUserPreferencesState,
-    on(
-      userPreferencesActions.loadRequested,
-      userPreferencesActions.saveRequested,
-      (state) => ({
-        ...state,
-        error: null,
-        status: 'loading' as const,
-      }),
-    ),
+    on(userPreferencesActions.loadRequested, userPreferencesActions.saveRequested, (state) => ({
+      ...state,
+      error: null,
+      status: 'loading' as const,
+    })),
     on(userPreferencesActions.loadSucceeded, (_state, { preferences }) => ({
       error: null,
       preferences,

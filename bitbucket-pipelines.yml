@@ -88,6 +88,7 @@ definitions:
         name: User Service — test
         image: maven:3.9-eclipse-temurin-21
         caches: [maven-user-service]
+        services: [docker]
         condition:
           changesets:
             includePaths: &user-service-paths

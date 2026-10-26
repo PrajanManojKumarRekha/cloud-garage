@@ -7,13 +7,12 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 
 import com.garage.apigateway.support.AbstractGatewayTest;
-import com.garage.apigateway.support.TestJwtDecoderConfig;
 import org.junit.jupiter.api.Test;
 
 class UserIdHeaderFilterTest extends AbstractGatewayTest {
 
   @Test
-  void validatedSubjectReplacesClientSuppliedUserId() {
+  void resolvedGarageUserIdReplacesClientSuppliedUserId() {
     BACKEND.stubFor(
         get(urlPathEqualTo("/api/v1/projects")).willReturn(aResponse().withStatus(200)));
 
@@ -27,6 +26,7 @@ class UserIdHeaderFilterTest extends AbstractGatewayTest {
 
     BACKEND.verify(
         getRequestedFor(urlPathEqualTo("/api/v1/projects"))
-            .withHeader(UserIdHeaderFilter.USER_ID_HEADER, equalTo(TestJwtDecoderConfig.USER_ID)));
+            .withHeader(
+                UserIdHeaderFilter.USER_ID_HEADER, equalTo(AbstractGatewayTest.RESOLVED_USER_ID)));
   }
 }

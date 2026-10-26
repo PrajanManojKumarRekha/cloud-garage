@@ -1,5 +1,9 @@
 package com.garage.apigateway.support;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import org.junit.jupiter.api.AfterEach;
@@ -18,6 +22,8 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 @Import(TestJwtDecoderConfig.class)
 public abstract class AbstractGatewayTest {
 
+  public static final String RESOLVED_USER_ID = "78d99cff-1f3d-4de4-a3eb-5ef2c2cab568";
+
   protected static final WireMockServer BACKEND =
       new WireMockServer(WireMockConfiguration.options().dynamicPort());
 
@@ -28,6 +34,7 @@ public abstract class AbstractGatewayTest {
   @DynamicPropertySource
   static void backendUri(DynamicPropertyRegistry registry) {
     registry.add("PROJECT_SERVICE_URI", () -> "http://localhost:" + BACKEND.port());
+    registry.add("USER_SERVICE_URI", () -> "http://localhost:" + BACKEND.port());
   }
 
   @LocalServerPort private int port;
@@ -36,6 +43,14 @@ public abstract class AbstractGatewayTest {
 
   @BeforeEach
   void setUpClient() {
+    BACKEND.stubFor(
+        put(urlPathEqualTo("/api/v1/users/me"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("{\"id\":\"" + RESOLVED_USER_ID + "\"}")));
+
     client =
         WebTestClient.bindToServer()
             .baseUrl("http://localhost:" + port)

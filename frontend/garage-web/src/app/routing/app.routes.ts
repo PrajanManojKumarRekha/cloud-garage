@@ -3,7 +3,6 @@ import { provideState } from '@ngrx/store';
 
 import { registerUserFeature } from '../../user/store/register-user/register-user.reducer';
 import { userPreferencesFeature } from '../../user/store/user-preferences/user-preferences.reducer';
-import { userProfileFeature } from '../../user/store/user-profile/user-profile.reducer';
 import { authenticatedGuard } from '../../core/auth/authenticated.guard';
 
 export const routes: Routes = [
@@ -20,7 +19,8 @@ export const routes: Routes = [
       },
       {
         path: '',
-        loadComponent: () => import('../app-shell/app-shell').then((component) => component.AppShell),
+        loadComponent: () =>
+          import('../app-shell/app-shell').then((component) => component.AppShell),
         loadChildren: () =>
           import('../../project/project.routes').then((routes) => routes.PROJECT_WORKSPACE_ROUTES),
       },
@@ -59,7 +59,6 @@ export const routes: Routes = [
           {
             path: 'profile',
             title: 'Profile | Garage',
-            providers: [provideState(userProfileFeature)],
             loadComponent: () =>
               import('../../user/user-profile/user-profile').then(
                 (component) => component.UserProfilePage,
@@ -79,7 +78,8 @@ export const routes: Routes = [
       {
         path: '**',
         title: 'Page not found | Garage',
-        loadComponent: () => import('./not-found/not-found').then((component) => component.NotFound),
+        loadComponent: () =>
+          import('./not-found/not-found').then((component) => component.NotFound),
       },
     ],
   },

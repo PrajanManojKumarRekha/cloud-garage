@@ -49,4 +49,13 @@ describe('userProfileFeature', () => {
 
     expect(state).toEqual({ user, error: 'Unable to load profile', status: 'error' });
   });
+
+  it('clears the initialized user on logout', () => {
+    const state = userProfileFeature.reducer(
+      { user, error: null, status: 'success' },
+      userProfileActions.cleared(),
+    );
+
+    expect(state).toEqual(initialUserProfileState);
+  });
 });

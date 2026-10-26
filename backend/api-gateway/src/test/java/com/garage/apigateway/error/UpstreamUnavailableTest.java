@@ -1,8 +1,14 @@
 package com.garage.apigateway.error;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.garage.apigateway.support.TestJwtDecoderConfig;
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,9 +31,17 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 @Import(TestJwtDecoderConfig.class)
 class UpstreamUnavailableTest {
 
+  private static final WireMockServer USER_SERVICE =
+      new WireMockServer(WireMockConfiguration.options().dynamicPort());
+
+  static {
+    USER_SERVICE.start();
+  }
+
   @DynamicPropertySource
   static void unreachableUpstream(DynamicPropertyRegistry registry) {
     registry.add("PROJECT_SERVICE_URI", () -> "http://127.0.0.1:1");
+    registry.add("USER_SERVICE_URI", () -> "http://localhost:" + USER_SERVICE.port());
   }
 
   @LocalServerPort private int port;
@@ -36,11 +50,24 @@ class UpstreamUnavailableTest {
 
   @BeforeEach
   void setUp() {
+    USER_SERVICE.stubFor(
+        put(urlPathEqualTo("/api/v1/users/me"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("{\"id\":\"78d99cff-1f3d-4de4-a3eb-5ef2c2cab568\"}")));
+
     client =
         WebTestClient.bindToServer()
             .baseUrl("http://localhost:" + port)
             .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + TestJwtDecoderConfig.VALID_TOKEN)
             .build();
+  }
+
+  @AfterEach
+  void resetUserService() {
+    USER_SERVICE.resetAll();
   }
 
   // Upstream failures should be traceable to the request that encountered them.
