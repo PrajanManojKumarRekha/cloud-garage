@@ -1,12 +1,14 @@
 package com.garage.projectservice.getprojectcontext.service;
 
 import com.garage.projectservice.api.dto.ComponentRelationshipResponse;
+import com.garage.projectservice.api.dto.EnvironmentResponse;
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.List;
@@ -21,16 +23,19 @@ public class GetProjectContextService {
   private final GetProjectContextCodeRepository codeRepositoryRepository;
   private final GetProjectContextComponentRepository componentRepository;
   private final GetProjectContextRelationshipRepository relationshipRepository;
+  private final GetProjectContextEnvironmentRepository environmentRepository;
 
   public GetProjectContextService(
       GetProjectRepository repository,
       GetProjectContextCodeRepository codeRepositoryRepository,
       GetProjectContextComponentRepository componentRepository,
-      GetProjectContextRelationshipRepository relationshipRepository) {
+      GetProjectContextRelationshipRepository relationshipRepository,
+      GetProjectContextEnvironmentRepository environmentRepository) {
     this.repository = repository;
     this.codeRepositoryRepository = codeRepositoryRepository;
     this.componentRepository = componentRepository;
     this.relationshipRepository = relationshipRepository;
+    this.environmentRepository = environmentRepository;
   }
 
   @Transactional(readOnly = true)
@@ -50,7 +55,9 @@ public class GetProjectContextService {
         relationshipRepository.findAllByProjectId(projectId).stream()
             .map(ComponentRelationshipResponse::from)
             .toList(),
-        List.of(),
+        environmentRepository.findAllByProjectId(projectId).stream()
+            .map(EnvironmentResponse::from)
+            .toList(),
         List.of(),
         List.of());
   }

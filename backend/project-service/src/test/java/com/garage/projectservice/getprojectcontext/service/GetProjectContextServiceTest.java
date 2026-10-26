@@ -9,10 +9,12 @@ import static org.mockito.Mockito.verify;
 
 import com.garage.projectservice.domain.model.CodeRepository;
 import com.garage.projectservice.domain.model.ComponentRelationship;
+import com.garage.projectservice.domain.model.Environment;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.Optional;
@@ -34,6 +36,8 @@ class GetProjectContextServiceTest {
   @Mock private GetProjectContextComponentRepository componentRepository;
 
   @Mock private GetProjectContextRelationshipRepository relationshipRepository;
+
+  @Mock private GetProjectContextEnvironmentRepository environmentRepository;
 
   @InjectMocks private GetProjectContextService service;
 
@@ -177,6 +181,37 @@ class GetProjectContextServiceTest {
   }
 
   @Test
+  void returnsOwnedProjectContextWithEnvironments() {
+    UUID projectId = UUID.randomUUID();
+    UUID ownerUserId = UUID.randomUUID();
+    Environment environment = new Environment(projectId, "Staging", "staging", "azure");
+    UUID environmentId = UUID.randomUUID();
+    ReflectionTestUtils.setField(environment, "environmentId", environmentId);
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
+        .willReturn(Optional.of(project(projectId)));
+    given(codeRepositoryRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(componentRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(relationshipRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(environmentRepository.findAllByProjectId(projectId))
+        .willReturn(java.util.List.of(environment));
+
+    var response = service.get(projectId, ownerUserId);
+
+    assertThat(response.environments())
+        .singleElement()
+        .satisfies(
+            actual -> {
+              assertThat(actual.id()).isEqualTo(environmentId);
+              assertThat(actual.name()).isEqualTo("Staging");
+              assertThat(actual.environmentType()).isEqualTo("staging");
+              assertThat(actual.cloudProvider()).isEqualTo("azure");
+            });
+    assertThat(response.integrations()).isEmpty();
+    assertThat(response.databaseMetadata()).isEmpty();
+    verify(environmentRepository).findAllByProjectId(projectId);
+  }
+
+  @Test
   void throwsWhenProjectDoesNotExistOrBelongToOwner() {
     UUID projectId = UUID.randomUUID();
     UUID ownerUserId = UUID.randomUUID();
@@ -190,5 +225,6 @@ class GetProjectContextServiceTest {
     verify(codeRepositoryRepository, never()).findAllByProjectId(projectId);
     verify(componentRepository, never()).findAllByProjectId(projectId);
     verify(relationshipRepository, never()).findAllByProjectId(projectId);
+    verify(environmentRepository, never()).findAllByProjectId(projectId);
   }
 }
