@@ -20,9 +20,12 @@ import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
 import com.garage.projectservice.getprojectdetails.service.GetProjectDetailsService;
+import com.garage.projectservice.getprojectrepository.service.GetProjectRepositoryService;
+import com.garage.projectservice.listprojectrepositories.service.ListProjectRepositoriesService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
+import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.service.UpdateProjectService;
 import java.util.List;
@@ -53,6 +56,10 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private CreateProjectRepositoryService createProjectRepositoryService;
 
   @MockitoBean private GetProjectService getProjectService;
+
+  @MockitoBean private ListProjectRepositoriesService listProjectRepositoriesService;
+
+  @MockitoBean private GetProjectRepositoryService getProjectRepositoryService;
 
   @MockitoBean private GetProjectContextService getProjectContextService;
 
@@ -148,6 +155,135 @@ class ProjectControllerWebMvcTest {
     assertThat(requestCaptor.getValue().repositoryUrl()).isEqualTo("https://github.com/garage/api");
     assertThat(requestCaptor.getValue().provider()).isEqualTo("github");
     assertThat(requestCaptor.getValue().defaultBranch()).isEqualTo("main");
+  }
+
+  @Test
+  void listsRepositories() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    given(listProjectRepositoriesService.list(PROJECT_ID, OWNER_ID))
+        .willReturn(
+            List.of(
+                new RepositoryResponse(
+                    repositoryId, "API", "https://github.com/garage/api", "github", "main")));
+
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects/{projectId}/repositories", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatusOk()
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$[0].id").isEqualTo(repositoryId.toString());
+              assertThat(body).extractingPath("$[0].name").isEqualTo("API");
+              assertThat(body)
+                  .extractingPath("$[0].repositoryUrl")
+                  .isEqualTo("https://github.com/garage/api");
+              assertThat(body).extractingPath("$[0].provider").isEqualTo("github");
+              assertThat(body).extractingPath("$[0].defaultBranch").isEqualTo("main");
+              assertThat(body).doesNotHavePath("$[0].accessToken");
+              assertThat(body).doesNotHavePath("$[0].refreshToken");
+            });
+
+    verify(listProjectRepositoriesService).list(PROJECT_ID, OWNER_ID);
+  }
+
+  @Test
+  void getsRepositoryById() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    given(getProjectRepositoryService.get(PROJECT_ID, repositoryId, OWNER_ID))
+        .willReturn(
+            new RepositoryResponse(
+                repositoryId, "API", "https://github.com/garage/api", "github", "main"));
+
+    assertThat(
+            mvc.get()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    repositoryId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatusOk()
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.id").isEqualTo(repositoryId.toString());
+              assertThat(body).extractingPath("$.name").isEqualTo("API");
+              assertThat(body).doesNotHavePath("$.accessToken");
+              assertThat(body).doesNotHavePath("$.refreshToken");
+            });
+
+    verify(getProjectRepositoryService).get(PROJECT_ID, repositoryId, OWNER_ID);
+  }
+
+  @Test
+  void rejectsMalformedRepositoryReadInputs() {
+    assertMissingOwnerHeader(mvc.get().uri("/api/1/projects/{projectId}/repositories", PROJECT_ID));
+    assertMissingOwnerHeader(
+        mvc.get()
+            .uri(
+                "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                PROJECT_ID,
+                UUID.fromString("33333333-3333-3333-3333-333333333333")));
+    assertInvalidHttpInput(
+        mvc.get()
+            .uri("/api/1/projects/{projectId}/repositories", PROJECT_ID)
+            .header("X-User-Id", "not-a-uuid"));
+    assertInvalidHttpInput(
+        mvc.get()
+            .uri("/api/1/projects/not-a-uuid/repositories")
+            .header("X-User-Id", OWNER_ID.toString()));
+    assertInvalidHttpInput(
+        mvc.get()
+            .uri("/api/1/projects/{projectId}/repositories/not-a-uuid", PROJECT_ID)
+            .header("X-User-Id", OWNER_ID.toString()));
+    verify(listProjectRepositoriesService, never()).list(any(), any());
+    verify(getProjectRepositoryService, never()).get(any(), any(), any());
+  }
+
+  @Test
+  void mapsRepositoryNotFoundErrors() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    UUID missingProjectRepositoryId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    given(listProjectRepositoriesService.list(PROJECT_ID, OWNER_ID))
+        .willThrow(new ProjectNotFoundException(PROJECT_ID));
+    given(getProjectRepositoryService.get(PROJECT_ID, missingProjectRepositoryId, OWNER_ID))
+        .willThrow(new ProjectNotFoundException(PROJECT_ID));
+
+    assertThat(
+            mvc.get()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    missingProjectRepositoryId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Project not found");
+
+    given(getProjectRepositoryService.get(PROJECT_ID, repositoryId, OWNER_ID))
+        .willThrow(new RepositoryNotFoundException(repositoryId));
+
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects/{projectId}/repositories", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Project not found");
+    assertThat(
+            mvc.get()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    repositoryId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Repository not found");
   }
 
   @Test

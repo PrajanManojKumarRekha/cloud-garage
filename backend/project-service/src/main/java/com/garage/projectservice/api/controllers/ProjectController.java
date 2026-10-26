@@ -13,10 +13,13 @@ import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
 import com.garage.projectservice.getprojectdetails.service.GetProjectDetailsService;
+import com.garage.projectservice.getprojectrepository.service.GetProjectRepositoryService;
+import com.garage.projectservice.listprojectrepositories.service.ListProjectRepositoriesService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.service.UpdateProjectService;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +41,8 @@ public class ProjectController {
   private final CreateProjectService createProjectService;
   private final CreateProjectRepositoryService createProjectRepositoryService;
   private final GetProjectService getProjectService;
+  private final ListProjectRepositoriesService listProjectRepositoriesService;
+  private final GetProjectRepositoryService getProjectRepositoryService;
   private final GetProjectContextService getProjectContextService;
   private final GetProjectDetailsService getProjectDetailsService;
   private final ListProjectsService listProjectsService;
@@ -48,6 +53,8 @@ public class ProjectController {
       CreateProjectService createProjectService,
       CreateProjectRepositoryService createProjectRepositoryService,
       GetProjectService getProjectService,
+      ListProjectRepositoriesService listProjectRepositoriesService,
+      GetProjectRepositoryService getProjectRepositoryService,
       GetProjectContextService getProjectContextService,
       GetProjectDetailsService getProjectDetailsService,
       ListProjectsService listProjectsService,
@@ -56,6 +63,8 @@ public class ProjectController {
     this.createProjectService = createProjectService;
     this.createProjectRepositoryService = createProjectRepositoryService;
     this.getProjectService = getProjectService;
+    this.listProjectRepositoriesService = listProjectRepositoriesService;
+    this.getProjectRepositoryService = getProjectRepositoryService;
     this.getProjectContextService = getProjectContextService;
     this.getProjectDetailsService = getProjectDetailsService;
     this.listProjectsService = listProjectsService;
@@ -83,6 +92,20 @@ public class ProjectController {
   @GetMapping(value = "/{projectId}", version = "1")
   ProjectResponse get(@PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
     return getProjectService.get(projectId, ownerUserId);
+  }
+
+  @GetMapping(value = "/{projectId}/repositories", version = "1")
+  List<RepositoryResponse> listRepositories(
+      @PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
+    return listProjectRepositoriesService.list(projectId, ownerUserId);
+  }
+
+  @GetMapping(value = "/{projectId}/repositories/{repositoryId}", version = "1")
+  RepositoryResponse getRepository(
+      @PathVariable UUID projectId,
+      @PathVariable UUID repositoryId,
+      @RequestHeader("X-User-Id") UUID ownerUserId) {
+    return getProjectRepositoryService.get(projectId, repositoryId, ownerUserId);
   }
 
   @GetMapping(value = "/{projectId}/context", version = "1")
