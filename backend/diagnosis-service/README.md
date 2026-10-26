@@ -251,6 +251,54 @@ regardless of the prompt. It makes no network calls, validates no response schem
 and performs no retries. Callers supply response text appropriate to their use case.
 A test needing successive different responses can provide its own test client.
 
+## Benchmark spec compiler (SCRUM-98)
+
+`compile_spec` turns a user's plain-language goal into a locked benchmark spec. It asks
+the model for a spec, checks the reply against `contracts/benchmark-spec.schema.json`
+(plus the rules JSON Schema cannot express), sends any problems back to the model, and
+retries up to `max_attempts` times (default 3). A valid spec is locked: it is returned with
+a `specHash` (SHA-256 of its RFC 8785 form) and a UTC `lockedAt`. Metrics the goal asks for
+that cannot be measured are listed under `unscored`, not guessed. The user's goal goes to
+the model marked as data, limited to 2000 characters.
+
+```python
+from app.spec import compile_spec, verify_lock
+
+result = await compile_spec(goal, application.state.llm_client)
+result.locked.to_dict()   # {"spec": ..., "specHash": ..., "lockedAt": ...}, matches the locked-spec schema
+result.is_default         # True: the goal was vague or empty; show the default spec for the user to confirm
+verify_lock(result.locked)  # raises SpecHashMismatch if the spec was edited after locking
+```
+
+`clock` is a parameter (default: the current UTC time) so tests can fix `lockedAt`. When
+`is_default` is true, lock the spec again with `lock_spec` once the user confirms; that
+re-checks any edits and sets `lockedAt` to the confirmation time. Anything that scores a
+benchmark should call `verify_lock` first.
+
+**Errors, for whoever builds the endpoint.** Only a bad reply counts as a failed attempt.
+Errors from the model client are not caught and not retried.
+
+| Raised | Meaning | Suggested response |
+|---|---|---|
+| `GoalTooLong` | The goal is over 2000 characters (raised before any model call) | 422 |
+| `SpecCompilationFailed` | No valid spec within the attempt limit; `.problems` lists the field paths and messages | 502, or 422 with the problems |
+| `LlmServiceUnavailable` | Both providers are down | 503 |
+| `ValueError` from the model client | Bad credentials, bad request, safety refusal or unknown model (not retried) | 500 |
+
+**Status and limits**
+- **Only tried with fake clients.** The tests use `MockLlmClient` and fake providers behind the real
+  `FallbackLlmClient`. No real Gemini or OpenAI model has been asked for a spec, so how often real
+  models produce a valid spec, and how well the prompt resists a hostile goal, are unknown.
+- **The default spec values are placeholders.** Only the p95 latency primary metric, 3 runs and
+  the `testsPass` plus max-error-rate gate were chosen. The error-rate limit, workload, weights
+  and seed in `app/spec/defaults.py` still have to be confirmed by the team.
+- **The Docker image has no `contracts/` folder yet.** The compiler reads the schemas from
+  `contracts/` (or the folder in `DIAGNOSIS_CONTRACTS_DIR`), so it works in local runs and tests
+  but not in the container until the image copies that folder in. `check_contracts_dir` fails
+  clearly when the folder is missing, but it is not called at startup yet because that would
+  stop the current image from starting.
+- There is no endpoint for this yet.
+
 ## Tests
 
 With the virtual environment active, from this service directory:
