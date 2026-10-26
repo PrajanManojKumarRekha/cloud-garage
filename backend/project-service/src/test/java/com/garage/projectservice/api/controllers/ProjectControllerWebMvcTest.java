@@ -7,11 +7,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.garage.projectservice.api.dto.PageResponse;
+import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.getproject.service.GetProjectService;
+import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
@@ -43,6 +45,8 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private CreateProjectService createProjectService;
 
   @MockitoBean private GetProjectService getProjectService;
+
+  @MockitoBean private GetProjectContextService getProjectContextService;
 
   @MockitoBean private ListProjectsService listProjectsService;
 
@@ -193,6 +197,41 @@ class ProjectControllerWebMvcTest {
               assertThat(body.name()).isEqualTo("Cloud Garage");
             });
     verify(getProjectService).get(PROJECT_ID, OWNER_ID);
+  }
+
+  @Test
+  void getsProjectContext() {
+    given(getProjectContextService.get(PROJECT_ID, OWNER_ID))
+        .willReturn(
+            new ProjectContextResponse(
+                response("Cloud Garage", "Description", "monolith"),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of()));
+
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects/{projectId}/context", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatusOk()
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.project.id").isEqualTo(PROJECT_ID.toString());
+              assertThat(body).extractingPath("$.project.name").isEqualTo("Cloud Garage");
+              assertThat(body).extractingPath("$.project.description").isEqualTo("Description");
+              assertThat(body).extractingPath("$.project.architectureType").isEqualTo("monolith");
+              assertThat(body).extractingPath("$.repositories").isEqualTo(List.of());
+              assertThat(body).extractingPath("$.components").isEqualTo(List.of());
+              assertThat(body).extractingPath("$.relationships").isEqualTo(List.of());
+              assertThat(body).extractingPath("$.environments").isEqualTo(List.of());
+              assertThat(body).extractingPath("$.integrations").isEqualTo(List.of());
+              assertThat(body).extractingPath("$.databaseMetadata").isEqualTo(List.of());
+            });
+    verify(getProjectContextService).get(PROJECT_ID, OWNER_ID);
   }
 
   @Test

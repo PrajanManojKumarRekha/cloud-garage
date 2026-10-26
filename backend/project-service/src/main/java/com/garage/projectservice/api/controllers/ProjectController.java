@@ -1,11 +1,13 @@
 package com.garage.projectservice.api.controllers;
 
 import com.garage.projectservice.api.dto.PageResponse;
+import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.getproject.service.GetProjectService;
+import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.service.UpdateProjectService;
@@ -30,6 +32,7 @@ public class ProjectController {
 
   private final CreateProjectService createProjectService;
   private final GetProjectService getProjectService;
+  private final GetProjectContextService getProjectContextService;
   private final ListProjectsService listProjectsService;
   private final UpdateProjectService updateProjectService;
   private final DeleteProjectService deleteProjectService;
@@ -37,11 +40,13 @@ public class ProjectController {
   public ProjectController(
       CreateProjectService createProjectService,
       GetProjectService getProjectService,
+      GetProjectContextService getProjectContextService,
       ListProjectsService listProjectsService,
       UpdateProjectService updateProjectService,
       DeleteProjectService deleteProjectService) {
     this.createProjectService = createProjectService;
     this.getProjectService = getProjectService;
+    this.getProjectContextService = getProjectContextService;
     this.listProjectsService = listProjectsService;
     this.updateProjectService = updateProjectService;
     this.deleteProjectService = deleteProjectService;
@@ -58,6 +63,12 @@ public class ProjectController {
   @GetMapping(value = "/{projectId}", version = "1")
   ProjectResponse get(@PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
     return getProjectService.get(projectId, ownerUserId);
+  }
+
+  @GetMapping(value = "/{projectId}/context", version = "1")
+  ProjectContextResponse getContext(
+      @PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
+    return getProjectContextService.get(projectId, ownerUserId);
   }
 
   @GetMapping(version = "1")
