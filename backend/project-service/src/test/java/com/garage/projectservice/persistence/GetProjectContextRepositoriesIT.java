@@ -8,9 +8,11 @@ import com.garage.projectservice.domain.model.ComponentRelationship;
 import com.garage.projectservice.domain.model.Environment;
 import com.garage.projectservice.domain.model.Project;
 import com.garage.projectservice.domain.model.ProjectComponent;
+import com.garage.projectservice.domain.model.ProjectIntegration;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextIntegrationRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
 import com.garage.projectservice.support.PostgresTestContainer;
 import java.util.UUID;
@@ -33,6 +35,8 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
   @Autowired private GetProjectContextRelationshipRepository relationshipRepository;
 
   @Autowired private GetProjectContextEnvironmentRepository environmentRepository;
+
+  @Autowired private GetProjectContextIntegrationRepository integrationRepository;
 
   @Test
   void returnsRepositoriesForRequestedProjectOnly() {
@@ -99,6 +103,21 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
         .containsExactly(requested.getEnvironmentId());
   }
 
+  @Test
+  void returnsIntegrationsForRequestedProjectOnly() {
+    UUID ownerId = UUID.randomUUID();
+    Project project = persistProject(ownerId, "Requested");
+    Project otherProject = persistProject(ownerId, "Other");
+    ProjectIntegration requested =
+        persistIntegration(project.getProjectId(), "Requested integration");
+    persistIntegration(otherProject.getProjectId(), "Other integration");
+    entityManager.clear();
+
+    assertThat(integrationRepository.findAllByProjectId(project.getProjectId()))
+        .extracting(ProjectIntegration::getIntegrationId)
+        .containsExactly(requested.getIntegrationId());
+  }
+
   private Project persistProject(UUID ownerId, String name) {
     return entityManager.persistAndFlush(
         new Project(ownerId, name, "Description", ArchitectureType.MONOLITH));
@@ -123,5 +142,10 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
 
   private Environment persistEnvironment(UUID projectId, String name) {
     return entityManager.persistAndFlush(new Environment(projectId, name, "staging", "azure"));
+  }
+
+  private ProjectIntegration persistIntegration(UUID projectId, String name) {
+    return entityManager.persistAndFlush(
+        new ProjectIntegration(projectId, "logs", name, "garage-logs", "active"));
   }
 }

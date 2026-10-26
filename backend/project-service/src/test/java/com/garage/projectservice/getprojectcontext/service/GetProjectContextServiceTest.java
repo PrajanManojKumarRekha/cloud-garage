@@ -11,10 +11,12 @@ import com.garage.projectservice.domain.model.CodeRepository;
 import com.garage.projectservice.domain.model.ComponentRelationship;
 import com.garage.projectservice.domain.model.Environment;
 import com.garage.projectservice.domain.model.ProjectComponent;
+import com.garage.projectservice.domain.model.ProjectIntegration;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextIntegrationRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.Optional;
@@ -38,6 +40,8 @@ class GetProjectContextServiceTest {
   @Mock private GetProjectContextRelationshipRepository relationshipRepository;
 
   @Mock private GetProjectContextEnvironmentRepository environmentRepository;
+
+  @Mock private GetProjectContextIntegrationRepository integrationRepository;
 
   @InjectMocks private GetProjectContextService service;
 
@@ -212,6 +216,39 @@ class GetProjectContextServiceTest {
   }
 
   @Test
+  void returnsOwnedProjectContextWithIntegrations() {
+    UUID projectId = UUID.randomUUID();
+    UUID ownerUserId = UUID.randomUUID();
+    ProjectIntegration integration =
+        new ProjectIntegration(projectId, "logs", "grafana", "garage-logs", "active");
+    UUID integrationId = UUID.randomUUID();
+    ReflectionTestUtils.setField(integration, "integrationId", integrationId);
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
+        .willReturn(Optional.of(project(projectId)));
+    given(codeRepositoryRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(componentRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(relationshipRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(environmentRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(integrationRepository.findAllByProjectId(projectId))
+        .willReturn(java.util.List.of(integration));
+
+    var response = service.get(projectId, ownerUserId);
+
+    assertThat(response.integrations())
+        .singleElement()
+        .satisfies(
+            actual -> {
+              assertThat(actual.id()).isEqualTo(integrationId);
+              assertThat(actual.integrationType()).isEqualTo("logs");
+              assertThat(actual.provider()).isEqualTo("grafana");
+              assertThat(actual.externalResourceId()).isEqualTo("garage-logs");
+              assertThat(actual.status()).isEqualTo("active");
+            });
+    assertThat(response.databaseMetadata()).isEmpty();
+    verify(integrationRepository).findAllByProjectId(projectId);
+  }
+
+  @Test
   void throwsWhenProjectDoesNotExistOrBelongToOwner() {
     UUID projectId = UUID.randomUUID();
     UUID ownerUserId = UUID.randomUUID();
@@ -226,5 +263,6 @@ class GetProjectContextServiceTest {
     verify(componentRepository, never()).findAllByProjectId(projectId);
     verify(relationshipRepository, never()).findAllByProjectId(projectId);
     verify(environmentRepository, never()).findAllByProjectId(projectId);
+    verify(integrationRepository, never()).findAllByProjectId(projectId);
   }
 }
