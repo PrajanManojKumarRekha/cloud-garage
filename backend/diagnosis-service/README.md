@@ -446,9 +446,9 @@ estimated gain, and nothing here tests which is best, only that the plan is vali
 
 The [storage design](docs/data-model.md) maps diagnosis inputs, findings, results,
 and background job records to database tables. Diagnosis/job tables are in the
-first migration; confirmed spec storage is in `0002_locked_specs`. Finding,
-experiment, and result storage are planned next; completed result retrieval is
-not implemented yet.
+first migration; confirmed spec storage is in `0002_locked_specs`, and ranked
+findings are in `0003_recommendations`. Experiment and result storage are planned
+next; completed result retrieval is not implemented yet.
 
 The agreed status for a successfully finished diagnosis is `COMPLETED`, replacing
 the earlier `COMPLETE` spelling. Proposed diagnosis statuses are `SPEC_DRAFT`,
@@ -524,6 +524,45 @@ object-shaped payload, and hash format, but full spec/hash agreement requires
 the storage helper. Callers must check diagnosis ownership before using these
 internal helpers. These functions do not generate or confirm specs for users.
 
+### Recommendation storage
+
+`0003_recommendations` stores each finding by `(diagnosis_id, rank)`; ranks are
+1 through 5, following the existing contract. Each row keeps the complete
+recommendation JSON and extracted `bottleneck_type`/`component_id` for history
+lookups. Database checks require those fields and the rank to match the payload.
+Component UUID letter case is preserved in the payload; the extracted UUID is
+normalized. The bottleneck pair is deliberately not unique: several fixes can
+address the same problem in one component. Later history must also restrict
+comparisons to the same project and equal locked-spec hashes.
+
+`app/storage/recommendations.py` provides:
+
+- `save_recommendations(session, diagnosis_id, raw, project, spec_hash=...)`:
+  requires a saved locked spec and its matching source hash. Pass
+  `{"recommendations": result.recommendations}` and `result.spec_hash` from the
+  generator's `RecommendationResult`, plus the project's `ProjectContext`.
+  It reuses SCRUM-99 validation for all five ranks, known project components,
+  measured metrics, and synergy/conflict rules, and copies caller-owned input.
+- `get_recommendations(session, diagnosis_id)`: returns the complete contract
+  wrapper in rank order, or `None` if nothing is saved. Returned data is copied.
+  The read checks its schema and refuses a partial malformed list; full
+  project/metric validation happens on save using the supplied context.
+
+The save helper rejects a second list rather than replacing existing records.
+It locks the parent spec row while saving so cooperating writers serialize, and
+uses a savepoint (a smaller rollback boundary inside the caller's transaction)
+to undo the entire list if insertion fails. It does not commit; the caller must
+finish or roll back its outer transaction, releasing the lock. SQLAlchemy
+flushes earlier pending work before starting a savepoint. No LLM calls or
+diagnosis-status changes occur.
+
+Callers must check diagnosis ownership and supply context for that diagnosis's
+actual project; `ProjectContext` does not currently contain a project ID. Raw SQL
+is constrained by parent/spec references, rank uniqueness and lookup-field
+agreement, but complete-list counts and project/metric validation are enforced
+by the save helper. No replacement/edit/delete helper is exposed; direct
+administrative updates/deletes are not prohibited by this increment.
+
 ### Isolated PostgreSQL storage tests
 
 The regular suite skips storage integration tests unless
@@ -558,6 +597,12 @@ the existing Google SDK warning. Checks include spec round-trip through a new
 session, invalid hash/spec/time rejection, update rejection through SQL and ORM,
 transaction rollback, and upgrade from the first migration preserving diagnosis
 and job records. Shared recommendation code is included in this full-suite run.
+
+Recommendation-storage verification (2026-10-26): full suite **402 passed**, with
+the existing Google SDK warning. Tests cover complete-list retrieval, invalid
+inputs and source hash, duplicate save rejection, lookup-field consistency,
+partial-insert rollback, outer rollback, and migration upgrade preserving old
+diagnosis/spec records. No real LLM calls or production database checks were run.
 
 ## Tests
 

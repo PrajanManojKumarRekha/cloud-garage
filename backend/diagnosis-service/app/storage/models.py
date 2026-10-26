@@ -46,6 +46,9 @@ class Diagnosis(Base):
     locked_spec: Mapped["LockedSpecRecord | None"] = relationship(
         back_populates="diagnosis", passive_deletes="all",
     )
+    recommendations: Mapped[list["RecommendationRecord"]] = relationship(
+        back_populates="diagnosis", passive_deletes="all", order_by="RecommendationRecord.rank",
+    )
 
 
 class DiagnosisJob(Base):
@@ -105,3 +108,41 @@ class LockedSpecRecord(Base):
     spec_hash: Mapped[str] = mapped_column(String(71))
     locked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     diagnosis: Mapped[Diagnosis] = relationship(back_populates="locked_spec")
+
+
+class RecommendationRecord(Base):
+    """A ranked finding plus indexed history fields matching its full payload."""
+
+    __tablename__ = "recommendations"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id"], ["locked_specs.diagnosis_id"],
+                             name="fk_recommendations_locked_spec", ondelete="RESTRICT"),
+        CheckConstraint("rank BETWEEN 1 AND 5", name="ck_recommendations_rank"),
+        CheckConstraint("jsonb_typeof(payload) = 'object'", name="ck_recommendations_payload_object"),
+        CheckConstraint("payload ? 'rank' AND payload->'rank' = to_jsonb(rank)", name="ck_recommendations_payload_rank"),
+        CheckConstraint(
+            "(payload #> '{bottleneck,type}') IS NOT NULL AND "
+            "payload #> '{bottleneck,type}' = to_jsonb(bottleneck_type)",
+            name="ck_recommendations_payload_type",
+        ),
+        CheckConstraint(
+            "(payload #>> '{bottleneck,componentId}') IS NOT NULL AND "
+            "lower(payload #>> '{bottleneck,componentId}') = component_id::text",
+            name="ck_recommendations_payload_component",
+        ),
+        CheckConstraint(
+            "bottleneck_type IN ('database','cpu','memory','network','diskIo','concurrency','externalDependency','other')",
+            name="ck_recommendations_bottleneck_type",
+        ),
+        Index("ix_recommendations_bottleneck", "bottleneck_type", "component_id"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_recommendations_diagnosis", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    rank: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSONB)
+    bottleneck_type: Mapped[str] = mapped_column(String(30))
+    component_id: Mapped[UUID] = mapped_column(Uuid)
+    diagnosis: Mapped[Diagnosis] = relationship(back_populates="recommendations")

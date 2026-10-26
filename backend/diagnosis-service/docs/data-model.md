@@ -1,17 +1,19 @@
 # Diagnosis storage design (SCRUM-31)
 
-Status: diagnosis/job storage and locked-spec storage implemented.
-Recommendation and experiment/result storage remain proposals.
+Status: diagnosis/job, locked-spec, and recommendation storage implemented.
+Experiment/result storage remains a proposal.
 Kripa approved PostgreSQL, SQLAlchemy, Alembic, multiple jobs with at most one
 active job per diagnosis, retries retaining the job ID, and retry_limit counting
 additional attempts (2026-10-26). Diagnosis completion is `COMPLETED`.
 
 Current files: `app/storage/models.py`, `app/storage/database.py`, and migration
 `0001_diagnosis_and_jobs`, plus `app/storage/specs.py` and `0002_locked_specs`.
-They implement `diagnoses`, `diagnosis_jobs`, and `locked_specs`. Persistence is
-available through SQLAlchemy sessions; no HTTP or worker wiring has been added.
-Recommendations, variants, runs/metrics and result records remain for the next
-increments. Full SCRUM-31 acceptance is not complete yet.
+Recommendation storage adds `app/storage/recommendations.py` and
+`0003_recommendations`. The four tables are `diagnoses`, `diagnosis_jobs`,
+`locked_specs`, and `recommendations`. Persistence is available through SQLAlchemy
+sessions; no HTTP or worker wiring has been added. Variants, runs/metrics and
+result records remain for the next increments. Full SCRUM-31 acceptance is not
+complete yet.
 
 ## Purpose and boundaries
 
@@ -124,6 +126,22 @@ Identify each row by `(diagnosis_id, rank)`; rank is 1 through 5, matching the
 contract rather than introducing public recommendation IDs. Store the complete
 recommendation JSON plus `bottleneck_type` and `component_id` for history queries.
 These extracted values must agree with the JSON when written.
+
+Implemented by `RecommendationRecord` and migration `0003_recommendations`.
+Both the diagnosis and locked spec must exist. The save helper requires the
+generator's source spec hash to match the stored spec, then reuses SCRUM-99
+validation with the caller-supplied project context and saved measured metrics.
+It saves exactly five ranks together under a savepoint and rejects a second
+save; the caller controls the outer transaction. A parent-row lock serializes
+cooperating writers. No recommendation generation or status behavior is added.
+Reads return copied JSON in rank order and validate the list schema.
+
+Database constraints enforce references, rank bounds/uniqueness, and agreement
+between payload rank/bottleneck fields and extracted lookup columns. Complete
+list/project/metric rules are helper-level checks, not database-wide guarantees
+for administrative SQL. The context has no project ID; callers must supply it
+for the authorized diagnosis's project. Direct administrative edits/deletes
+are not blocked; no public modification helper exists.
 
 The stable bottleneck key is the pair `(bottleneck_type, component_id)`, for
 example `(database, component UUID)`. Several recommendations may address the
