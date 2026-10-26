@@ -11,7 +11,7 @@
 - Transcript coverage note: This report preserves the substantive SCRUM-81 student/AI exchange and records the implementation, failure-diagnosis, validation, and report-generation decisions visible in this working session.
 
 ## 1. Executive Summary
-The student used AI assistance to implement and validate SCRUM-81, adding `GET /api/v1/projects/{projectId}/context` to aggregate project, repository, component, relationship, environment, integration, and database metadata. The work followed repeated TDD RED/GREEN slices, established focused repository and DTO boundaries, and preserved aggregate-root ownership semantics. The student and AI investigated Testcontainers/Spring context caching, Maven Surefire versus Failsafe discovery, Spring API availability, and a Spotless/Checkstyle conflict rather than treating the first result as sufficient. Final evidence included 34 focused tests, 87 Surefire tests, 29 Failsafe tests with one existing skip, successful package validation, and passing Spotless and Checkstyle.
+The student used AI assistance to implement and validate SCRUM-81, adding `GET /api/v1/projects/{projectId}/context` to aggregate project, repository, component, relationship, environment, integration, and database metadata. The work followed repeated TDD RED/GREEN slices, established focused repository and DTO boundaries, and preserved aggregate-root ownership semantics. A local Failsafe success was challenged by a later Bitbucket failure: all six `GetProjectContextRepositoriesIT` tests hit stale Spring/Testcontainers context connections. The student and AI inspected the actual Spring annotation metadata, moved inherited context eviction to the shared PostgreSQL test base, and validated alphabetical and reverse-alphabetical Failsafe orderings. Final evidence included 34 focused tests, 87 Surefire tests, 29 Failsafe tests with one existing skip, successful package validation, and passing Spotless and Checkstyle.
 
 ## 2. Transcript
 
@@ -93,6 +93,18 @@ Generate the required SCRUM-81 AI development and curiosity report artifacts usi
 ### AI
 I inspected the paired report and grade conventions, loaded the report and grading skills, and created the SCRUM-81 report pair under `docs/ai-dev-reports/` with the required metadata, transcript, evidence appendix, rubric sections, and CSV score row.
 
+### STUDENT
+After the branch ran in Bitbucket, the Project Service Failsafe step failed even though the local full Failsafe run had passed. The Bitbucket result was 29 tests with 0 failures, 6 errors, and 1 skipped; all six errors were in `GetProjectContextRepositoriesIT` and failed with `CannotCreateTransaction` because a cached Spring `ApplicationContext`/DataSource pointed at a stopped Testcontainers PostgreSQL mapped port. Do not assume the previous subclass-local `@DirtiesContext(AFTER_CLASS)` fix is robust; inspect the shared base, all subclasses, and the actual Spring annotation metadata.
+
+### AI
+The Bitbucket result showed that the subclass-local cleanup only changed which integration-test order passed. I inspected the Failsafe reports and the earlier `ProjectRepositoryIT` stale-port evidence, then inspected `PostgresTestContainer`, `GetProjectContextRepositoriesIT`, `ProjectRepositoryIT`, `DevCloudSchemaIT`, `ProjectApiIT`, and every subclass of the shared base. Using `javap` against the Spring Test API confirmed that `DirtiesContext` is `@Inherited` in the actual dependency version. The final fix moved `@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)` to `PostgresTestContainer` and removed the redundant annotation/import from `GetProjectContextRepositoriesIT`.
+
+### STUDENT
+Validate the robust fix rather than relying on one lucky class order. Run the exact CI-equivalent command, then verify Failsafe with alphabetical and reverse-alphabetical run orders. Also distinguish an attempted targeted command using `-DskipTests` from real evidence because that flag skipped the Failsafe tests.
+
+### AI
+The exact CI-equivalent command passed with Surefire at 87/87 and Failsafe at 29 tests, 0 failures, 0 errors, and 1 skipped. `GetProjectContextRepositoriesIT` passed 6/6, `ProjectRepositoryIT` passed 4/4, and `DevCloudSchemaIT` passed 2/2. Both `-Dfailsafe.runOrder=alphabetical` and `-Dfailsafe.runOrder=reversealphabetical` passed, providing deterministic order-robustness evidence. The `-DskipTests` targeted attempt was not counted as validation because it skipped the Failsafe tests and was rerun with the correct goals.
+
 ## 3. Error & Unexpected-Behavior Episodes (factual index, NOT graded)
 - Episode 1: Initial `/context` controller test failed because the endpoint did not exist during the intentional RED slice — see Transcript turn 1.
 - Episode 2: Component aggregation RED showed one mocked component but an empty response collection — see Transcript turn 5.
@@ -104,6 +116,7 @@ I inspected the paired report and grade conventions, loaded the report and gradi
 - Episode 8: Normal Maven test discovery omitted `*IT` classes, requiring CI/Failsafe discovery investigation — see Transcript turn 12.
 - Episode 9: The requested `BEFORE_AND_AFTER_CLASS` enum value was unavailable in the actual Spring version — see Transcript turn 14.
 - Episode 10: Spotless and Checkstyle disagreed about empty record-body formatting — see Transcript turn 16.
+- Episode 11: Bitbucket Failsafe failed all six `GetProjectContextRepositoriesIT` tests with `CannotCreateTransaction` because the subclass-local context cleanup remained order-dependent — see Transcript turn 19.
 
 ## 4. Evidence Appendix (best-effort)
 
@@ -117,8 +130,11 @@ I inspected the paired report and grade conventions, loaded the report and gradi
 | 6 | `.\mvnw.cmd '-Dtest=ProjectControllerWebMvcTest,GetProjectContextServiceTest,GetProjectContextRepositoriesIT' test` | Final focused SCRUM-81 suite: 34 tests, 0 failures, 0 errors. |
 | 7 | `.\mvnw.cmd test` | Normal Surefire suite: 87 tests, 0 failures, 0 errors; `*IT` classes were not included by normal discovery. |
 | 8 | Inspected `bitbucket-pipelines.yml`, `maven-service.sh`, and `project-service/pom.xml` | Confirmed CI explicitly runs Surefire plus `failsafe:integration-test` and `failsafe:verify`. |
-| 9 | `$env:SPRING_PROFILES_ACTIVE='dev-local'; .\mvnw.cmd -B '-Dspotless.check.skip=true' '-Dcheckstyle.skip=true' test failsafe:integration-test failsafe:verify` | CI-equivalent result: Surefire 87 passed; Failsafe 29 tests, 0 failures/errors, 1 skipped; context repositories 6/6; ProjectRepositoryIT 4/4; DevCloudSchemaIT 2/2. |
-| 10 | Inspected Spring `DirtiesContext.ClassMode` with `javap` after the requested enum failed | Confirmed `BEFORE_AND_AFTER_CLASS` was unavailable; valid `AFTER_CLASS` isolation was used. |
-| 11 | `.\mvnw.cmd -B spotless:check checkstyle:check` | Initially exposed eight DTO whitespace violations; after formatting, Spotless passed and Checkstyle reported zero violations. |
-| 12 | `.\mvnw.cmd -B -DskipTests package` | `BUILD SUCCESS`. |
-| 13 | `git diff --check` and `git status --short` | No whitespace errors; report artifacts and intended SCRUM-81 changes were tracked without a commit. |
+| 10 | Bitbucket Project Service Failsafe reports | Failed: 29 tests, 0 failures, 6 errors, 1 skipped; all six `GetProjectContextRepositoriesIT` errors were `CannotCreateTransaction` failures from a stale mapped-port DataSource. |
+| 11 | Inspected Spring `DirtiesContext` metadata with `javap` and all `PostgresTestContainer` subclasses | Confirmed `DirtiesContext` is `@Inherited`; moved `AFTER_CLASS` cleanup to the shared base and removed the subclass-local annotation. |
+| 12 | Attempted targeted validation with `-DskipTests` | Not valid evidence because the flag skipped Failsafe tests; the command was not counted as a pass and the correct Failsafe command was rerun. |
+| 13 | Exact CI-equivalent command after shared-base fix | Surefire 87 passed; Failsafe 29 tests, 0 failures/errors, 1 skipped; context repositories 6/6; ProjectRepositoryIT 4/4; DevCloudSchemaIT 2/2. |
+| 14 | Failsafe with `-Dfailsafe.runOrder=alphabetical` and `-Dfailsafe.runOrder=reversealphabetical` | Both deterministic orderings passed, confirming the shared cleanup is not dependent on one lucky class order. |
+| 15 | `.\mvnw.cmd -B spotless:check checkstyle:check` | Spotless clean and Checkstyle reported zero violations after the formatting-only DTO fix and import ordering correction. |
+| 16 | `.\mvnw.cmd -B -DskipTests package` | `BUILD SUCCESS`. |
+| 17 | `git diff --check` and `git status --short` | No whitespace errors; only the intended SCRUM-81 changes and report artifacts were tracked without a commit. |

@@ -2,7 +2,7 @@
 
 ## 1. Executive summary
 
-Mohit Ghimire used AI assistance to deliver SCRUM-81 through repeated TDD slices and to validate the endpoint through controller, service, persistence, Failsafe, lint, and package checks. The strongest evidence is the student's explicit attention to authorization boundaries, DTO exposure, database-query alternatives, Maven test discovery, Testcontainers lifecycle behavior, and tool disagreement. The report records several intentional RED failures and later refinements based on actual test output and API inspection.
+Mohit Ghimire used AI assistance to deliver SCRUM-81 through repeated TDD slices and to validate the endpoint through controller, service, persistence, Failsafe, lint, and package checks. The strongest evidence is the student's explicit attention to authorization boundaries, DTO exposure, database-query alternatives, Maven test discovery, Testcontainers lifecycle behavior, CI-versus-local evidence, and tool disagreement. The final report now records that Bitbucket disproved the sufficiency of the subclass-local context cleanup and that the fix was moved to the inherited shared test base after inspecting the actual Spring API.
 
 ## 2. Curiosity rubric
 
@@ -16,33 +16,33 @@ Mohit Ghimire used AI assistance to deliver SCRUM-81 through repeated TDD slices
 
 ### (ii) Challenge / skepticism — **3/3**
 
-**Evidence:** “The full Failsafe run fails because `ProjectRepositoryIT` reuses a cached DataSource pointing at a dead Testcontainers port.”
+**Evidence:** “The Bitbucket result was 29 tests with 0 failures, 6 errors, and 1 skipped; all six errors were in `GetProjectContextRepositoriesIT` and failed with `CannotCreateTransaction` because a cached Spring `ApplicationContext`/DataSource pointed at a stopped Testcontainers PostgreSQL mapped port.”
 
-**Depth justification:** The student distinguished a lifecycle/test-context failure from a SCRUM-81 repository defect, required the exact CI-equivalent command, and later verified the actual Spring API when the proposed enum constant was unavailable.
+**Depth justification:** The student challenged a local green result with real Bitbucket evidence, distinguished a lifecycle/test-context failure from a SCRUM-81 repository defect, and rejected the assumption that a subclass-local annotation was sufficient. The student then verified the actual Spring API and deterministic Failsafe orderings.
 
-**Ungraded event count:** 8 challenge/verification events.
+**Ungraded event count:** 10 challenge/verification events.
 
 ### (iii) Why / tradeoffs — **3/3**
 
-**Evidence:** “Use Option A: reuse already-loaded project components, filter exact migration-compatible database components, query tables by database component IDs ... Do NOT add a custom JOIN query by projectId.”
+**Evidence:** “The final fix moved `@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)` to `PostgresTestContainer` and removed the redundant annotation/import from `GetProjectContextRepositoriesIT`.”
 
-**Depth justification:** This explicitly compares two persistence-query designs and ties the chosen design to authorization flow, query count, schema shape, and empty-set behavior. The report also records the DTO-boundary, focused-repository, aggregate-root authorization, and provisional nested-DTO tradeoffs.
+**Depth justification:** The student compared subclass-local cleanup, shared-base cleanup, and a singleton-container redesign, while preserving per-class container semantics. The report also records the database-query, DTO-boundary, focused-repository, aggregate-root authorization, and provisional nested-DTO tradeoffs.
 
-**Ungraded event count:** 8 why/tradeoff events.
+**Ungraded event count:** 9 why/tradeoff events.
 
 ### (iv) Error-response behavior — **3/3**
 
-**Evidence:** “The requested enum constant was not available in the actual Spring Test API. Inspection showed only `BEFORE_CLASS`, `BEFORE_EACH_TEST_METHOD`, `AFTER_EACH_TEST_METHOD`, and `AFTER_CLASS`.”
+**Evidence:** “Bitbucket disproved the sufficiency of the subclass-local `@DirtiesContext(AFTER_CLASS)` fix, so the cleanup policy was moved to the shared `PostgresTestContainer` after verifying that `DirtiesContext` is `@Inherited`.”
 
-**Depth justification:** The student did not accept the requested fix blindly: the actual failure was investigated, the framework API was inspected, the unsupported option was rejected, and a valid scoped alternative was selected. The Spotless/Checkstyle conflict and stale Testcontainers DataSource were likewise diagnosed through reports and configuration rather than repeated guessing.
+**Depth justification:** The student did not treat local success as proof: CI failure reports challenged the first isolation fix, the stale-DataSource diagnosis was traced through prior reports, framework metadata and all subclasses were inspected, and the shared-base alternative was validated in both deterministic orderings. The invalid `-DskipTests` attempt was explicitly excluded from the evidence rather than counted as a successful test run.
 
-**Error episodes:** 10 (PROBED 10, ACCEPTED 0, LOOPED 0)
+**Error episodes:** 11 (PROBED 11, ACCEPTED 0, LOOPED 0)
 
-**Ungraded event count:** 10 error/unexpected-behavior episodes.
+**Ungraded event count:** 11 error/unexpected-behavior episodes.
 
 ## 3. Notes for the grader (neutral)
 
-Curiosity concentrated on aggregate authorization, API/persistence boundaries, incremental repository design, database metadata ownership paths, Testcontainers context lifecycle, Maven discovery, and formatter/linter compatibility. The student repeatedly requested bounded scope and observable evidence, including intentional RED results, exact CI-equivalent commands, and confirmation that no unrelated production behavior changed.
+Curiosity concentrated on aggregate authorization, API/persistence boundaries, incremental repository design, database metadata ownership paths, Testcontainers context lifecycle, CI-versus-local discrepancies, Maven discovery, deterministic test ordering, and formatter/linter compatibility. The student repeatedly requested bounded scope and observable evidence, including intentional RED results, exact CI-equivalent commands, challenge of the Bitbucket failure, and confirmation that no unrelated production behavior changed. The `-DskipTests` attempt is described as invalid evidence, not as a successful validation event.
 
 The report contains no optional self-context statement.
 
@@ -50,7 +50,7 @@ The report contains no optional self-context statement.
 
 - **Flattery/over-praise observed:** The AI used brief completion-oriented language such as “The intended RED is confirmed” and “All 33 focused tests pass,” but no material praise was used to replace evidence.
 - **AI caving to an incorrect student challenge:** No such instance is evidenced. When the requested `BEFORE_AND_AFTER_CLASS` enum was unavailable, the AI reported the incompatibility and used the valid `AFTER_CLASS` mode.
-- **AI holding its ground or correctly reversing under a correct challenge:** The AI preserved the requested scope boundaries, did not add endpoint-specific authorization, and revised the isolation implementation after inspecting the actual Spring API.
+- **AI holding its ground or correctly reversing under a correct challenge:** The AI preserved the requested scope boundaries, did not add endpoint-specific authorization, and revised the isolation implementation after Bitbucket evidence and inspection of the actual Spring API showed that subclass-local cleanup was insufficient.
 
 ## 5. Performativity (preliminary)
 
@@ -60,5 +60,5 @@ The questioning appears specific and substantive: it names exact endpoint contra
 
 ```csv
 student_id,student_name,assignment,dim_i,dim_ii,dim_iii,dim_iv,events_i,events_ii,events_iii,err_episodes,probed,accepted,looped,date
-kma204,Mohit Ghimire,SCRUM-81 — Expand Project Service API for Project Context,3,3,3,3,8,8,8,10,10,0,0,2026-10-26
+kma204,Mohit Ghimire,SCRUM-81 — Expand Project Service API for Project Context,3,3,3,3,9,10,9,11,11,0,0,2026-10-26
 ```
