@@ -9,4 +9,6 @@ public record ProjectContextResponse(
     List<ComponentRelationshipResponse> relationships,
     List<EnvironmentResponse> environments,
     List<IntegrationResponse> integrations,
-    List<DatabaseTableResponse> databaseMetadata) {}
+    List<DatabaseTableResponse> databaseMetadata) {
+  // No additional record members.
+}

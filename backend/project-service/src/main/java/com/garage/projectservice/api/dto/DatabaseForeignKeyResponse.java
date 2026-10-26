@@ -7,4 +7,6 @@ public record DatabaseForeignKeyResponse(
     List<String> columns,
     String referencedSchema,
     String referencedTable,
-    List<String> referencedColumns) {}
+    List<String> referencedColumns) {
+  // No additional record members.
+}
