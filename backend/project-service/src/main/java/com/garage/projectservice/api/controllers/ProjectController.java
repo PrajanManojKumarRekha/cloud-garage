@@ -4,8 +4,11 @@ import com.garage.projectservice.api.dto.PageResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectDetailsResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
+import com.garage.projectservice.api.dto.RepositoryResponse;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
+import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
+import com.garage.projectservice.createrepository.service.CreateProjectRepositoryService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
@@ -33,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProjectController {
 
   private final CreateProjectService createProjectService;
+  private final CreateProjectRepositoryService createProjectRepositoryService;
   private final GetProjectService getProjectService;
   private final GetProjectContextService getProjectContextService;
   private final GetProjectDetailsService getProjectDetailsService;
@@ -42,6 +46,7 @@ public class ProjectController {
 
   public ProjectController(
       CreateProjectService createProjectService,
+      CreateProjectRepositoryService createProjectRepositoryService,
       GetProjectService getProjectService,
       GetProjectContextService getProjectContextService,
       GetProjectDetailsService getProjectDetailsService,
@@ -49,6 +54,7 @@ public class ProjectController {
       UpdateProjectService updateProjectService,
       DeleteProjectService deleteProjectService) {
     this.createProjectService = createProjectService;
+    this.createProjectRepositoryService = createProjectRepositoryService;
     this.getProjectService = getProjectService;
     this.getProjectContextService = getProjectContextService;
     this.getProjectDetailsService = getProjectDetailsService;
@@ -63,6 +69,15 @@ public class ProjectController {
       @Valid @RequestBody CreateProjectRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(createProjectService.create(ownerUserId, request));
+  }
+
+  @PostMapping(value = "/{projectId}/repositories", version = "1")
+  ResponseEntity<RepositoryResponse> createRepository(
+      @PathVariable UUID projectId,
+      @RequestHeader("X-User-Id") UUID ownerUserId,
+      @Valid @RequestBody CreateRepositoryRequest request) {
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(createProjectRepositoryService.create(projectId, ownerUserId, request));
   }
 
   @GetMapping(value = "/{projectId}", version = "1")

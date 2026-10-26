@@ -2,6 +2,7 @@ package com.garage.projectservice.api.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -10,8 +11,11 @@ import com.garage.projectservice.api.dto.PageResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectDetailsResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
+import com.garage.projectservice.api.dto.RepositoryResponse;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
+import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
+import com.garage.projectservice.createrepository.service.CreateProjectRepositoryService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
@@ -45,6 +49,8 @@ class ProjectControllerWebMvcTest {
   @Autowired private MockMvcTester mvc;
 
   @MockitoBean private CreateProjectService createProjectService;
+
+  @MockitoBean private CreateProjectRepositoryService createProjectRepositoryService;
 
   @MockitoBean private GetProjectService getProjectService;
 
@@ -88,6 +94,160 @@ class ProjectControllerWebMvcTest {
         .create(org.mockito.ArgumentMatchers.eq(OWNER_ID), requestCaptor.capture());
     assertThat(requestCaptor.getValue().name()).isEqualTo("Cloud Garage");
     assertThat(requestCaptor.getValue().architectureType()).isEqualTo("microservices");
+  }
+
+  @Test
+  void createsRepository() {
+    given(createProjectRepositoryService.create(any(), any(), any()))
+        .willReturn(
+            new RepositoryResponse(
+                UUID.fromString("33333333-3333-3333-3333-333333333333"),
+                "API",
+                "https://github.com/garage/api",
+                "github",
+                "main"));
+
+    assertThat(
+            mvc.post()
+                .uri("/api/1/projects/{projectId}/repositories", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "name": " API ",
+                      "repositoryUrl": " https://github.com/garage/api ",
+                      "provider": " GITHUB ",
+                      "defaultBranch": " main "
+                    }
+                    """))
+        .hasStatus(HttpStatus.CREATED)
+        .hasContentTypeCompatibleWith(MediaType.APPLICATION_JSON)
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.id").isNotNull();
+              assertThat(body).extractingPath("$.name").isEqualTo("API");
+              assertThat(body)
+                  .extractingPath("$.repositoryUrl")
+                  .isEqualTo("https://github.com/garage/api");
+              assertThat(body).extractingPath("$.provider").isEqualTo("github");
+              assertThat(body).extractingPath("$.defaultBranch").isEqualTo("main");
+              assertThat(body).doesNotHavePath("$.accessToken");
+              assertThat(body).doesNotHavePath("$.refreshToken");
+            });
+
+    ArgumentCaptor<CreateRepositoryRequest> requestCaptor =
+        ArgumentCaptor.forClass(CreateRepositoryRequest.class);
+    verify(createProjectRepositoryService)
+        .create(
+            org.mockito.ArgumentMatchers.eq(PROJECT_ID),
+            org.mockito.ArgumentMatchers.eq(OWNER_ID),
+            requestCaptor.capture());
+    assertThat(requestCaptor.getValue().name()).isEqualTo("API");
+    assertThat(requestCaptor.getValue().repositoryUrl()).isEqualTo("https://github.com/garage/api");
+    assertThat(requestCaptor.getValue().provider()).isEqualTo("github");
+    assertThat(requestCaptor.getValue().defaultBranch()).isEqualTo("main");
+  }
+
+  @Test
+  void defaultsRepositoryBranchWhenOmitted() {
+    given(createProjectRepositoryService.create(any(), any(), any()))
+        .willReturn(
+            new RepositoryResponse(
+                UUID.fromString("33333333-3333-3333-3333-333333333333"),
+                "API",
+                "https://github.com/garage/api",
+                "github",
+                "main"));
+
+    assertThat(
+            mvc.post()
+                .uri("/api/1/projects/{projectId}/repositories", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "name": "API",
+                      "repositoryUrl": "https://github.com/garage/api",
+                      "provider": "github"
+                    }
+                    """))
+        .hasStatus(HttpStatus.CREATED);
+
+    ArgumentCaptor<CreateRepositoryRequest> requestCaptor =
+        ArgumentCaptor.forClass(CreateRepositoryRequest.class);
+    verify(createProjectRepositoryService).create(any(), any(), requestCaptor.capture());
+    assertThat(requestCaptor.getValue().defaultBranch()).isEqualTo("main");
+  }
+
+  @Test
+  void rejectsInvalidRepositoryCreateRequests() {
+    assertRepositoryValidationFailure(
+        "{\"name\":\" \",\"repositoryUrl\":\"https://example.com\",\"provider\":\"github\"}",
+        "name");
+    assertRepositoryValidationFailure(
+        "{\"name\":\""
+            + "x".repeat(256)
+            + "\",\"repositoryUrl\":\"https://example.com\",\"provider\":\"github\"}",
+        "name");
+    assertRepositoryValidationFailure(
+        "{\"name\":\"API\",\"repositoryUrl\":\" \",\"provider\":\"github\"}", "repositoryUrl");
+    assertRepositoryValidationFailure(
+        "{\"name\":\"API\",\"repositoryUrl\":\"" + "x".repeat(2049) + "\",\"provider\":\"github\"}",
+        "repositoryUrl");
+    assertRepositoryValidationFailure(
+        "{\"name\":\"API\",\"repositoryUrl\":\"https://example.com\",\"provider\":\"azure\"}",
+        "provider");
+    assertRepositoryValidationFailure(
+        "{\"name\":\"API\",\"repositoryUrl\":\"https://example.com\",\"provider\":\"github\",\"defaultBranch\":\" \"}",
+        "defaultBranch");
+    assertRepositoryValidationFailure(
+        "{\"name\":\"API\",\"repositoryUrl\":\"https://example.com\",\"provider\":\"github\",\"defaultBranch\":\""
+            + "x".repeat(256)
+            + "\"}",
+        "defaultBranch");
+    verify(createProjectRepositoryService, never()).create(any(), any(), any());
+  }
+
+  @Test
+  void rejectsMalformedRepositoryOwnerAndProjectIds() {
+    assertMissingOwnerHeader(
+        mvc.post()
+            .uri("/api/1/projects/{projectId}/repositories", PROJECT_ID)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(validRepositoryCreateJson()));
+    assertInvalidHttpInput(
+        mvc.post()
+            .uri("/api/1/projects/{projectId}/repositories", PROJECT_ID)
+            .header("X-User-Id", "not-a-uuid")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(validRepositoryCreateJson()));
+    assertInvalidHttpInput(
+        mvc.post()
+            .uri("/api/1/projects/not-a-uuid/repositories")
+            .header("X-User-Id", OWNER_ID.toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(validRepositoryCreateJson()));
+    verify(createProjectRepositoryService, never()).create(any(), any(), any());
+  }
+
+  @Test
+  void mapsRepositoryProjectNotFound() {
+    given(createProjectRepositoryService.create(eq(PROJECT_ID), eq(OWNER_ID), any()))
+        .willThrow(new ProjectNotFoundException(PROJECT_ID));
+
+    assertThat(
+            mvc.post()
+                .uri("/api/1/projects/{projectId}/repositories", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validRepositoryCreateJson()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.detail")
+        .isEqualTo("Project " + PROJECT_ID + " was not found");
   }
 
   @Test
@@ -546,6 +706,32 @@ class ProjectControllerWebMvcTest {
           "architectureType": "monolith"
         }
         """;
+  }
+
+  private static String validRepositoryCreateJson() {
+    return """
+        {
+          "name": "API",
+          "repositoryUrl": "https://github.com/garage/api",
+          "provider": "github"
+        }
+        """;
+  }
+
+  private void assertRepositoryValidationFailure(String content, String field) {
+    assertThat(
+            mvc.post()
+                .uri("/api/1/projects/{projectId}/repositories", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(content))
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.title").isEqualTo("Validation failed");
+              assertThat(body).hasPath("$.errors." + field);
+            });
   }
 
   private void assertValidationFailure(String content) {
