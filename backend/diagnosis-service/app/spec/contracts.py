@@ -45,6 +45,12 @@ def load_metric_names(contracts_dir: Path | None = None) -> list[str]:
     return common["$defs"]["metric"]["enum"]
 
 
+def load_benchmark_spec_schema(contracts_dir: Path | None = None) -> dict:
+    """Return benchmark-spec.schema.json as a dict, for showing to the model."""
+    directory = check_contracts_dir(contracts_dir)
+    return json.loads((directory / BENCHMARK_SPEC_SCHEMA).read_text(encoding="utf-8"))
+
+
 def load_validator(schema_file: str, contracts_dir: Path | None = None) -> Draft202012Validator:
     """Build a validator for one contract whose relative $refs resolve to the sibling schema files."""
     directory = check_contracts_dir(contracts_dir)
