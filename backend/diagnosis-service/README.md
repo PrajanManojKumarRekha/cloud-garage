@@ -299,6 +299,22 @@ Errors from the model client are not caught and not retried.
   stop the current image from starting.
 - There is no endpoint for this yet.
 
+## Ranked recommendations (SCRUM-99, in progress)
+
+`app/recommendations` will ask the model for five ranked fixes for a project. So far it has the
+project types and the check for the model's reply: `validate_recommendation_list(raw, project)`
+returns every problem (an empty list means valid) as `SpecProblem(path, message)`, the same type
+the spec compiler uses. It checks the reply against `contracts/recommendation-list.schema.json`,
+then the rules that schema cannot express: each rank from 1 to 5 is used once, every `componentId`
+is a component of the project, and a recommendation's `synergiesWith` and `conflictsWith` neither
+include its own rank nor overlap. The model call, prompt and retry loop are not written yet.
+
+**The project context has no contract yet.** `ProjectContext` (the goal, a repo summary, `SourceFile`
+entries with a path and content, and `Component` entries with a UUID `id` and a `name`) is plain
+Python in `app/recommendations/context.py`. Nothing produces one yet, so there is no JSON schema for
+it. Add one under `contracts/` once we know what the sender can provide, and check what arrives
+against it before building a `ProjectContext`.
+
 ## Tests
 
 With the virtual environment active, from this service directory:
