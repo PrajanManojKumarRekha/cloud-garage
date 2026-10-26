@@ -8,8 +8,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.garage.projectservice.domain.model.CodeRepository;
+import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +28,8 @@ class GetProjectContextServiceTest {
   @Mock private GetProjectRepository repository;
 
   @Mock private GetProjectContextCodeRepository codeRepositoryRepository;
+
+  @Mock private GetProjectContextComponentRepository componentRepository;
 
   @InjectMocks private GetProjectContextService service;
 
@@ -92,6 +96,49 @@ class GetProjectContextServiceTest {
   }
 
   @Test
+  void returnsOwnedProjectContextWithComponents() {
+    UUID projectId = UUID.randomUUID();
+    UUID ownerUserId = UUID.randomUUID();
+    UUID repositoryId = UUID.randomUUID();
+    ProjectComponent component =
+        new ProjectComponent(
+            projectId,
+            repositoryId,
+            "Garage API",
+            "Project API",
+            "SERVICE",
+            "Java",
+            "services/api");
+    UUID componentId = UUID.randomUUID();
+    ReflectionTestUtils.setField(component, "componentId", componentId);
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
+        .willReturn(Optional.of(project(projectId)));
+    given(codeRepositoryRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(componentRepository.findAllByProjectId(projectId))
+        .willReturn(java.util.List.of(component));
+
+    var response = service.get(projectId, ownerUserId);
+
+    assertThat(response.components())
+        .singleElement()
+        .satisfies(
+            actual -> {
+              assertThat(actual.id()).isEqualTo(componentId);
+              assertThat(actual.repositoryId()).isEqualTo(repositoryId);
+              assertThat(actual.name()).isEqualTo("Garage API");
+              assertThat(actual.componentType()).isEqualTo("SERVICE");
+              assertThat(actual.description()).isEqualTo("Project API");
+              assertThat(actual.technology()).isEqualTo("Java");
+              assertThat(actual.sourcePath()).isEqualTo("services/api");
+            });
+    assertThat(response.relationships()).isEmpty();
+    assertThat(response.environments()).isEmpty();
+    assertThat(response.integrations()).isEmpty();
+    assertThat(response.databaseMetadata()).isEmpty();
+    verify(componentRepository).findAllByProjectId(projectId);
+  }
+
+  @Test
   void throwsWhenProjectDoesNotExistOrBelongToOwner() {
     UUID projectId = UUID.randomUUID();
     UUID ownerUserId = UUID.randomUUID();
@@ -103,5 +150,6 @@ class GetProjectContextServiceTest {
         .hasMessageContaining(projectId.toString());
     verify(repository).findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId);
     verify(codeRepositoryRepository, never()).findAllByProjectId(projectId);
+    verify(componentRepository, never()).findAllByProjectId(projectId);
   }
 }

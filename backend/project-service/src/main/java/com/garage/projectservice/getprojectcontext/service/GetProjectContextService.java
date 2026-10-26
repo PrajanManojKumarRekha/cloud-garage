@@ -1,9 +1,11 @@
 package com.garage.projectservice.getprojectcontext.service;
 
+import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.List;
 import java.util.UUID;
@@ -15,11 +17,15 @@ public class GetProjectContextService {
 
   private final GetProjectRepository repository;
   private final GetProjectContextCodeRepository codeRepositoryRepository;
+  private final GetProjectContextComponentRepository componentRepository;
 
   public GetProjectContextService(
-      GetProjectRepository repository, GetProjectContextCodeRepository codeRepositoryRepository) {
+      GetProjectRepository repository,
+      GetProjectContextCodeRepository codeRepositoryRepository,
+      GetProjectContextComponentRepository componentRepository) {
     this.repository = repository;
     this.codeRepositoryRepository = codeRepositoryRepository;
+    this.componentRepository = componentRepository;
   }
 
   @Transactional(readOnly = true)
@@ -33,7 +39,9 @@ public class GetProjectContextService {
         codeRepositoryRepository.findAllByProjectId(projectId).stream()
             .map(com.garage.projectservice.api.dto.RepositoryResponse::from)
             .toList(),
-        List.of(),
+        componentRepository.findAllByProjectId(projectId).stream()
+            .map(ProjectComponentResponse::from)
+            .toList(),
         List.of(),
         List.of(),
         List.of(),
