@@ -52,3 +52,19 @@ output "resource_group_name" {
   description = "Name of the Garage development resource group."
   value       = azurerm_resource_group.main.name
 }
+
+output "repo_credentials_key_vault_id" {
+  description = "Resource ID of the Key Vault that holds repository credentials."
+  value       = azurerm_key_vault.repo_credentials.id
+}
+
+output "repo_credentials_key_vault_name" {
+  description = "Name of the Key Vault that holds repository credentials."
+  value       = azurerm_key_vault.repo_credentials.name
+}
+
+output "repo_credentials_key_vault_uri" {
+  description = "URI project-service uses to reach the repository credentials vault."
+  value       = azurerm_key_vault.repo_credentials.vault_uri
+}
+

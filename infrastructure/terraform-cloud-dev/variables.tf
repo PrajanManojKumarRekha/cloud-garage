@@ -103,6 +103,12 @@ variable "redis_image" {
   nullable    = false
 }
 
+variable "repo_credentials_key_vault_name" {
+  description = "Name of the existing Key Vault that holds repository credentials."
+  type        = string
+  nullable    = false
+}
+
 variable "resource_group_name" {
   description = "Name of the existing resource group that holds the shared platform."
   type        = string

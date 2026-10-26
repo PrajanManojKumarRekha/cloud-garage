@@ -42,3 +42,7 @@ management:
           include: livenessState
         readiness:
           include: readinessState,db
+
+garage:
+  credentials:
+    store: in-memory
