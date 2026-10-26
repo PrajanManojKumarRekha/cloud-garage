@@ -448,8 +448,9 @@ The [storage design](docs/data-model.md) maps diagnosis inputs, findings, result
 and background job records to database tables. Diagnosis/job tables are in the
 first migration; confirmed spec storage is in `0002_locked_specs`, and ranked
 findings are in `0003_recommendations`. Experiment plans and their recommendation
-links are in `0004_variants`. Benchmark measurements and final result storage
-remain planned; completed result retrieval is not implemented yet.
+links are in `0004_variants`. Run evidence and measurements are in
+`0005_benchmark_runs`. Final result storage remains planned; completed result
+retrieval is not implemented yet.
 
 The agreed status for a successfully finished diagnosis is `COMPLETED`, replacing
 the earlier `COMPLETE` spelling. Proposed diagnosis statuses are `SPEC_DRAFT`,
@@ -595,6 +596,60 @@ baseline links. Complete-plan counts and conflict rules are helper-level checks;
 administrative SQL can create partial data, and direct edits/deletes are not
 blocked. No edit/delete helper is exposed. Benchmark run storage follows later.
 
+### Benchmark run and measurement storage
+
+Migration `0005_benchmark_runs` adds `benchmark_runs` (one attempt per diagnosis,
+variant and run number) and `benchmark_metrics` (named measurements for that run).
+Both tables preserve the diagnosis/variant connection. The internal
+`run_outcome='ok'` metric field is a database reference guard: it prevents
+measurement rows from belonging to an errored run. Correctness outcomes are
+stored on the run as JSON; calculated scores, averages, variance, and winners
+are not stored here.
+
+`app/storage/benchmarks.py` provides `save_benchmark_run(session, diagnosis_id, raw)`,
+`get_benchmark_run(session, diagnosis_id, variant_id, run_number)`, and
+`get_benchmark_runs(session, diagnosis_id)`. Reads reconstruct the existing
+BenchmarkResult contract. A missing individual run returns `None`; listing an
+investigation with no runs returns `[]`. Timestamps are normalized to UTC using
+PostgreSQL's microsecond timestamp precision; measurements keep contract units
+(milliseconds, requests per second, or error-rate fraction). Numeric database
+values are returned as ordinary JSON-compatible numbers.
+
+Saving requires a verified locked spec and a complete saved variant plan.
+It validates the shared contract, requested run count, nonnegative finite
+measurements, error rate in 0-1, end time not before start time, metric names
+from the spec, and exactly the correctness-check types/counts requested by its
+gate. It preserves reported pass/fail outcomes rather than computing the gate
+or a score. The contract permits a nonempty subset of the spec's metric names;
+this helper does not add an all-metrics requirement.
+
+The agreed seed rule is `run_seed = spec_seed + (run_number - 1)`; corresponding
+runs of every variant use identical seeds. For a spec seed of 42, runs 1, 2, 3
+must store 42, 43, 44. The actual producer still needs to use this agreed rule;
+storage tests do not establish generator compatibility or real reproducibility.
+Seed boundary verification covers integer spec seeds through `2**53 - 1`, the
+existing spec fingerprint code's safe integer boundary. Very large integral
+float seeds can change numeric representation during the locked-spec JSONB
+round-trip and fail fingerprint verification. Broader seed/serialization support
+is separate follow-up work; benchmark storage does not change the shared spec
+schema or repair that limitation.
+Sources are `simulated` this sprint. `ok` means measured, including runs whose
+correctness check failed; `errored` stores an error message without measurements
+or correctness results. Callers must sanitize error text before passing it in.
+
+The helper rejects duplicate runs instead of replacing evidence, locks the
+parent spec row while saving, and groups each run and its measurements under
+one savepoint. It flushes without committing or changing diagnosis/job status.
+Caller controls the outer transaction and authorization. No runner, scheduling,
+status-transition enforcement, or scoring engine is added.
+
+Database rules enforce identities, parent references, finite/nonnegative values,
+source/outcome fields, timestamp order, and no measurements for errored runs.
+Spec-dependent counts, seed formula, metric membership and correctness coverage
+are helper-level checks. An administrative raw-SQL ok run may have no metric rows;
+reads validate and reject such incomplete evidence. Direct edits/deletes are not
+blocked, and no edit/delete helper is exposed.
+
 ### Isolated PostgreSQL storage tests
 
 The regular suite skips storage integration tests unless
@@ -642,6 +697,12 @@ recommendations, four-variant/five-link retrieval, missing/duplicate rank and gr
 rejection, one-sided conflict rejection, invalid link rejection, second-save
 rejection, failed-insert rollback, and outer transaction rollback. No benchmark
 execution or production database checks were run.
+
+Benchmark-storage verification (2026-10-26): full suite **471 passed** against
+fresh PostgreSQL 17, with the existing Google SDK warning. Includes run/metric
+retrieval, seed boundaries, invalid evidence rejection, database constraints,
+atomic rollback, and migration upgrade preserving variant plans. No benchmark
+execution, live LLM calls, or production database checks were run.
 
 ## Tests
 

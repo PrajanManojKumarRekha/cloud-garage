@@ -1,7 +1,7 @@
 # Diagnosis storage design (SCRUM-31)
 
-Status: diagnosis/job, locked-spec, recommendation, and variant plan storage implemented.
-Benchmark run/metric and final-result storage remain proposals.
+Status: diagnosis/job, locked-spec, recommendation, variant plan, and benchmark
+run/metric storage implemented. Final-result storage remains a proposal.
 Kripa approved PostgreSQL, SQLAlchemy, Alembic, multiple jobs with at most one
 active job per diagnosis, retries retaining the job ID, and retry_limit counting
 additional attempts (2026-10-26). Diagnosis completion is `COMPLETED`.
@@ -12,9 +12,10 @@ Recommendation storage adds `app/storage/recommendations.py` and
 `0003_recommendations`. The first four tables are `diagnoses`, `diagnosis_jobs`,
 `locked_specs`, and `recommendations`, extended by `app/storage/variants.py` and
 `0004_variants` with `variants`/`variant_recommendations`. Persistence is available
-through SQLAlchemy sessions; no HTTP or worker wiring has been added. Runs/metrics
-and final result records remain for the next increments. Full SCRUM-31 acceptance
-is not complete yet.
+through SQLAlchemy sessions; `app/storage/benchmarks.py` and `0005_benchmark_runs`
+add `benchmark_runs`/`benchmark_metrics`. No HTTP or worker wiring has been added.
+Final result records remain for the next increment. Full SCRUM-31 acceptance is
+not complete yet.
 
 ## Purpose and boundaries
 
@@ -184,6 +185,29 @@ requests per second, error rate as a fraction from 0 to 1. Metric names follow
 `common.schema.json`. Reads reconstruct the BenchmarkResult contract from the
 run and its metric rows. Medians, variance, scores, and winners belong in the
 final result, not individual measured runs.
+
+Implemented by BenchmarkRunRecord and BenchmarkMetricRecord, with save/read
+helpers reconstructing the shared BenchmarkResult contract. Per-run saves are
+atomic under a savepoint and reject duplicates. They require the complete plan,
+verify the saved spec, and validate run count, metric membership, correctness
+check types/counts, finite measurements, error-rate bounds and timestamp order.
+The seed rule approved by Kripa is spec_seed + run_number - 1, independent of
+variant. Generator alignment still needs confirmation; no runner is added.
+
+Run seeds use integer-valued PostgreSQL numeric storage, avoiding a 64-bit limit
+not present in the shared contract; measurements also use numeric storage.
+The locked-spec fingerprint path has a separate numeric round-trip limitation:
+very large integral float seeds can become out-of-domain integers after JSONB
+retrieval. Tests cover the existing supported integer boundary `2**53 - 1`;
+larger-seed serialization/hash compatibility is deferred follow-up work, not a
+new restriction in the shared contract.
+A metric's internal constant run_outcome='ok', included in
+its parent reference, prohibits attaching metrics to errored runs. Admin writes
+can bypass spec-dependent helper checks and omit metrics on an ok run; reads
+validate reconstructed evidence. No edit/delete helper or status behavior is
+introduced. Reported correctness pass/fail is preserved, not recomputed. UTC
+timestamps use PostgreSQL microsecond precision. Full JSON strings may normalize
+equivalent timestamp/number spellings when read back.
 
 ### diagnosis_results
 

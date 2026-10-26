@@ -1,11 +1,12 @@
 """Persistent investigation and execution records (SCRUM-31 storage step 2)."""
 
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
     CheckConstraint, DateTime, FetchedValue, ForeignKey, ForeignKeyConstraint, Index,
-    Integer, String, Text, UniqueConstraint, Uuid, text,
+    Integer, Numeric, String, Text, UniqueConstraint, Uuid, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -169,6 +170,9 @@ class VariantRecord(Base):
     recommendation_links: Mapped[list["VariantRecommendationRecord"]] = relationship(
         back_populates="variant", passive_deletes="all", order_by="VariantRecommendationRecord.rank",
     )
+    benchmark_runs: Mapped[list["BenchmarkRunRecord"]] = relationship(
+        back_populates="variant", passive_deletes="all", order_by="BenchmarkRunRecord.run_number",
+    )
 
 
 class VariantRecommendationRecord(Base):
@@ -189,3 +193,65 @@ class VariantRecommendationRecord(Base):
     rank: Mapped[int] = mapped_column(Integer, primary_key=True)
     variant_id: Mapped[str] = mapped_column(String(20))
     variant: Mapped[VariantRecord] = relationship(back_populates="recommendation_links")
+
+
+class BenchmarkRunRecord(Base):
+    """One measured or errored run; computed summaries belong in final results."""
+
+    __tablename__ = "benchmark_runs"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id", "variant_id"], ["variants.diagnosis_id", "variants.variant_id"],
+                            name="fk_benchmark_runs_variant", ondelete="RESTRICT"),
+        UniqueConstraint("diagnosis_id", "variant_id", "run_number", "outcome", name="uq_benchmark_runs_outcome"),
+        CheckConstraint("run_number BETWEEN 1 AND 5", name="ck_benchmark_runs_number"),
+        CheckConstraint("seed >= 0 AND seed = trunc(seed) AND seed < 'Infinity'::numeric", name="ck_benchmark_runs_seed"),
+        CheckConstraint("source = 'simulated'", name="ck_benchmark_runs_source"),
+        CheckConstraint("outcome IN ('ok','errored')", name="ck_benchmark_runs_outcome"),
+        CheckConstraint("finished_at >= started_at", name="ck_benchmark_runs_time_order"),
+        CheckConstraint(
+            "CASE WHEN outcome = 'ok' THEN error_message IS NULL AND correctness IS NOT NULL AND "
+            "CASE WHEN jsonb_typeof(correctness) = 'array' THEN jsonb_array_length(correctness) > 0 ELSE FALSE END "
+            "ELSE correctness IS NULL AND error_message IS NOT NULL AND length(error_message) BETWEEN 1 AND 2000 END",
+            name="ck_benchmark_runs_evidence",
+        ),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    variant_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    run_number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    seed: Mapped[Decimal] = mapped_column(Numeric)
+    source: Mapped[str] = mapped_column(String(20))
+    outcome: Mapped[str] = mapped_column(String(10))
+    error_message: Mapped[str | None] = mapped_column(Text)
+    correctness: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    variant: Mapped[VariantRecord] = relationship(back_populates="benchmark_runs")
+    metrics: Mapped[list["BenchmarkMetricRecord"]] = relationship(
+        back_populates="run", passive_deletes="all", order_by="BenchmarkMetricRecord.metric_name",
+    )
+
+
+class BenchmarkMetricRecord(Base):
+    """One finite measurement, linked only to a run with outcome ok."""
+
+    __tablename__ = "benchmark_metrics"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["diagnosis_id", "variant_id", "run_number", "run_outcome"],
+            ["benchmark_runs.diagnosis_id", "benchmark_runs.variant_id", "benchmark_runs.run_number", "benchmark_runs.outcome"],
+            name="fk_benchmark_metrics_ok_run", ondelete="RESTRICT",
+        ),
+        CheckConstraint("run_outcome = 'ok'", name="ck_benchmark_metrics_ok_run"),
+        CheckConstraint("metric_name IN ('latencyP50','latencyP95','latencyP99','throughput','errorRate')", name="ck_benchmark_metrics_name"),
+        CheckConstraint("value >= 0 AND value < 'Infinity'::numeric", name="ck_benchmark_metrics_finite_value"),
+        CheckConstraint("metric_name <> 'errorRate' OR value <= 1", name="ck_benchmark_metrics_error_rate"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    variant_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    run_number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    metric_name: Mapped[str] = mapped_column(String(20), primary_key=True)
+    run_outcome: Mapped[str] = mapped_column(String(10), server_default="ok")
+    value: Mapped[Decimal] = mapped_column(Numeric)
+    run: Mapped[BenchmarkRunRecord] = relationship(back_populates="metrics")
