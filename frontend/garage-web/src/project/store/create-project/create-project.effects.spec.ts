@@ -147,7 +147,8 @@ describe('CreateProjectEffects', () => {
     actions$.next(createProjectActions.createRequested({ draft }));
     await expect(result).resolves.toEqual(
       createProjectActions.createFailed({
-        error: 'Could not confirm project creation. Check Projects before retrying to avoid a duplicate.',
+        error:
+          'Could not confirm project creation. Check Projects before retrying to avoid a duplicate.',
       }),
     );
   });

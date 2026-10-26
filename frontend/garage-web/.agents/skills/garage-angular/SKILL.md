@@ -32,6 +32,7 @@ Application-wide infrastructure belongs in:
 src/app/core/
 
 Examples:
+
 - authentication
 - HTTP interceptors
 - application-wide services
@@ -49,7 +50,7 @@ Structure:
 
 shared/
 ├── components/
-│   └── ui/
+│ └── ui/
 ├── utils/
 └── types/
 
@@ -156,9 +157,9 @@ Frontend components should not directly implement backend communication.
 Preferred flow:
 
 Component
-  -> Service
-  -> HTTP Client
-  -> Garage API Gateway
+-> Service
+-> HTTP Client
+-> Garage API Gateway
 
 Keep API concerns separated from presentation concerns.
 
