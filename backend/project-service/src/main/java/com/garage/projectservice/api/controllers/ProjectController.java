@@ -18,6 +18,8 @@ import com.garage.projectservice.listprojectrepositories.service.ListProjectRepo
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.service.UpdateProjectService;
+import com.garage.projectservice.updaterepository.dto.UpdateRepositoryRequest;
+import com.garage.projectservice.updaterepository.service.UpdateProjectRepositoryService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -47,6 +49,7 @@ public class ProjectController {
   private final GetProjectDetailsService getProjectDetailsService;
   private final ListProjectsService listProjectsService;
   private final UpdateProjectService updateProjectService;
+  private final UpdateProjectRepositoryService updateProjectRepositoryService;
   private final DeleteProjectService deleteProjectService;
 
   public ProjectController(
@@ -59,6 +62,7 @@ public class ProjectController {
       GetProjectDetailsService getProjectDetailsService,
       ListProjectsService listProjectsService,
       UpdateProjectService updateProjectService,
+      UpdateProjectRepositoryService updateProjectRepositoryService,
       DeleteProjectService deleteProjectService) {
     this.createProjectService = createProjectService;
     this.createProjectRepositoryService = createProjectRepositoryService;
@@ -69,6 +73,7 @@ public class ProjectController {
     this.getProjectDetailsService = getProjectDetailsService;
     this.listProjectsService = listProjectsService;
     this.updateProjectService = updateProjectService;
+    this.updateProjectRepositoryService = updateProjectRepositoryService;
     this.deleteProjectService = deleteProjectService;
   }
 
@@ -142,5 +147,14 @@ public class ProjectController {
       @PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
     deleteProjectService.delete(projectId, ownerUserId);
     return ResponseEntity.noContent().build();
+  }
+
+  @PatchMapping(value = "/{projectId}/repositories/{repositoryId}", version = "1")
+  RepositoryResponse updateRepository(
+      @PathVariable UUID projectId,
+      @PathVariable UUID repositoryId,
+      @RequestHeader("X-User-Id") UUID ownerUserId,
+      @Valid @RequestBody UpdateRepositoryRequest request) {
+    return updateProjectRepositoryService.update(projectId, repositoryId, ownerUserId, request);
   }
 }

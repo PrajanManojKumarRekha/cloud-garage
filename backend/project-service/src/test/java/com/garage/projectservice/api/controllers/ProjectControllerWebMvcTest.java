@@ -28,6 +28,8 @@ import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.service.UpdateProjectService;
+import com.garage.projectservice.updaterepository.dto.UpdateRepositoryRequest;
+import com.garage.projectservice.updaterepository.service.UpdateProjectRepositoryService;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -68,6 +70,8 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private ListProjectsService listProjectsService;
 
   @MockitoBean private UpdateProjectService updateProjectService;
+
+  @MockitoBean private UpdateProjectRepositoryService updateProjectRepositoryService;
 
   @MockitoBean private DeleteProjectService deleteProjectService;
 
@@ -728,6 +732,140 @@ class ProjectControllerWebMvcTest {
   }
 
   @Test
+  void patchesRepositoryAndPreservesProvider() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    given(
+            updateProjectRepositoryService.update(
+                eq(PROJECT_ID), eq(repositoryId), eq(OWNER_ID), any()))
+        .willReturn(
+            new RepositoryResponse(
+                repositoryId, "Renamed API", "https://github.com/garage/api", "github", "main"));
+
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    repositoryId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\" Renamed API \"}"))
+        .hasStatusOk()
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.name").isEqualTo("Renamed API");
+              assertThat(body).extractingPath("$.provider").isEqualTo("github");
+              assertThat(body).doesNotHavePath("$.accessToken");
+              assertThat(body).doesNotHavePath("$.refreshToken");
+            });
+
+    ArgumentCaptor<UpdateRepositoryRequest> requestCaptor =
+        ArgumentCaptor.forClass(UpdateRepositoryRequest.class);
+    verify(updateProjectRepositoryService)
+        .update(eq(PROJECT_ID), eq(repositoryId), eq(OWNER_ID), requestCaptor.capture());
+    assertThat(requestCaptor.getValue().isNamePresent()).isTrue();
+    assertThat(requestCaptor.getValue().getName()).isEqualTo("Renamed API");
+    assertThat(requestCaptor.getValue().isRepositoryUrlPresent()).isFalse();
+    assertThat(requestCaptor.getValue().isDefaultBranchPresent()).isFalse();
+  }
+
+  @Test
+  void rejectsInvalidRepositoryPatchBodies() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    assertRepositoryPatchValidationFailure(repositoryId, "{}");
+    assertRepositoryPatchValidationFailure(repositoryId, "{\"name\":null}");
+    assertRepositoryPatchValidationFailure(repositoryId, "{\"name\":\" \"}");
+    assertRepositoryPatchValidationFailure(repositoryId, "{\"name\":\"" + "x".repeat(256) + "\"}");
+    assertRepositoryPatchValidationFailure(repositoryId, "{\"repositoryUrl\":\" \"}");
+    assertRepositoryPatchValidationFailure(
+        repositoryId, "{\"repositoryUrl\":\"" + "x".repeat(2049) + "\"}");
+    assertRepositoryPatchValidationFailure(repositoryId, "{\"defaultBranch\":\" \"}");
+    assertRepositoryPatchValidationFailure(
+        repositoryId, "{\"defaultBranch\":\"" + "x".repeat(256) + "\"}");
+    assertBadRequest(
+        mvc.patch()
+            .uri(
+                "/api/1/projects/{projectId}/repositories/{repositoryId}", PROJECT_ID, repositoryId)
+            .header("X-User-Id", OWNER_ID.toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"provider\":\"gitlab\"}"));
+    verify(updateProjectRepositoryService, never()).update(any(), any(), any(), any());
+  }
+
+  @Test
+  void rejectsMalformedRepositoryPatchInputs() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    assertMissingOwnerHeader(
+        mvc.patch()
+            .uri(
+                "/api/1/projects/{projectId}/repositories/{repositoryId}", PROJECT_ID, repositoryId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Renamed\"}"));
+    assertInvalidHttpInput(
+        mvc.patch()
+            .uri(
+                "/api/1/projects/{projectId}/repositories/{repositoryId}", PROJECT_ID, repositoryId)
+            .header("X-User-Id", "not-a-uuid")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Renamed\"}"));
+    assertInvalidHttpInput(
+        mvc.patch()
+            .uri("/api/1/projects/not-a-uuid/repositories/{repositoryId}", repositoryId)
+            .header("X-User-Id", OWNER_ID.toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Renamed\"}"));
+    assertInvalidHttpInput(
+        mvc.patch()
+            .uri("/api/1/projects/{projectId}/repositories/not-a-uuid", PROJECT_ID)
+            .header("X-User-Id", OWNER_ID.toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Renamed\"}"));
+    verify(updateProjectRepositoryService, never()).update(any(), any(), any(), any());
+  }
+
+  @Test
+  void mapsRepositoryPatchNotFoundErrors() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    given(
+            updateProjectRepositoryService.update(
+                eq(PROJECT_ID), eq(repositoryId), eq(OWNER_ID), any()))
+        .willThrow(new ProjectNotFoundException(PROJECT_ID));
+
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    repositoryId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Renamed\"}"))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Project not found");
+
+    given(
+            updateProjectRepositoryService.update(
+                eq(PROJECT_ID), eq(repositoryId), eq(OWNER_ID), any()))
+        .willThrow(new RepositoryNotFoundException(repositoryId));
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    repositoryId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Renamed\"}"))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Repository not found");
+  }
+
+  @Test
   void rejectsInvalidPatchBodies() {
     assertValidationFailure("{}");
     assertValidationFailure("{\"name\":null}");
@@ -868,6 +1006,22 @@ class ProjectControllerWebMvcTest {
               assertThat(body).extractingPath("$.title").isEqualTo("Validation failed");
               assertThat(body).hasPath("$.errors." + field);
             });
+  }
+
+  private void assertRepositoryPatchValidationFailure(UUID repositoryId, String content) {
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    repositoryId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(content))
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Validation failed");
   }
 
   private void assertValidationFailure(String content) {
