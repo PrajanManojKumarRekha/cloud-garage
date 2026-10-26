@@ -45,10 +45,15 @@ def load_metric_names(contracts_dir: Path | None = None) -> list[str]:
     return common["$defs"]["metric"]["enum"]
 
 
-def load_benchmark_spec_validator(contracts_dir: Path | None = None) -> Draft202012Validator:
-    """Build a validator whose relative $refs resolve to the sibling schema files."""
+def load_validator(schema_file: str, contracts_dir: Path | None = None) -> Draft202012Validator:
+    """Build a validator for one contract whose relative $refs resolve to the sibling schema files."""
     directory = check_contracts_dir(contracts_dir)
     schemas = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(directory.glob("*.schema.json"))]
     registry = Registry().with_resources((schema["$id"], Resource.from_contents(schema)) for schema in schemas)
-    spec_schema = json.loads((directory / BENCHMARK_SPEC_SCHEMA).read_text(encoding="utf-8"))
-    return Draft202012Validator(spec_schema, registry=registry)
+    schema = json.loads((directory / schema_file).read_text(encoding="utf-8"))
+    return Draft202012Validator(schema, registry=registry)
+
+
+def load_benchmark_spec_validator(contracts_dir: Path | None = None) -> Draft202012Validator:
+    """Build a validator for benchmark-spec.schema.json."""
+    return load_validator(BENCHMARK_SPEC_SCHEMA, contracts_dir)
