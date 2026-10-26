@@ -8,10 +8,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.garage.projectservice.domain.model.CodeRepository;
+import com.garage.projectservice.domain.model.ComponentRelationship;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,6 +32,8 @@ class GetProjectContextServiceTest {
   @Mock private GetProjectContextCodeRepository codeRepositoryRepository;
 
   @Mock private GetProjectContextComponentRepository componentRepository;
+
+  @Mock private GetProjectContextRelationshipRepository relationshipRepository;
 
   @InjectMocks private GetProjectContextService service;
 
@@ -139,6 +143,40 @@ class GetProjectContextServiceTest {
   }
 
   @Test
+  void returnsOwnedProjectContextWithRelationships() {
+    UUID projectId = UUID.randomUUID();
+    UUID ownerUserId = UUID.randomUUID();
+    UUID sourceComponentId = UUID.randomUUID();
+    UUID targetComponentId = UUID.randomUUID();
+    ComponentRelationship relationship =
+        new ComponentRelationship(projectId, sourceComponentId, targetComponentId, "depends_on");
+    UUID relationshipId = UUID.randomUUID();
+    ReflectionTestUtils.setField(relationship, "relationshipId", relationshipId);
+    given(repository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId))
+        .willReturn(Optional.of(project(projectId)));
+    given(codeRepositoryRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(componentRepository.findAllByProjectId(projectId)).willReturn(java.util.List.of());
+    given(relationshipRepository.findAllByProjectId(projectId))
+        .willReturn(java.util.List.of(relationship));
+
+    var response = service.get(projectId, ownerUserId);
+
+    assertThat(response.relationships())
+        .singleElement()
+        .satisfies(
+            actual -> {
+              assertThat(actual.id()).isEqualTo(relationshipId);
+              assertThat(actual.sourceComponentId()).isEqualTo(sourceComponentId);
+              assertThat(actual.targetComponentId()).isEqualTo(targetComponentId);
+              assertThat(actual.relationshipType()).isEqualTo("depends_on");
+            });
+    assertThat(response.environments()).isEmpty();
+    assertThat(response.integrations()).isEmpty();
+    assertThat(response.databaseMetadata()).isEmpty();
+    verify(relationshipRepository).findAllByProjectId(projectId);
+  }
+
+  @Test
   void throwsWhenProjectDoesNotExistOrBelongToOwner() {
     UUID projectId = UUID.randomUUID();
     UUID ownerUserId = UUID.randomUUID();
@@ -151,5 +189,6 @@ class GetProjectContextServiceTest {
     verify(repository).findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId);
     verify(codeRepositoryRepository, never()).findAllByProjectId(projectId);
     verify(componentRepository, never()).findAllByProjectId(projectId);
+    verify(relationshipRepository, never()).findAllByProjectId(projectId);
   }
 }

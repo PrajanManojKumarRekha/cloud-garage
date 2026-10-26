@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.garage.projectservice.domain.model.ArchitectureType;
 import com.garage.projectservice.domain.model.CodeRepository;
+import com.garage.projectservice.domain.model.ComponentRelationship;
 import com.garage.projectservice.domain.model.Project;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
+import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
 import com.garage.projectservice.support.PostgresTestContainer;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,8 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
   @Autowired private GetProjectContextCodeRepository codeRepository;
 
   @Autowired private GetProjectContextComponentRepository componentRepository;
+
+  @Autowired private GetProjectContextRelationshipRepository relationshipRepository;
 
   @Test
   void returnsRepositoriesForRequestedProjectOnly() {
@@ -54,6 +58,29 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
         .containsExactly(requested.getComponentId());
   }
 
+  @Test
+  void returnsRelationshipsForRequestedProjectOnly() {
+    UUID ownerId = UUID.randomUUID();
+    Project project = persistProject(ownerId, "Requested");
+    Project otherProject = persistProject(ownerId, "Other");
+    ProjectComponent requestedSource = persistComponent(project.getProjectId(), "Requested source");
+    ProjectComponent requestedTarget = persistComponent(project.getProjectId(), "Requested target");
+    ProjectComponent otherSource = persistComponent(otherProject.getProjectId(), "Other source");
+    ProjectComponent otherTarget = persistComponent(otherProject.getProjectId(), "Other target");
+    ComponentRelationship requested =
+        persistRelationship(
+            project.getProjectId(),
+            requestedSource.getComponentId(),
+            requestedTarget.getComponentId());
+    persistRelationship(
+        otherProject.getProjectId(), otherSource.getComponentId(), otherTarget.getComponentId());
+    entityManager.clear();
+
+    assertThat(relationshipRepository.findAllByProjectId(project.getProjectId()))
+        .extracting(ComponentRelationship::getRelationshipId)
+        .containsExactly(requested.getRelationshipId());
+  }
+
   private Project persistProject(UUID ownerId, String name) {
     return entityManager.persistAndFlush(
         new Project(ownerId, name, "Description", ArchitectureType.MONOLITH));
@@ -68,5 +95,11 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
     return entityManager.persistAndFlush(
         new ProjectComponent(
             projectId, null, name, "Description", "service", "Java", "services/api"));
+  }
+
+  private ComponentRelationship persistRelationship(
+      UUID projectId, UUID sourceComponentId, UUID targetComponentId) {
+    return entityManager.persistAndFlush(
+        new ComponentRelationship(projectId, sourceComponentId, targetComponentId, "depends_on"));
   }
 }
