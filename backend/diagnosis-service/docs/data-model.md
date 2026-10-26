@@ -1,0 +1,220 @@
+# Diagnosis storage design (SCRUM-31)
+
+Status: design proposal, not an implemented database schema. Only the diagnosis
+completion spelling `COMPLETED` is confirmed by Kripa (2026-10-26). Table names,
+database tools, field types, and relationship choices below need review before
+implementation.
+
+## Purpose and boundaries
+
+Save the input, findings, and completed result of an investigation so it can be
+read later. Track background work separately, including retries and failures.
+SCRUM-31 owns storage; SCRUM-88 owns execution and transition behavior, and
+SCRUM-33 owns HTTP endpoints. History pages, comparison logic, and evidence APIs
+are outside this task.
+
+A model describes a stored record in Python. A table holds records in the
+database. A migration is a versioned instruction that creates or changes tables.
+A foreign key is a database rule requiring a referenced record to exist.
+
+## Proposed relationships
+
+```text
+Diagnosis
+  |-- Jobs (zero or more; one job retains its identity across retries)
+  |-- Locked spec (zero or one)
+  |-- Recommendations/findings (zero or more; five after successful generation)
+  |-- Variants (zero or more; baseline, sandboxA, sandboxB, solo when planned)
+  |     |-- Benchmark runs (zero or more)
+  |           |-- Metrics (one row per measured metric)
+  |-- Result (zero or one)
+```
+
+One diagnosis represents one investigation, not the whole project history.
+Several diagnoses can refer to the same project. Project and owner IDs are
+external references, not foreign keys into another service's tables.
+
+Recommendation: allow multiple jobs for a diagnosis to preserve earlier failed
+execution records, but at most one active job (`QUEUED`, `RUNNING`, `RETRYING`).
+A retry updates the same job. Creating a replacement job is a separate action;
+SCRUM-88 must agree on whether that action is supported. Completed diagnoses
+are immutable; a new investigation creates a new diagnosis.
+
+## Proposed records and Jira field mapping
+
+Names below are storage names. Existing contract names such as `specHash` and
+`variantId` remain unchanged when reading or writing contract-shaped data.
+JSON means a structured object or list, suitable for preserving a complete
+contract document without losing fields.
+
+### diagnoses
+
+| Field | Meaning and proposed rule |
+|---|---|
+| `id` | Unique diagnosis ID; proposed UUID (a randomly generated identifier) |
+| `project_id` | Project analyzed; required UUID |
+| `owner_id` | Owner for later authorization; supplied through trusted service context, never taken from request-body ownership claims |
+| `status` | `SPEC_DRAFT`, `SPEC_LOCKED`, `RUNNING`, `COMPLETED`, `FAILED` |
+| `request_payload` | Original goal and relevant request options as JSON; required |
+| `analysis_context` | Snapshot of the project/components and revision identifiers actually analyzed; JSON, optional until context is available |
+| `created_at`, `updated_at` | Required creation and last-change times |
+| `completed_at` | Set on successful completion; otherwise empty |
+
+The generated result is in the linked `diagnosis_results` row. Findings are in
+`recommendations`; supporting evidence is in benchmark runs, metrics, and the
+result summaries. Together these persist the Diagnosis described in Jira;
+they do not require one large table with every field repeated.
+
+Store only the request/context needed to explain the analysis. Do not store API
+keys, access tokens, authorization headers, or unrestricted environment dumps.
+The exact request/context shape must be agreed with SCRUM-32/33 before coding.
+
+### diagnosis_jobs
+
+| Field | Meaning and proposed rule |
+|---|---|
+| `id` | Unique job UUID |
+| `diagnosis_id` | Required foreign key to the diagnosis |
+| `project_id` | Required; must equal the parent diagnosis's project ID |
+| `status` | `QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, `FAILED` |
+| `attempt_count` | Starts at 0; increases when execution starts |
+| `retry_limit` | Maximum additional attempts after the first; nonnegative |
+| `error_code`, `error_message` | Optional sanitized failure category and explanation; never raw credentials or provider request bodies |
+| `queued_at` | Required time the job was queued |
+| `started_at` | First execution start; empty before execution |
+| `completed_at` | Terminal time for either `COMPLETED` or `FAILED`; empty while active |
+| `next_retry_at` | Scheduled next attempt; only populated while `RETRYING` |
+
+Proposed retry example: `retry_limit=2` allows up to three total attempts.
+The database enforces nonnegative counts and parent/project consistency.
+SCRUM-88 must confirm counter meanings and timestamp semantics before these
+become constraints. A final job failure marks the diagnosis failed; an
+intermediate retry does not mean the diagnosis has permanently failed.
+
+### locked_specs
+
+One row per diagnosis, keyed by `diagnosis_id`. Store `spec_payload`, `spec_hash`,
+and `locked_at`, preserving the complete existing LockedSpec contract. Use the
+existing `lock_spec`/`verify_lock` functions rather than inventing another hash
+algorithm. A hash is a fingerprint of the confirmed settings. It is not unique
+across diagnoses: identical specs intentionally have identical hashes.
+
+Draft specs can be stored as a separate optional `draft_spec_payload` on the
+diagnosis until confirmation. After confirmation, the locked spec cannot change.
+
+### recommendations
+
+Identify each row by `(diagnosis_id, rank)`; rank is 1 through 5, matching the
+contract rather than introducing public recommendation IDs. Store the complete
+recommendation JSON plus `bottleneck_type` and `component_id` for history queries.
+These extracted values must agree with the JSON when written.
+
+The stable bottleneck key is the pair `(bottleneck_type, component_id)`, for
+example `(database, component UUID)`. Several recommendations may address the
+same bottleneck, so this pair is not a unique row identifier. Compare findings
+within the same project and only between diagnoses with equal `spec_hash`.
+
+### variants
+
+Identify rows by `(diagnosis_id, variant_id)`; permitted IDs are exactly
+`baseline`, `sandboxA`, `sandboxB`, and `solo`. Keep the full Variant JSON,
+including recommendation ranks. The planner validates the grouping: baseline
+has none, A and B have two each, and solo has one. Storage must reject references
+to recommendations from another diagnosis.
+
+### benchmark_runs and benchmark_metrics
+
+Identify a run by `(diagnosis_id, variant_id, run_number)` and link it to that
+diagnosis's variant. Store `seed`, `source`, `outcome`, `started_at`, `finished_at`,
+optional `error_message`, and correctness-check JSON. Run numbers are 1 through 5.
+`source` is `simulated` this sprint. An `ok` run stores measurements and
+correctness checks; an `errored` run stores an error instead.
+
+Store measured values in `benchmark_metrics`, keyed by the run identity plus
+`metric_name`. Preserve contract units: latency in milliseconds, throughput in
+requests per second, error rate as a fraction from 0 to 1. Metric names follow
+`common.schema.json`. Reads reconstruct the BenchmarkResult contract from the
+run and its metric rows. Medians, variance, scores, and winners belong in the
+final result, not individual measured runs.
+
+### diagnosis_results
+
+One row per diagnosis, keyed by `diagnosis_id`. Store `spec_hash`, the complete
+DiagnosisResult JSON, and `created_at`. The hash must match the locked spec;
+extracted hash and JSON `specHash` must agree. Preserve all variant summaries,
+correctness failures, constraint violations, run counts, medians, variances,
+scores where applicable, decision, and explanation.
+
+Do not assume there is always one winner. The contract allows `winner`, `tie`,
+or `noValidVariant`. Keep every selected variant ID, not a single required
+`winning_variant_id`. Preserve `source=simulated` and `workloadKind=synthetic` so
+future readers can see that these are simulated results.
+
+## Consistency and retrieval
+
+Recommendation: use PostgreSQL, with relational keys for connections and JSONB
+(PostgreSQL's structured JSON storage) for complete contract documents. This
+supports explicit relationships while preserving the experiment engine's data
+shapes. An alternative is storing the whole diagnosis as one JSON document;
+that uses fewer tables but makes relationships and history queries harder to
+enforce. Database library and migration tool selection remain open.
+
+Proposed implementation responsibilities:
+
+- Database rules enforce required fields, valid status values, unique identities,
+  same-diagnosis relationships, and the single-active-job rule.
+- Persistence code validates JSON against existing schemas and checks facts
+  involving several records, including locked-spec agreement and variant ranks.
+- Save the result, diagnosis `COMPLETED` status/time, and successful job completion
+  in one transaction: either all changes are saved or none are saved.
+- Read a diagnosis using its ID and trusted owner ID, then load its saved input,
+  spec, findings, experiments, and result. A saved result must not require another
+  LLM call. Later HTTP authorization remains SCRUM-33's responsibility.
+- Proposed indexes (lookup aids): diagnosis `(owner_id, project_id, created_at)`,
+  locked spec hash, and job `(status, next_retry_at)`. Confirm query needs before
+  adding further indexes.
+- Preserve stored history; automatic deletion and cross-service deletion behavior
+  are not introduced here. Use timezone-aware UTC timestamps throughout.
+
+Transactions alone do not prevent two workers running the same job. Worker
+claiming, duplicate delivery, and recovery behavior require SCRUM-88 alignment;
+this document does not claim those behaviors are implemented.
+
+## Completion spelling
+
+Use diagnosis `COMPLETED`, per Kripa's 2026-10-26 decision. This matches the
+description in `contracts/diagnosis-result.schema.json` and intentionally replaces
+the earlier `COMPLETE` spelling for this implementation. Job completion is also
+`COMPLETED`, but job and diagnosis statuses remain separate fields with different
+allowed values. Coordinate downstream status handling with SCRUM-88/33.
+
+## Verification planned for implementation
+
+1. Apply migrations to an empty PostgreSQL database and verify repeat execution
+   does not reapply completed migrations.
+2. Save and retrieve a diagnosis with its original input, locked spec, findings,
+   all four variants, run metrics, complete result, and timestamps.
+3. Round-trip stored contract documents through their existing schema validators.
+4. Reject invalid parent/project links, duplicate identities, invalid statuses,
+   negative counters, and simultaneous active jobs for one diagnosis.
+5. Verify a retry keeps the same job identity and preserves diagnosis input.
+6. Verify completion changes save together and roll back together on failure.
+7. Verify ties, no-valid-variant results, failed runs, and same-hash history data.
+
+These are planned checks, not test results. This design adds no database code,
+migrations, dependencies, endpoints, or worker implementation.
+
+## Decisions still needed before implementation
+
+- Confirm PostgreSQL, its deployment/database ownership, Python database library,
+  migration tool, and connection configuration.
+- Confirm UUIDs, proposed table/field names, and request/context snapshot shape.
+- Confirm one-to-many jobs with at most one active job, versus one job per diagnosis.
+- Align retry limits, counters, failure completion times, and replacement-job rules
+  with SCRUM-88. Decide how job records capture the locked spec hash/requester.
+- Confirm which immutability and cross-record checks live in persistence code
+  versus database constraints; SCRUM-31 must test the chosen boundary.
+
+Sources: SCRUM-31 Jira description supplied by Kripa in this conversation;
+SCRUM-31/21 storage and history requirements; existing schemas in `contracts/`;
+existing `app/spec/locking.py`. No live Jira refresh was performed for this draft.

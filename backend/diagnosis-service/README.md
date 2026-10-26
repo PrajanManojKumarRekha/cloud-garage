@@ -442,6 +442,19 @@ estimated gain, and nothing here tests which is best, only that the plan is vali
   `validate_recommendation_list`. Ranks that name a rank outside the list are ignored here.
 - It needs exactly five recommendations.
 
+## Diagnosis storage design (SCRUM-31)
+
+The [storage design](docs/data-model.md) maps diagnosis inputs, findings, results,
+and background job records to proposed database tables. It is a design proposal;
+database models, migrations, and persistence are not implemented yet.
+
+The agreed status for a successfully finished diagnosis is `COMPLETED`, replacing
+the earlier `COMPLETE` spelling. Proposed diagnosis statuses are `SPEC_DRAFT`,
+`SPEC_LOCKED`, `RUNNING`, `COMPLETED`, and `FAILED`. Job statuses are separately
+`QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, and `FAILED`; a job tracks execution
+and retries, while a diagnosis retains the investigation and its results.
+Downstream lifecycle code must use the agreed completion spelling.
+
 ## Tests
 
 With the virtual environment active, from this service directory:
