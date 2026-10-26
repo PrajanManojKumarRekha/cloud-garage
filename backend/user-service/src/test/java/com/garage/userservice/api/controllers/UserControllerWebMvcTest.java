@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -19,6 +20,7 @@ import com.garage.userservice.config.SecurityConfig;
 import com.garage.userservice.createuser.dto.CreateUserRequest;
 import com.garage.userservice.createuser.service.CreateUserService;
 import com.garage.userservice.getorcreateuser.service.GetOrCreateUserService;
+import com.garage.userservice.identityresolution.service.IdentityResolutionService;
 import com.garage.userservice.shared.exceptions.UserAlreadyExistsException;
 import com.garage.userservice.shared.exceptions.UserNotFoundException;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
@@ -60,6 +62,8 @@ class UserControllerWebMvcTest {
   @MockitoBean private CreateUserService createUserService;
 
   @MockitoBean private GetOrCreateUserService getOrCreateUserService;
+
+  @MockitoBean private IdentityResolutionService identityResolutionService;
 
   @MockitoBean private UpdateUserService updateUserService;
 
@@ -181,6 +185,7 @@ class UserControllerWebMvcTest {
             post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(validRequest()))
         .andExpect(status().isUnauthorized());
     mvc.perform(put("/api/v1/users/me")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/v1/users/me")).andExpect(status().isUnauthorized());
     mvc.perform(
             patch("/api/v1/users/me")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -188,7 +193,58 @@ class UserControllerWebMvcTest {
         .andExpect(status().isUnauthorized());
 
     verify(createUserService, never()).create(any(), any());
+    verify(identityResolutionService, never()).resolve(any());
     verify(updateUserService, never()).update(any(), any());
+  }
+
+  @Test
+  void returnsCurrentUserFromVerifiedIdentity() throws Exception {
+    given(identityResolutionService.resolve(any()))
+        .willReturn(new UserResponse(USER_ID, "alice@example.com", "Alice"));
+
+    mvc.perform(get("/api/v1/users/me").with(jwt().jwt(this::authenticatedClaims)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(USER_ID.toString()))
+        .andExpect(jsonPath("$.email").value("alice@example.com"))
+        .andExpect(jsonPath("$.displayName").value("Alice"));
+
+    ArgumentCaptor<AuthenticatedIdentity> identityCaptor =
+        ArgumentCaptor.forClass(AuthenticatedIdentity.class);
+    verify(identityResolutionService).resolve(identityCaptor.capture());
+    assertThat(identityCaptor.getValue()).isEqualTo(new AuthenticatedIdentity(ISSUER, SUBJECT));
+  }
+
+  @Test
+  void returnsNotFoundWithoutProvisioningWhenCurrentUserDoesNotExist() throws Exception {
+    given(identityResolutionService.resolve(any())).willThrow(new UserNotFoundException());
+
+    mvc.perform(get("/api/v1/users/me").with(jwt().jwt(this::authenticatedClaims)))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+
+    verify(getOrCreateUserService, never()).getOrCreate(any(), any());
+    verify(createUserService, never()).create(any(), any());
+  }
+
+  @Test
+  void ignoresSpoofedUserIdWhenReadingCurrentUser() throws Exception {
+    given(identityResolutionService.resolve(any()))
+        .willReturn(new UserResponse(USER_ID, "alice@example.com", "Alice"));
+
+    mvc.perform(
+            get("/api/v1/users/me")
+                .with(jwt().jwt(this::authenticatedClaims))
+                .header("X-User-Id", UUID.randomUUID().toString())
+                .header("X-Auth0-Issuer", "https://attacker.example/")
+                .header("X-Auth0-Sub", "auth0|bob"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(USER_ID.toString()))
+        .andExpect(jsonPath("$.email").value("alice@example.com"));
+
+    ArgumentCaptor<AuthenticatedIdentity> identityCaptor =
+        ArgumentCaptor.forClass(AuthenticatedIdentity.class);
+    verify(identityResolutionService).resolve(identityCaptor.capture());
+    assertThat(identityCaptor.getValue()).isEqualTo(new AuthenticatedIdentity(ISSUER, SUBJECT));
   }
 
   @Test

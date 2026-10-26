@@ -4,6 +4,7 @@ import com.garage.userservice.api.dto.UserResponse;
 import com.garage.userservice.createuser.dto.CreateUserRequest;
 import com.garage.userservice.createuser.service.CreateUserService;
 import com.garage.userservice.getorcreateuser.service.GetOrCreateUserService;
+import com.garage.userservice.identityresolution.service.IdentityResolutionService;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
 import com.garage.userservice.shared.identity.AuthenticatedIdentityResolver;
 import com.garage.userservice.shared.identity.AuthenticatedProfileResolver;
@@ -13,6 +14,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -26,6 +28,7 @@ public class UserController {
 
   private final CreateUserService createUserService;
   private final GetOrCreateUserService getOrCreateUserService;
+  private final IdentityResolutionService identityResolutionService;
   private final UpdateUserService updateUserService;
   private final AuthenticatedIdentityResolver identityResolver;
   private final AuthenticatedProfileResolver profileResolver;
@@ -33,11 +36,13 @@ public class UserController {
   public UserController(
       CreateUserService createUserService,
       GetOrCreateUserService getOrCreateUserService,
+      IdentityResolutionService identityResolutionService,
       UpdateUserService updateUserService,
       AuthenticatedIdentityResolver identityResolver,
       AuthenticatedProfileResolver profileResolver) {
     this.createUserService = createUserService;
     this.getOrCreateUserService = getOrCreateUserService;
+    this.identityResolutionService = identityResolutionService;
     this.updateUserService = updateUserService;
     this.identityResolver = identityResolver;
     this.profileResolver = profileResolver;
@@ -63,5 +68,11 @@ public class UserController {
       JwtAuthenticationToken authentication, @Valid @RequestBody UpdateUserRequest request) {
     AuthenticatedIdentity identity = identityResolver.resolve(authentication);
     return updateUserService.update(identity, request);
+  }
+
+  @GetMapping("/me")
+  UserResponse getCurrentUser(JwtAuthenticationToken authentication) {
+    AuthenticatedIdentity identity = identityResolver.resolve(authentication);
+    return identityResolutionService.resolve(identity);
   }
 }
