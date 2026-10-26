@@ -105,12 +105,18 @@ class ProjectControllerWebMvcTest {
             .header("X-User-Id", "not-a-uuid")
             .contentType(MediaType.APPLICATION_JSON)
             .content(validCreateJson()));
+    assertInvalidHttpInput(
+        mvc.get()
+            .uri("/api/1/projects/{projectId}/context", PROJECT_ID)
+            .header("X-User-Id", "not-a-uuid"));
     verify(createProjectService, never()).create(any(), any());
+    verify(getProjectContextService, never()).get(any(), any());
   }
 
   @Test
   void requiresOwnerHeaderForOwnedProjectOperations() {
     assertMissingOwnerHeader(mvc.get().uri("/api/1/projects/{projectId}", PROJECT_ID));
+    assertMissingOwnerHeader(mvc.get().uri("/api/1/projects/{projectId}/context", PROJECT_ID));
     assertMissingOwnerHeader(mvc.get().uri("/api/1/projects"));
     assertMissingOwnerHeader(
         mvc.patch()
@@ -256,10 +262,37 @@ class ProjectControllerWebMvcTest {
   }
 
   @Test
+  void returnsProblemDetailWhenProjectContextIsNotFound() {
+    given(getProjectContextService.get(PROJECT_ID, OWNER_ID))
+        .willThrow(new ProjectNotFoundException(PROJECT_ID));
+
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects/{projectId}/context", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.type").isEqualTo("about:blank");
+              assertThat(body).extractingPath("$.title").isEqualTo("Project not found");
+              assertThat(body)
+                  .extractingPath("$.detail")
+                  .isEqualTo("Project " + PROJECT_ID + " was not found");
+            });
+    verify(getProjectContextService).get(PROJECT_ID, OWNER_ID);
+  }
+
+  @Test
   void rejectsMalformedProjectId() {
     assertInvalidHttpInput(
         mvc.get().uri("/api/1/projects/not-a-uuid").header("X-User-Id", OWNER_ID.toString()));
+    assertInvalidHttpInput(
+        mvc.get()
+            .uri("/api/1/projects/not-a-uuid/context")
+            .header("X-User-Id", OWNER_ID.toString()));
     verify(getProjectService, never()).get(any(), any());
+    verify(getProjectContextService, never()).get(any(), any());
   }
 
   @Test
@@ -422,6 +455,11 @@ class ProjectControllerWebMvcTest {
     assertThat(
             mvc.get()
                 .uri("/api/2/projects/{projectId}", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus4xxClientError();
+    assertThat(
+            mvc.get()
+                .uri("/api/2/projects/{projectId}/context", PROJECT_ID)
                 .header("X-User-Id", OWNER_ID.toString()))
         .hasStatus4xxClientError();
   }
