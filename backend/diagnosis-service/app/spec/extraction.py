@@ -47,16 +47,17 @@ def _clean_reason(value: object) -> str:
     return " ".join(printable.split())[:MAX_REASON_CHARS]
 
 
-def extract_reply(reply: str) -> ExtractedSpec | VagueGoal | UnreadableReply:
+def extract_json_object(reply: str, what: str = "spec") -> dict | UnreadableReply:
     """Find the single JSON object in a reply, or say why that is not possible.
 
     Text around the object and code fences are ignored. A reply with no object,
     a cut-off one, a list, or more than one object is rejected rather than
-    guessed at, so the model is asked again instead of the wrong spec being used.
+    guessed at, so the model is asked again instead of the wrong object being used.
+    `what` names the object in the messages sent back to the model.
     """
     if len(reply) > MAX_REPLY_CHARS:
         return _unreadable(
-            f"the reply is longer than {MAX_REPLY_CHARS} characters; send only the spec as one JSON object"
+            f"the reply is longer than {MAX_REPLY_CHARS} characters; send only the {what} as one JSON object"
         )
 
     values: list[object] = []
@@ -71,7 +72,7 @@ def extract_reply(reply: str) -> ExtractedSpec | VagueGoal | UnreadableReply:
         except (ValueError, RecursionError):
             failed_decodes += 1
             if failed_decodes > MAX_FAILED_DECODES:
-                return _unreadable("the reply is too tangled to read; send the spec as one plain JSON object")
+                return _unreadable(f"the reply is too tangled to read; send the {what} as one plain JSON object")
             continue
         values.append(value)
         spans.append((match.start(), end))
@@ -87,13 +88,19 @@ def extract_reply(reply: str) -> ExtractedSpec | VagueGoal | UnreadableReply:
         if brace_outside_values:
             return _unreadable(
                 "the JSON object is incomplete (the reply may have been cut off); "
-                "send the whole spec as one JSON object"
+                f"send the whole {what} as one JSON object"
             )
         if values:
             return _unreadable("the reply is a list; send one JSON object, not a list")
-        return _unreadable("no JSON object found; send the spec as one JSON object")
+        return _unreadable(f"no JSON object found; send the {what} as one JSON object")
+    return objects[0]
 
-    candidate = objects[0]
+
+def extract_reply(reply: str) -> ExtractedSpec | VagueGoal | UnreadableReply:
+    """Find the single JSON object in a reply and read it as a candidate spec or a vague-goal answer."""
+    candidate = extract_json_object(reply)
+    if isinstance(candidate, UnreadableReply):
+        return candidate
     if candidate.get("vague") is True and set(candidate) <= {"vague", "reason"}:
         return VagueGoal(_clean_reason(candidate.get("reason")))
     return ExtractedSpec(candidate)
