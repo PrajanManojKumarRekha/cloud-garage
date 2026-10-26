@@ -1,9 +1,16 @@
 # Diagnosis storage design (SCRUM-31)
 
-Status: design proposal, not an implemented database schema. Only the diagnosis
-completion spelling `COMPLETED` is confirmed by Kripa (2026-10-26). Table names,
-database tools, field types, and relationship choices below need review before
-implementation.
+Status: diagnosis/job storage implemented for the second SCRUM-31 increment.
+Later experiment/result storage remains a proposal.
+Kripa approved PostgreSQL, SQLAlchemy, Alembic, multiple jobs with at most one
+active job per diagnosis, retries retaining the job ID, and retry_limit counting
+additional attempts (2026-10-26). Diagnosis completion is `COMPLETED`.
+
+Current files: `app/storage/models.py`, `app/storage/database.py`, and migration
+`0001_diagnosis_and_jobs`. They implement `diagnoses` and `diagnosis_jobs` only.
+Persistence is available through SQLAlchemy sessions; no HTTP or worker wiring
+has been added. Specs, recommendations, variants, runs/metrics and result records
+remain for the next increments. Full SCRUM-31 acceptance is not complete yet.
 
 ## Purpose and boundaries
 
@@ -34,7 +41,7 @@ One diagnosis represents one investigation, not the whole project history.
 Several diagnoses can refer to the same project. Project and owner IDs are
 external references, not foreign keys into another service's tables.
 
-Recommendation: allow multiple jobs for a diagnosis to preserve earlier failed
+Approved: allow multiple jobs for a diagnosis to preserve earlier failed
 execution records, but at most one active job (`QUEUED`, `RUNNING`, `RETRYING`).
 A retry updates the same job. Creating a replacement job is a separate action;
 SCRUM-88 must agree on whether that action is supported. Completed diagnoses
@@ -152,12 +159,12 @@ future readers can see that these are simulated results.
 
 ## Consistency and retrieval
 
-Recommendation: use PostgreSQL, with relational keys for connections and JSONB
+Approved: use PostgreSQL, with relational keys for connections and JSONB
 (PostgreSQL's structured JSON storage) for complete contract documents. This
 supports explicit relationships while preserving the experiment engine's data
 shapes. An alternative is storing the whole diagnosis as one JSON document;
 that uses fewer tables but makes relationships and history queries harder to
-enforce. Database library and migration tool selection remain open.
+enforce. SQLAlchemy maps Python records to tables; Alembic versions table changes.
 
 Proposed implementation responsibilities:
 
@@ -201,17 +208,20 @@ allowed values. Coordinate downstream status handling with SCRUM-88/33.
 6. Verify completion changes save together and roll back together on failure.
 7. Verify ties, no-valid-variant results, failed runs, and same-hash history data.
 
-These are planned checks, not test results. This design adds no database code,
-migrations, dependencies, endpoints, or worker implementation.
+The first migration and diagnosis/job tests implement only the corresponding
+subset above. Full result round-trips and all four experiment variants are still
+future checks. See the service README for database setup and test commands.
 
 ## Decisions still needed before implementation
 
-- Confirm PostgreSQL, its deployment/database ownership, Python database library,
-  migration tool, and connection configuration.
-- Confirm UUIDs, proposed table/field names, and request/context snapshot shape.
-- Confirm one-to-many jobs with at most one active job, versus one job per diagnosis.
-- Align retry limits, counters, failure completion times, and replacement-job rules
-  with SCRUM-88. Decide how job records capture the locked spec hash/requester.
+- Deployment/database ownership and production connection configuration remain open.
+- UUIDs and the diagnosis/job table names below are used in this increment.
+  The request/context JSON shape still needs SCRUM-32/33 alignment.
+- Approved job relationship and retry-limit meanings are enforced in storage.
+  Align execution/counter updates and replacement-job behavior with SCRUM-88.
+  Job `started_at` means first execution start; terminal `completed_at` covers
+  both success and failure. Diagnosis `completed_at` means success only.
+  Decide how job records capture the locked spec hash/requester.
 - Confirm which immutability and cross-record checks live in persistence code
   versus database constraints; SCRUM-31 must test the chosen boundary.
 

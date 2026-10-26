@@ -445,8 +445,9 @@ estimated gain, and nothing here tests which is best, only that the plan is vali
 ## Diagnosis storage design (SCRUM-31)
 
 The [storage design](docs/data-model.md) maps diagnosis inputs, findings, results,
-and background job records to proposed database tables. It is a design proposal;
-database models, migrations, and persistence are not implemented yet.
+and background job records to database tables. The diagnosis and job tables are
+implemented in the first migration. Spec, finding, experiment, and result storage
+are planned next; completed result retrieval is not implemented yet.
 
 The agreed status for a successfully finished diagnosis is `COMPLETED`, replacing
 the earlier `COMPLETE` spelling. Proposed diagnosis statuses are `SPEC_DRAFT`,
@@ -455,36 +456,77 @@ the earlier `COMPLETE` spelling. Proposed diagnosis statuses are `SPEC_DRAFT`,
 and retries, while a diagnosis retains the investigation and its results.
 Downstream lifecycle code must use the agreed completion spelling.
 
-### Database connection setup
+### Database setup and migrations
 
-SQLAlchemy connects Python storage code to PostgreSQL using the Psycopg 3 driver.
-Install dependencies from this service directory with the virtual environment active:
+Use a PostgreSQL database dedicated to Diagnosis Service. Do not point migrations
+at the Project or User Service database. Provisioning the shared/cloud database
+is separate work. From this service directory and with the virtual environment
+active, install the declared dependencies and set a connection URL:
 
 ```sh
 python -m pip install -e '.[test]'
 export DIAGNOSIS_DATABASE_URL='postgresql+psycopg://USER:PASSWORD@HOST:5432/DIAGNOSIS_DATABASE'
+python -m alembic upgrade head
+python -m alembic current
 ```
 
-Replace placeholders locally and URL-encode special characters in credentials.
-Keep real credentials out of Git and logs. The database must be dedicated to
-Diagnosis Service; database provisioning is separate work. No `.env` is loaded,
-no database credentials have defaults, and no connection is opened at import.
+Replace placeholders locally; keep real credentials out of Git and logs. URL-encode
+special characters in credentials. No `.env` file is loaded automatically and no
+database credentials have defaults. SQLAlchemy uses Psycopg 3 to talk to PostgreSQL;
+Alembic tracks applied migrations. Migration files are run from this source checkout.
+Running `upgrade head` again leaves an up-to-date database unchanged. Migrations do
+not require LLM keys and are not run automatically at app startup. The current
+health endpoint remains liveness only and does not access the database.
 
-`create_database_engine()` in `app/storage/database.py` reads this URL, validates
-its format and driver, and prepares a reusable connection manager. It connects
-only when used; creating it does not prove that the database is reachable.
-`create_session_factory(engine)` creates database workspaces. Use
-`with factory.begin() as session:` to save related changes together or roll
-back on error; call `engine.dispose()` when its owner shuts down.
+The two models are `Diagnosis` and `DiagnosisJob` in `app/storage/models.py`.
+The job's diagnosis/project pair must match its parent record. A diagnosis may
+have several jobs, but only one `QUEUED`, `RUNNING`, or `RETRYING` job at a time.
+Retries reuse the job ID; `retry_limit=2` allows up to three total attempts.
+The worker supplies the limit and updates counters; no retry scheduler is added.
+Job `completed_at` records either terminal outcome, whereas diagnosis
+`completed_at` records successful completion. UTC-aware timestamps are stored;
+a database trigger updates diagnosis `updated_at`, including direct SQL updates.
+The database rejects deletion of diagnoses still referenced by job records.
 
-This database API is synchronous: future async handlers must use a worker thread
-or an async database adapter. It is not wired into app startup or health checks.
-Alembic is installed for the next storage step; models and migration files follow
-in the next commit. Connection configuration tests require no running database:
+Use `create_database_engine()` and `create_session_factory(engine)` from
+`app.storage.database`. `with factory.begin() as session:` groups writes into
+one commit or rolls them back together on error. Dispose the engine when its
+owner shuts down. This API is synchronous: future async handlers must use a
+worker thread or an async database adapter. No database calls are wired into
+FastAPI yet. JSON fields preserve input/context but do not yet validate their
+full domain shape. Callers must remove credentials and sanitize saved errors.
+In-place changes to nested JSON are not tracked: assign a new complete object
+to save an update. Completed-record immutability and worker claiming are not
+implemented in this increment.
+
+### Isolated PostgreSQL storage tests
+
+The regular suite skips storage integration tests unless
+`DIAGNOSIS_TEST_DATABASE_URL` is supplied. To include them, start a disposable
+database with test-only credentials and no persistent volume:
 
 ```sh
-python -m pytest tests/test_storage_config.py
+docker run --detach --rm --name garage-diagnosis-storage-test --publish 127.0.0.1::5432 --env POSTGRES_DB=garage_diagnosis_test --env POSTGRES_USER=diagnosis_test --env POSTGRES_PASSWORD=local-test-only postgres:17-alpine
+docker exec garage-diagnosis-storage-test pg_isready -U diagnosis_test -d garage_diagnosis_test
+docker port garage-diagnosis-storage-test 5432
+# Use the printed host port in place of PORT below; wait for pg_isready to report ready.
+DIAGNOSIS_TEST_DATABASE_URL='postgresql+psycopg://diagnosis_test:local-test-only@127.0.0.1:PORT/garage_diagnosis_test' python -m pytest
+docker stop garage-diagnosis-storage-test
 ```
+
+**Use only a disposable test database.** These tests apply and reverse migrations,
+including dropping the two tables. They require a localhost connection and the
+database name `garage_diagnosis_test`; this guard is not a substitute for isolation.
+Existing unit-test provider substitutes remain in place. Psycopg's native driver
+connects to the explicitly selected test database; no real LLM calls are made.
+The current CI does not provision this database, so integration tests need an
+explicit database setup before they can run there.
+
+Local verification (2026-10-26): PostgreSQL 17 empty-database migration, repeated
+upgrade, downgrade/reapply, model/schema comparison, persistence, retry constraints,
+and transaction rollback checks passed. Full suite including storage: **217 passed**,
+one existing Google SDK deprecation warning. Cloud database and container-image
+migration packaging were not verified.
 
 ## Tests
 
