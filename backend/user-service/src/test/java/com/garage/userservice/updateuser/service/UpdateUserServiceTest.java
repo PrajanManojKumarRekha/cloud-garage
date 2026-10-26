@@ -30,8 +30,7 @@ class UpdateUserServiceTest {
 
   @Test
   void updatesAndPersistsOnlyDisplayName() {
-    User user =
-        new User(IDENTITY.issuer(), IDENTITY.subject(), "alice@example.com", "Alice");
+    User user = new User(IDENTITY.issuer(), IDENTITY.subject(), "alice@example.com", "Alice");
     UpdateUserRequest request = new UpdateUserRequest("  Alice Cooper  ");
     given(repository.findByAuth0IssuerAndAuth0Sub(IDENTITY.issuer(), IDENTITY.subject()))
         .willReturn(Optional.of(user));
@@ -53,8 +52,7 @@ class UpdateUserServiceTest {
     given(repository.findByAuth0IssuerAndAuth0Sub(IDENTITY.issuer(), IDENTITY.subject()))
         .willReturn(Optional.empty());
 
-    assertThatThrownBy(
-            () -> service.update(IDENTITY, new UpdateUserRequest("Alice Cooper")))
+    assertThatThrownBy(() -> service.update(IDENTITY, new UpdateUserRequest("Alice Cooper")))
         .isInstanceOf(UserNotFoundException.class)
         .hasMessage("No Garage account exists for this authenticated identity");
 

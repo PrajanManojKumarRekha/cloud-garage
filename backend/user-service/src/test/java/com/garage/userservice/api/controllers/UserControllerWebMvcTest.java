@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -19,9 +20,11 @@ import com.garage.userservice.createuser.dto.CreateUserRequest;
 import com.garage.userservice.createuser.service.CreateUserService;
 import com.garage.userservice.getorcreateuser.service.GetOrCreateUserService;
 import com.garage.userservice.shared.exceptions.UserAlreadyExistsException;
+import com.garage.userservice.shared.exceptions.UserNotFoundException;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
 import com.garage.userservice.shared.identity.AuthenticatedIdentityResolver;
 import com.garage.userservice.shared.identity.AuthenticatedProfileResolver;
+import com.garage.userservice.updateuser.service.UpdateUserService;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -57,6 +60,8 @@ class UserControllerWebMvcTest {
   @MockitoBean private CreateUserService createUserService;
 
   @MockitoBean private GetOrCreateUserService getOrCreateUserService;
+
+  @MockitoBean private UpdateUserService updateUserService;
 
   @MockitoBean private JwtDecoder jwtDecoder;
 
@@ -176,8 +181,110 @@ class UserControllerWebMvcTest {
             post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(validRequest()))
         .andExpect(status().isUnauthorized());
     mvc.perform(put("/api/v1/users/me")).andExpect(status().isUnauthorized());
+    mvc.perform(
+            patch("/api/v1/users/me")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"displayName\":\"Alice Cooper\"}"))
+        .andExpect(status().isUnauthorized());
 
     verify(createUserService, never()).create(any(), any());
+    verify(updateUserService, never()).update(any(), any());
+  }
+
+  @Test
+  void updatesAuthenticatedUsersDisplayName() throws Exception {
+    given(updateUserService.update(any(), any()))
+        .willReturn(new UserResponse(USER_ID, "alice@example.com", "Alice Cooper"));
+
+    mvc.perform(
+            patch("/api/v1/users/me")
+                .with(jwt().jwt(this::authenticatedClaims))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"displayName\":\"  Alice Cooper  \"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(USER_ID.toString()))
+        .andExpect(jsonPath("$.email").value("alice@example.com"))
+        .andExpect(jsonPath("$.displayName").value("Alice Cooper"));
+
+    ArgumentCaptor<AuthenticatedIdentity> identityCaptor =
+        ArgumentCaptor.forClass(AuthenticatedIdentity.class);
+    ArgumentCaptor<com.garage.userservice.updateuser.dto.UpdateUserRequest> requestCaptor =
+        ArgumentCaptor.forClass(com.garage.userservice.updateuser.dto.UpdateUserRequest.class);
+    verify(updateUserService).update(identityCaptor.capture(), requestCaptor.capture());
+    assertThat(identityCaptor.getValue()).isEqualTo(new AuthenticatedIdentity(ISSUER, SUBJECT));
+    assertThat(requestCaptor.getValue().displayName()).isEqualTo("Alice Cooper");
+  }
+
+  @Test
+  void rejectsInvalidUpdateRequests() throws Exception {
+    for (String body :
+        new String[] {
+          "{}",
+          "{\"displayName\":null}",
+          "{\"displayName\":\"   \"}",
+          "{\"displayName\":\"" + "a".repeat(256) + "\"}",
+          "{\"displayName\":"
+        }) {
+      mvc.perform(
+              patch("/api/v1/users/me")
+                  .with(jwt().jwt(this::authenticatedClaims))
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(body))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    verify(updateUserService, never()).update(any(), any());
+  }
+
+  @Test
+  void rejectsUnknownUpdateProperties() throws Exception {
+    mvc.perform(
+            patch("/api/v1/users/me")
+                .with(jwt().jwt(this::authenticatedClaims))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"displayName\":\"Alice\",\"email\":\"attacker@example.com\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+    verify(updateUserService, never()).update(any(), any());
+  }
+
+  @Test
+  void returnsNotFoundWhenAuthenticatedUserDoesNotExist() throws Exception {
+    given(updateUserService.update(any(), any())).willThrow(new UserNotFoundException());
+
+    mvc.perform(
+            patch("/api/v1/users/me")
+                .with(jwt().jwt(this::authenticatedClaims))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"displayName\":\"Alice Cooper\"}"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"))
+        .andExpect(
+            jsonPath("$.message")
+                .value("No Garage account exists for this authenticated identity"));
+  }
+
+  @Test
+  void ignoresSpoofedUserIdWhenUpdating() throws Exception {
+    given(updateUserService.update(any(), any()))
+        .willReturn(new UserResponse(USER_ID, "alice@example.com", "Alice Cooper"));
+
+    mvc.perform(
+            patch("/api/v1/users/me")
+                .with(jwt().jwt(this::authenticatedClaims))
+                .header("X-User-Id", UUID.randomUUID().toString())
+                .header("X-Auth0-Issuer", "https://attacker.example/")
+                .header("X-Auth0-Sub", "auth0|attacker")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"displayName\":\"Alice Cooper\"}"))
+        .andExpect(status().isOk());
+
+    ArgumentCaptor<AuthenticatedIdentity> identityCaptor =
+        ArgumentCaptor.forClass(AuthenticatedIdentity.class);
+    verify(updateUserService).update(identityCaptor.capture(), any());
+    assertThat(identityCaptor.getValue()).isEqualTo(new AuthenticatedIdentity(ISSUER, SUBJECT));
   }
 
   private org.springframework.security.oauth2.jwt.Jwt.Builder authenticatedClaims(

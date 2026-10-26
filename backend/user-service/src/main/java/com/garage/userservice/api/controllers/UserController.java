@@ -7,10 +7,13 @@ import com.garage.userservice.getorcreateuser.service.GetOrCreateUserService;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
 import com.garage.userservice.shared.identity.AuthenticatedIdentityResolver;
 import com.garage.userservice.shared.identity.AuthenticatedProfileResolver;
+import com.garage.userservice.updateuser.dto.UpdateUserRequest;
+import com.garage.userservice.updateuser.service.UpdateUserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,16 +26,19 @@ public class UserController {
 
   private final CreateUserService createUserService;
   private final GetOrCreateUserService getOrCreateUserService;
+  private final UpdateUserService updateUserService;
   private final AuthenticatedIdentityResolver identityResolver;
   private final AuthenticatedProfileResolver profileResolver;
 
   public UserController(
       CreateUserService createUserService,
       GetOrCreateUserService getOrCreateUserService,
+      UpdateUserService updateUserService,
       AuthenticatedIdentityResolver identityResolver,
       AuthenticatedProfileResolver profileResolver) {
     this.createUserService = createUserService;
     this.getOrCreateUserService = getOrCreateUserService;
+    this.updateUserService = updateUserService;
     this.identityResolver = identityResolver;
     this.profileResolver = profileResolver;
   }
@@ -50,5 +56,12 @@ public class UserController {
     AuthenticatedIdentity identity = identityResolver.resolve(authentication);
     return getOrCreateUserService.getOrCreate(
         identity, () -> profileResolver.resolve(authentication));
+  }
+
+  @PatchMapping("/me")
+  UserResponse updateCurrentUser(
+      JwtAuthenticationToken authentication, @Valid @RequestBody UpdateUserRequest request) {
+    AuthenticatedIdentity identity = identityResolver.resolve(authentication);
+    return updateUserService.update(identity, request);
   }
 }
