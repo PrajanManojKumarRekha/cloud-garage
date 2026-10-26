@@ -286,9 +286,13 @@ Errors from the model client are not caught and not retried.
 | `ValueError` from the model client | Bad credentials, bad request, safety refusal or unknown model (not retried) | 500 |
 
 **Status and limits**
-- **Only tried with fake clients.** The tests use `MockLlmClient` and fake providers behind the real
-  `FallbackLlmClient`. No real Gemini or OpenAI model has been asked for a spec, so how often real
-  models produce a valid spec, and how well the prompt resists a hostile goal, are unknown.
+- **Tested with fake clients, and tried once by hand on real models.** The automated tests use
+  `MockLlmClient` and fake providers behind the real `FallbackLlmClient`, so they need no keys. In one
+  manual run against the real Gemini and OpenAI providers, four goals (a clear one, one with an
+  unmeasurable ask, a vague one and one that tried to override the instructions) each compiled on the
+  first attempt: the unmeasurable ask was listed under `unscored`, the vague goals returned the default
+  spec, and the override attempt was not followed. That is one run of four goals, so how often real
+  models produce a valid spec, and how well the prompt resists a hostile goal in general, are still unknown.
 - **The default spec values are placeholders.** Only the p95 latency primary metric, 3 runs and
   the `testsPass` plus max-error-rate gate were chosen. The error-rate limit, workload, weights
   and seed in `app/spec/defaults.py` still have to be confirmed by the team.
@@ -361,6 +365,9 @@ not a spec. Only a bad reply counts as a failed attempt; errors from the model c
 | `ValueError` from the model client | Bad credentials, bad request, safety refusal or unknown model (not retried) | 500 |
 | `ContractsNotFound` | The `contracts/` folder or a schema is missing | 500 |
 
+`GoalTooLong` and `SpecHashMismatch` are exported from `app.spec`, `LlmServiceUnavailable` is in
+`app.llm.fallback` and `ContractsNotFound` is in `app.spec.contracts`; the rest come from `app.recommendations`.
+
 **Limits of what is checked**
 - **Duplicate fixes are not caught.** Two recommendations can describe the same fix in different words, and
   nothing checks for it. The checks compare each recommendation with the contract, the project and the
@@ -373,8 +380,16 @@ not a spec. Only a bad reply counts as a failed attempt; errors from the model c
   closed, the extractor counts each as a separate object and the model is told "the reply has N JSON
   objects" instead of that the reply was incomplete. It is still retried, and a stray inner object is never
   accepted as a list. The spec compiler shares this behaviour.
-- **Only tried with fake clients.** No real Gemini or OpenAI model has been asked for recommendations, so how
-  often real models return a valid list, and how well the prompt resists hostile code, are unknown.
+- **Tested with fake clients, and tried once by hand on real models.** The automated tests use
+  `MockLlmClient`, a scripted client, and two fake providers behind the real `FallbackLlmClient`, so they
+  need no keys. In one manual run against the real providers, a small sample project (a checkout function
+  that queried the database once per item, and a connection opened on every call) returned a valid list on
+  the first attempt, and the two planted problems were ranked first and second. Gemini's free tier
+  (5 requests a minute) was hit during the run and the fallback handled it. That is a single run on one
+  small project, so how often real models return a valid list, whether their ranking is generally good, and
+  how well the prompt resists hostile code are still unknown.
+- **The Docker image has no `contracts/` folder yet**, so the loop raises `ContractsNotFound` in the container
+  until the image copies it in. It works in local runs and tests.
 - There is no endpoint for this yet.
 
 **The project context has no contract yet.** `ProjectContext` (the goal, a repo summary, `SourceFile`
