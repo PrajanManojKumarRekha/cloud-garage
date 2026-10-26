@@ -1,7 +1,7 @@
 # Diagnosis storage design (SCRUM-31)
 
-Status: diagnosis/job, locked-spec, and recommendation storage implemented.
-Experiment/result storage remains a proposal.
+Status: diagnosis/job, locked-spec, recommendation, and variant plan storage implemented.
+Benchmark run/metric and final-result storage remain proposals.
 Kripa approved PostgreSQL, SQLAlchemy, Alembic, multiple jobs with at most one
 active job per diagnosis, retries retaining the job ID, and retry_limit counting
 additional attempts (2026-10-26). Diagnosis completion is `COMPLETED`.
@@ -9,11 +9,12 @@ additional attempts (2026-10-26). Diagnosis completion is `COMPLETED`.
 Current files: `app/storage/models.py`, `app/storage/database.py`, and migration
 `0001_diagnosis_and_jobs`, plus `app/storage/specs.py` and `0002_locked_specs`.
 Recommendation storage adds `app/storage/recommendations.py` and
-`0003_recommendations`. The four tables are `diagnoses`, `diagnosis_jobs`,
-`locked_specs`, and `recommendations`. Persistence is available through SQLAlchemy
-sessions; no HTTP or worker wiring has been added. Variants, runs/metrics and
-result records remain for the next increments. Full SCRUM-31 acceptance is not
-complete yet.
+`0003_recommendations`. The first four tables are `diagnoses`, `diagnosis_jobs`,
+`locked_specs`, and `recommendations`, extended by `app/storage/variants.py` and
+`0004_variants` with `variants`/`variant_recommendations`. Persistence is available
+through SQLAlchemy sessions; no HTTP or worker wiring has been added. Runs/metrics
+and final result records remain for the next increments. Full SCRUM-31 acceptance
+is not complete yet.
 
 ## Purpose and boundaries
 
@@ -151,10 +152,23 @@ within the same project and only between diagnoses with equal `spec_hash`.
 ### variants
 
 Identify rows by `(diagnosis_id, variant_id)`; permitted IDs are exactly
-`baseline`, `sandboxA`, `sandboxB`, and `solo`. Keep the full Variant JSON,
-including recommendation ranks. The planner validates the grouping: baseline
-has none, A and B have two each, and solo has one. Storage must reject references
-to recommendations from another diagnosis.
+`baseline`, `sandboxA`, `sandboxB`, and `solo`. Reconstruct full Variant JSON from
+this table plus `variant_recommendations`, rather than duplicating membership
+inside a JSON payload. Each link has `(diagnosis_id, rank)` as its identity and
+references both `(diagnosis_id, variant_id)` and `(diagnosis_id, rank)` in the
+variant and recommendation tables. This enforces same-diagnosis membership and
+at most one assignment per rank. Database checks prohibit baseline links.
+
+The save helper requires the saved locked spec and complete recommendations,
+validates each shared Variant shape, requires all four IDs and exactly-once rank
+assignment, and rejects conflicts in either direction. Baseline has none, A/B
+two each, and solo one. It takes a parent-spec lock and saves all four variants
+and five links under one savepoint; caller controls commit/rollback. It rejects
+replacement. Reads reconstruct and validate the complete plan in fixed variant
+order, with sorted ranks. No planner, status transitions, or execution is added.
+Synergy/strategy decisions and impossible-grouping fallback remain SCRUM-100.
+Complete counts/conflict checks live in helpers; direct administrative edits or
+partial inserts are not prohibited. No modification helper is exposed.
 
 ### benchmark_runs and benchmark_metrics
 

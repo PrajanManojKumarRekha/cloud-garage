@@ -447,8 +447,9 @@ estimated gain, and nothing here tests which is best, only that the plan is vali
 The [storage design](docs/data-model.md) maps diagnosis inputs, findings, results,
 and background job records to database tables. Diagnosis/job tables are in the
 first migration; confirmed spec storage is in `0002_locked_specs`, and ranked
-findings are in `0003_recommendations`. Experiment and result storage are planned
-next; completed result retrieval is not implemented yet.
+findings are in `0003_recommendations`. Experiment plans and their recommendation
+links are in `0004_variants`. Benchmark measurements and final result storage
+remain planned; completed result retrieval is not implemented yet.
 
 The agreed status for a successfully finished diagnosis is `COMPLETED`, replacing
 the earlier `COMPLETE` spelling. Proposed diagnosis statuses are `SPEC_DRAFT`,
@@ -563,6 +564,37 @@ agreement, but complete-list counts and project/metric validation are enforced
 by the save helper. No replacement/edit/delete helper is exposed; direct
 administrative updates/deletes are not prohibited by this increment.
 
+### Variant plan storage
+
+Migration `0004_variants` creates `variants` and `variant_recommendations`.
+The first identifies each diagnosis's `baseline`, `sandboxA`, `sandboxB`, and
+`solo`. The second links recommendation ranks to their variant within the same
+diagnosis. Recommendation content is not duplicated. Each diagnosis/rank pair
+can occur in at most one link; baseline cannot have links. Both link references
+include the diagnosis ID, preventing cross-diagnosis references.
+
+`save_variants(session, diagnosis_id, raw)` in `app/storage/variants.py` takes a
+list of four existing-contract Variant objects. It requires a verified saved
+spec and five saved recommendations, validates each shape, checks the 0/2/2/1
+group sizes and exactly-once assignment of ranks 1-5, and rejects conflicts in
+either direction using the saved recommendations' `conflictsWith` fields. It
+does not choose groups, enforce strategy diversity, plan synergy grouping,
+execute experiments, or define a fallback for an impossible grouping; those
+planning decisions remain SCRUM-100. A second saved plan is rejected.
+
+The helper takes the same parent spec row lock as recommendation saving and
+inserts all four variants and five links under one savepoint. It flushes but
+does not commit or change diagnosis status; the caller owns the outer transaction
+and must check authorization. `get_variants(session, diagnosis_id)` returns
+contract-shaped objects in baseline/A/B/solo order with sorted ranks, or `None`
+when no plan exists. It reconstructs them from the two tables and refuses partial
+or conflicting plans, rather than keeping a duplicate JSON plan in storage.
+
+Database rules enforce names, parent references, rank bounds/uniqueness, and no
+baseline links. Complete-plan counts and conflict rules are helper-level checks;
+administrative SQL can create partial data, and direct edits/deletes are not
+blocked. No edit/delete helper is exposed. Benchmark run storage follows later.
+
 ### Isolated PostgreSQL storage tests
 
 The regular suite skips storage integration tests unless
@@ -603,6 +635,13 @@ the existing Google SDK warning. Tests cover complete-list retrieval, invalid
 inputs and source hash, duplicate save rejection, lookup-field consistency,
 partial-insert rollback, outer rollback, and migration upgrade preserving old
 diagnosis/spec records. No real LLM calls or production database checks were run.
+
+Variant-storage verification (2026-10-26): full suite **428 passed**, with the
+existing Google SDK warning. Includes fresh migrations, upgrade from0003 preserving
+recommendations, four-variant/five-link retrieval, missing/duplicate rank and group
+rejection, one-sided conflict rejection, invalid link rejection, second-save
+rejection, failed-insert rollback, and outer transaction rollback. No benchmark
+execution or production database checks were run.
 
 ## Tests
 

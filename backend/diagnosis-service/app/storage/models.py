@@ -49,6 +49,9 @@ class Diagnosis(Base):
     recommendations: Mapped[list["RecommendationRecord"]] = relationship(
         back_populates="diagnosis", passive_deletes="all", order_by="RecommendationRecord.rank",
     )
+    variants: Mapped[list["VariantRecord"]] = relationship(
+        back_populates="diagnosis", passive_deletes="all", order_by="VariantRecord.variant_id",
+    )
 
 
 class DiagnosisJob(Base):
@@ -146,3 +149,43 @@ class RecommendationRecord(Base):
     bottleneck_type: Mapped[str] = mapped_column(String(30))
     component_id: Mapped[UUID] = mapped_column(Uuid)
     diagnosis: Mapped[Diagnosis] = relationship(back_populates="recommendations")
+
+
+class VariantRecord(Base):
+    """One experiment choice; recommendation membership is stored in link rows."""
+
+    __tablename__ = "variants"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id"], ["locked_specs.diagnosis_id"],
+                            name="fk_variants_locked_spec", ondelete="RESTRICT"),
+        CheckConstraint("variant_id IN ('baseline','sandboxA','sandboxB','solo')", name="ck_variants_id"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_variants_diagnosis", ondelete="RESTRICT"), primary_key=True,
+    )
+    variant_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    diagnosis: Mapped[Diagnosis] = relationship(back_populates="variants")
+    recommendation_links: Mapped[list["VariantRecommendationRecord"]] = relationship(
+        back_populates="variant", passive_deletes="all", order_by="VariantRecommendationRecord.rank",
+    )
+
+
+class VariantRecommendationRecord(Base):
+    """A rank belongs to at most one variant within its own diagnosis."""
+
+    __tablename__ = "variant_recommendations"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id", "variant_id"], ["variants.diagnosis_id", "variants.variant_id"],
+                            name="fk_variant_links_variant", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["diagnosis_id", "rank"], ["recommendations.diagnosis_id", "recommendations.rank"],
+                            name="fk_variant_links_recommendation", ondelete="RESTRICT"),
+        CheckConstraint("rank BETWEEN 1 AND 5", name="ck_variant_links_rank"),
+        CheckConstraint("variant_id <> 'baseline'", name="ck_variant_links_no_baseline"),
+        Index("ix_variant_links_variant", "diagnosis_id", "variant_id"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    rank: Mapped[int] = mapped_column(Integer, primary_key=True)
+    variant_id: Mapped[str] = mapped_column(String(20))
+    variant: Mapped[VariantRecord] = relationship(back_populates="recommendation_links")
