@@ -8,10 +8,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.garage.projectservice.api.dto.PageResponse;
+import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectDetailsResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.api.dto.RepositoryResponse;
+import com.garage.projectservice.createcomponent.dto.CreateProjectComponentRequest;
+import com.garage.projectservice.createcomponent.service.CreateProjectComponentService;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
@@ -58,6 +61,8 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private CreateProjectService createProjectService;
 
   @MockitoBean private CreateProjectRepositoryService createProjectRepositoryService;
+
+  @MockitoBean private CreateProjectComponentService createProjectComponentService;
 
   @MockitoBean private GetProjectService getProjectService;
 
@@ -163,6 +168,90 @@ class ProjectControllerWebMvcTest {
     assertThat(requestCaptor.getValue().repositoryUrl()).isEqualTo("https://github.com/garage/api");
     assertThat(requestCaptor.getValue().provider()).isEqualTo("github");
     assertThat(requestCaptor.getValue().defaultBranch()).isEqualTo("main");
+  }
+
+  @Test
+  void createsComponent() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    given(createProjectComponentService.create(any(), any(), any()))
+        .willReturn(
+            new ProjectComponentResponse(
+                UUID.fromString("44444444-4444-4444-4444-444444444444"),
+                repositoryId,
+                "Orders",
+                "service",
+                "Order service",
+                "Java",
+                "/orders"));
+
+    assertThat(
+            mvc.post()
+                .uri("/api/1/projects/{projectId}/components", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "repositoryId": "33333333-3333-3333-3333-333333333333",
+                      "name": " Orders ",
+                      "componentType": " SERVICE ",
+                      "description": " Order service ",
+                      "technology": " Java ",
+                      "sourcePath": " /orders "
+                    }
+                    """))
+        .hasStatus(HttpStatus.CREATED)
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.id").isNotNull();
+              assertThat(body).extractingPath("$.repositoryId").isEqualTo(repositoryId.toString());
+              assertThat(body).extractingPath("$.name").isEqualTo("Orders");
+              assertThat(body).extractingPath("$.componentType").isEqualTo("service");
+            });
+
+    ArgumentCaptor<CreateProjectComponentRequest> requestCaptor =
+        ArgumentCaptor.forClass(CreateProjectComponentRequest.class);
+    verify(createProjectComponentService)
+        .create(eq(PROJECT_ID), eq(OWNER_ID), requestCaptor.capture());
+    assertThat(requestCaptor.getValue().name()).isEqualTo("Orders");
+    assertThat(requestCaptor.getValue().componentType()).isEqualTo("service");
+    assertThat(requestCaptor.getValue().repositoryId()).isEqualTo(repositoryId);
+  }
+
+  @Test
+  void rejectsInvalidComponentCreateRequests() {
+    assertThat(
+            mvc.post()
+                .uri("/api/1/projects/{projectId}/components", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"name":" ","componentType":"invalid"}
+                    """))
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Validation failed");
+    verify(createProjectComponentService, never()).create(any(), any(), any());
+  }
+
+  @Test
+  void rejectsMalformedComponentCreateInputs() {
+    assertInvalidHttpInput(
+        mvc.post()
+            .uri("/api/1/projects/not-a-uuid/components")
+            .header("X-User-Id", OWNER_ID.toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Orders\",\"componentType\":\"service\"}"));
+    assertInvalidHttpInput(
+        mvc.post()
+            .uri("/api/1/projects/{projectId}/components", PROJECT_ID)
+            .header("X-User-Id", "not-a-uuid")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Orders\",\"componentType\":\"service\"}"));
+    verify(createProjectComponentService, never()).create(any(), any(), any());
   }
 
   @Test

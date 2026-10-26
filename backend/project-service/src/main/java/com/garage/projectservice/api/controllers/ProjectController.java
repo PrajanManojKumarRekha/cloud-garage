@@ -1,10 +1,13 @@
 package com.garage.projectservice.api.controllers;
 
 import com.garage.projectservice.api.dto.PageResponse;
+import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectDetailsResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.api.dto.RepositoryResponse;
+import com.garage.projectservice.createcomponent.dto.CreateProjectComponentRequest;
+import com.garage.projectservice.createcomponent.service.CreateProjectComponentService;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
@@ -43,6 +46,7 @@ public class ProjectController {
 
   private final CreateProjectService createProjectService;
   private final CreateProjectRepositoryService createProjectRepositoryService;
+  private final CreateProjectComponentService createProjectComponentService;
   private final GetProjectService getProjectService;
   private final ListProjectRepositoriesService listProjectRepositoriesService;
   private final GetProjectRepositoryService getProjectRepositoryService;
@@ -57,6 +61,7 @@ public class ProjectController {
   public ProjectController(
       CreateProjectService createProjectService,
       CreateProjectRepositoryService createProjectRepositoryService,
+      CreateProjectComponentService createProjectComponentService,
       GetProjectService getProjectService,
       ListProjectRepositoriesService listProjectRepositoriesService,
       GetProjectRepositoryService getProjectRepositoryService,
@@ -69,6 +74,7 @@ public class ProjectController {
       DeleteProjectService deleteProjectService) {
     this.createProjectService = createProjectService;
     this.createProjectRepositoryService = createProjectRepositoryService;
+    this.createProjectComponentService = createProjectComponentService;
     this.getProjectService = getProjectService;
     this.listProjectRepositoriesService = listProjectRepositoriesService;
     this.getProjectRepositoryService = getProjectRepositoryService;
@@ -96,6 +102,15 @@ public class ProjectController {
       @Valid @RequestBody CreateRepositoryRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(createProjectRepositoryService.create(projectId, ownerUserId, request));
+  }
+
+  @PostMapping(value = "/{projectId}/components", version = "1")
+  ResponseEntity<ProjectComponentResponse> createComponent(
+      @PathVariable UUID projectId,
+      @RequestHeader("X-User-Id") UUID ownerUserId,
+      @Valid @RequestBody CreateProjectComponentRequest request) {
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(createProjectComponentService.create(projectId, ownerUserId, request));
   }
 
   @GetMapping(value = "/{projectId}", version = "1")
