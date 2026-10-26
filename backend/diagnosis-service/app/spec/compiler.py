@@ -9,7 +9,7 @@ from app.llm.client import LlmClient
 from app.spec.contracts import load_benchmark_spec_schema, load_metric_names
 from app.spec.defaults import default_spec
 from app.spec.extraction import UnreadableReply, VagueGoal, extract_reply
-from app.spec.locking import LockedSpec, lock_spec
+from app.spec.locking import LockedSpec, lock_spec, utc_now
 from app.spec.prompting import build_prompt, build_retry_prompt
 from app.spec.validation import SpecProblem, validate_spec
 
@@ -52,7 +52,7 @@ def _default_result(
 async def compile_spec(
     goal: str,
     llm: LlmClient,
-    clock: Callable[[], datetime],
+    clock: Callable[[], datetime] = utc_now,
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     contracts_dir: Path | None = None,
 ) -> CompileResult:

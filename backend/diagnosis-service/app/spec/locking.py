@@ -12,6 +12,11 @@ import rfc8785
 from app.spec.validation import require_valid_spec
 
 
+def utc_now() -> datetime:
+    """The current time as an aware UTC datetime."""
+    return datetime.now(timezone.utc)
+
+
 @dataclass(frozen=True)
 class LockedSpec:
     """A confirmed spec plus the proof it was locked."""
@@ -39,8 +44,11 @@ def hash_spec(spec: dict) -> str:
     return "sha256:" + hashlib.sha256(rfc8785.dumps(spec)).hexdigest()
 
 
-def lock_spec(spec: dict, clock: Callable[[], datetime], contracts_dir: Path | None = None) -> LockedSpec:
-    """Validate the spec, then return a copy of it with its hash and lock time."""
+def lock_spec(spec: dict, clock: Callable[[], datetime] = utc_now, contracts_dir: Path | None = None) -> LockedSpec:
+    """Validate the spec, then return a copy of it with its hash and lock time.
+
+    `clock` is a parameter so tests can fix the time; it defaults to the real one.
+    """
     require_valid_spec(spec, contracts_dir)
     moment = clock()
     if moment.tzinfo is None:
