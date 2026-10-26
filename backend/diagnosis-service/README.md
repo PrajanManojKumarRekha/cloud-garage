@@ -314,15 +314,27 @@ the client. HTTPX sends health-test requests directly to the app without a netwo
 server. These requests do not run startup/shutdown hooks; separate live checks
 verify server startup and shutdown. Tests run sequentially.
 
+The full suite requires no real API keys or `.env` file. Test fixtures supply dummy
+settings and replace provider constructors before importing the application;
+socket connections are blocked during unit tests. Startup checks in fresh Python
+processes verify that missing keys still reject normal application startup.
+Run the full `python -m pytest` command above, not only the fallback test file,
+before merging a change. These tests do not establish live provider availability.
+
+CI test repair validation (2026-10-25): full suite **51 passed** locally without
+real credentials; bytecode compilation and wheel packaging passed. The existing
+Google SDK deprecation warning remains. A new Bitbucket pipeline run is required
+after publishing the repair.
+
 ### Provider fallback tests (SCRUM-51)
 
-Comprehensive tests for real LLM provider integration and fallback flow:
+Coordinator tests using simulated providers cover:
 
 - **Primary success**: Gemini responds successfully; OpenAI not called
 - **Fallback scenarios**: Primary times out, connection fails, rate limited, or returns 500/502/503/504 → secondary (OpenAI) succeeds
 - **No-fallback errors**: Bad request, invalid credentials, unsupported model, or safety refusal → error propagates immediately, secondary not tried
 - **All providers fail**: Both Gemini and OpenAI fail or timeout → clear LlmServiceUnavailable error
-- **Timeout and deadlines**: Per-provider (30s) and overall (60s) deadlines enforced correctly
+- **Timeout and deadlines**: Simulated timeouts and exhaustion of the overall budget
 - **Provider attribution**: Service tracks which provider answered each request
 
 Tests use mock providers that simulate all scenarios without network calls or credentials.

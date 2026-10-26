@@ -7,12 +7,13 @@ from httpx import ASGITransport, AsyncClient
 
 from app.config import Settings
 from app.health import health
-from app.main import create_app
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("environment", ["dev-local", "dev", "prod"])
 async def test_health_returns_up_in_each_environment(environment):
+    from app.main import create_app
+
     application = create_app(Settings(environment=environment))
 
     async with AsyncClient(

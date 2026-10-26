@@ -28,6 +28,35 @@ def test_defaults_support_local_development():
 
     assert settings.environment == "dev-local"
     assert settings.app_name == "Garage Diagnosis Service"
+    assert settings.llm_provider == "fallback"
+
+
+@pytest.mark.parametrize("field", ["gemini_api_key", "openai_api_key"])
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_missing_or_blank_credentials_are_rejected(monkeypatch, field, value):
+    variable = f"DIAGNOSIS_{field.upper()}"
+    if value is None:
+        monkeypatch.delenv(variable)
+    else:
+        monkeypatch.setenv(variable, value)
+
+    with pytest.raises(ValidationError) as error:
+        Settings()
+
+    assert field in {item["loc"][0] for item in error.value.errors()}
+
+
+def test_provider_settings_can_be_overridden(monkeypatch):
+    monkeypatch.setenv("DIAGNOSIS_GEMINI_MODEL", "test-gemini-model")
+    monkeypatch.setenv("DIAGNOSIS_OPENAI_MODEL", "test-openai-model")
+    monkeypatch.setenv("DIAGNOSIS_LLM_TIMEOUT_PER_PROVIDER", "10")
+    monkeypatch.setenv("DIAGNOSIS_LLM_TIMEOUT_OVERALL", "20")
+
+    settings = Settings()
+    assert settings.gemini_model == "test-gemini-model"
+    assert settings.openai_model == "test-openai-model"
+    assert settings.llm_timeout_per_provider == 10
+    assert settings.llm_timeout_overall == 20
 
 
 def test_environment_variables_override_defaults(monkeypatch):
