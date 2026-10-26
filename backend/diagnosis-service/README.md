@@ -307,7 +307,32 @@ returns every problem (an empty list means valid) as `SpecProblem(path, message)
 the spec compiler uses. It checks the reply against `contracts/recommendation-list.schema.json`,
 then the rules that schema cannot express: each rank from 1 to 5 is used once, every `componentId`
 is a component of the project, and a recommendation's `synergiesWith` and `conflictsWith` neither
-include its own rank nor overlap. The model call, prompt and retry loop are not written yet.
+include its own rank nor overlap. The model call and the retry loop are not written yet.
+
+`build_prompt(project, locked_spec["spec"], list_schema, item_schema)` builds the first prompt and
+`build_retry_prompt(first_prompt_text, previous_reply, problems)` the later ones. The prompt tells the model
+to rank by the spec's primary metric and weights, to use only the component ids it was given, and to use
+only the spec's measured metrics for `expectedGain.metric`. The goal, summary, components and code go in
+tagged blocks marked as data, with our own tags removed from their text; file paths and component names are
+reduced to one plain line. Only the spec's numbers and fixed names are shown to the model, not its free
+text (`name`, `unscored`). `build_prompt` returns a `BuiltPrompt` that also lists the files left out or cut
+off for size; the prompt tells the model it has not seen them, and a caller can show the same list to the
+user. Goals over 2000 characters raise `GoalTooLong`; a project with no components, or too many, raises
+`BadComponents`, because the model must cite a component.
+
+**The size limits are placeholders.** `app/recommendations/prompting.py` limits the summary, each file, all
+files together and the number of components, counted in characters, not tokens. The team has to confirm
+the numbers. Files are shown in the order given, so whoever supplies them must put the most relevant first.
+
+**Secrets in code are not handled yet.** Source files are sent to the model providers (Gemini and OpenAI)
+exactly as given. Nothing removes passwords, API keys, tokens or other secrets from the code first, and the
+prompt only asks the model to ignore instructions in it; that does not protect secrets. Until a scrubbing
+step exists, do not send a repository that contains real credentials, and whatever supplies the files
+should leave out `.env` files and similar.
+
+**The measured-metrics rule is not enforced yet.** The prompt limits `expectedGain.metric` to the spec's
+metrics, but `validate_recommendation_list` still accepts any of the five shared metric names. The
+retry loop must pass the spec's metrics to it.
 
 **The project context has no contract yet.** `ProjectContext` (the goal, a repo summary, `SourceFile`
 entries with a path and content, and `Component` entries with a UUID `id` and a `name`) is plain
