@@ -455,6 +455,37 @@ the earlier `COMPLETE` spelling. Proposed diagnosis statuses are `SPEC_DRAFT`,
 and retries, while a diagnosis retains the investigation and its results.
 Downstream lifecycle code must use the agreed completion spelling.
 
+### Database connection setup
+
+SQLAlchemy connects Python storage code to PostgreSQL using the Psycopg 3 driver.
+Install dependencies from this service directory with the virtual environment active:
+
+```sh
+python -m pip install -e '.[test]'
+export DIAGNOSIS_DATABASE_URL='postgresql+psycopg://USER:PASSWORD@HOST:5432/DIAGNOSIS_DATABASE'
+```
+
+Replace placeholders locally and URL-encode special characters in credentials.
+Keep real credentials out of Git and logs. The database must be dedicated to
+Diagnosis Service; database provisioning is separate work. No `.env` is loaded,
+no database credentials have defaults, and no connection is opened at import.
+
+`create_database_engine()` in `app/storage/database.py` reads this URL, validates
+its format and driver, and prepares a reusable connection manager. It connects
+only when used; creating it does not prove that the database is reachable.
+`create_session_factory(engine)` creates database workspaces. Use
+`with factory.begin() as session:` to save related changes together or roll
+back on error; call `engine.dispose()` when its owner shuts down.
+
+This database API is synchronous: future async handlers must use a worker thread
+or an async database adapter. It is not wired into app startup or health checks.
+Alembic is installed for the next storage step; models and migration files follow
+in the next commit. Connection configuration tests require no running database:
+
+```sh
+python -m pytest tests/test_storage_config.py
+```
+
 ## Tests
 
 With the virtual environment active, from this service directory:
