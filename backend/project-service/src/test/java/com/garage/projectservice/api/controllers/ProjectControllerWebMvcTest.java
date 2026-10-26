@@ -8,12 +8,14 @@ import static org.mockito.Mockito.verify;
 
 import com.garage.projectservice.api.dto.PageResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
+import com.garage.projectservice.api.dto.ProjectDetailsResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
+import com.garage.projectservice.getprojectdetails.service.GetProjectDetailsService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
@@ -47,6 +49,8 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private GetProjectService getProjectService;
 
   @MockitoBean private GetProjectContextService getProjectContextService;
+
+  @MockitoBean private GetProjectDetailsService getProjectDetailsService;
 
   @MockitoBean private ListProjectsService listProjectsService;
 
@@ -109,14 +113,21 @@ class ProjectControllerWebMvcTest {
         mvc.get()
             .uri("/api/1/projects/{projectId}/context", PROJECT_ID)
             .header("X-User-Id", "not-a-uuid"));
+    assertInvalidHttpInput(
+        mvc.get()
+            .uri("/api/1/projects/{projectId}/details", PROJECT_ID)
+            .header("X-User-Id", "not-a-uuid"));
     verify(createProjectService, never()).create(any(), any());
     verify(getProjectContextService, never()).get(any(), any());
+    verify(getProjectDetailsService, never()).get(any(), any());
   }
 
   @Test
   void requiresOwnerHeaderForOwnedProjectOperations() {
     assertMissingOwnerHeader(mvc.get().uri("/api/1/projects/{projectId}", PROJECT_ID));
     assertMissingOwnerHeader(mvc.get().uri("/api/1/projects/{projectId}/context", PROJECT_ID));
+    assertMissingOwnerHeader(mvc.get().uri("/api/1/projects/{projectId}/details", PROJECT_ID));
+    verify(getProjectDetailsService, never()).get(any(), any());
     assertMissingOwnerHeader(mvc.get().uri("/api/1/projects"));
     assertMissingOwnerHeader(
         mvc.patch()
@@ -241,6 +252,38 @@ class ProjectControllerWebMvcTest {
   }
 
   @Test
+  void getsProjectDetails() {
+    given(getProjectDetailsService.get(PROJECT_ID, OWNER_ID))
+        .willReturn(
+            new ProjectDetailsResponse(
+                response("Cloud Garage", "Description", "monolith"),
+                List.of(),
+                List.of(),
+                List.of()));
+
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects/{projectId}/details", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatusOk()
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.project.id").isEqualTo(PROJECT_ID.toString());
+              assertThat(body).extractingPath("$.project.name").isEqualTo("Cloud Garage");
+              assertThat(body).extractingPath("$.project.description").isEqualTo("Description");
+              assertThat(body).extractingPath("$.project.architectureType").isEqualTo("monolith");
+              assertThat(body).extractingPath("$.components").isEqualTo(List.of());
+              assertThat(body).extractingPath("$.relationships").isEqualTo(List.of());
+              assertThat(body).extractingPath("$.databaseMetadata").isEqualTo(List.of());
+              assertThat(body).doesNotHavePath("$.repositories");
+              assertThat(body).doesNotHavePath("$.environments");
+              assertThat(body).doesNotHavePath("$.integrations");
+            });
+    verify(getProjectDetailsService).get(PROJECT_ID, OWNER_ID);
+  }
+
+  @Test
   void returnsProblemDetailWhenProjectIsNotFound() {
     given(getProjectService.get(PROJECT_ID, OWNER_ID))
         .willThrow(new ProjectNotFoundException(PROJECT_ID));
@@ -284,6 +327,22 @@ class ProjectControllerWebMvcTest {
   }
 
   @Test
+  void returnsProblemDetailWhenProjectDetailsIsNotFound() {
+    given(getProjectDetailsService.get(PROJECT_ID, OWNER_ID))
+        .willThrow(new ProjectNotFoundException(PROJECT_ID));
+
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects/{projectId}/details", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.detail")
+        .isEqualTo("Project " + PROJECT_ID + " was not found");
+    verify(getProjectDetailsService).get(PROJECT_ID, OWNER_ID);
+  }
+
+  @Test
   void rejectsMalformedProjectId() {
     assertInvalidHttpInput(
         mvc.get().uri("/api/1/projects/not-a-uuid").header("X-User-Id", OWNER_ID.toString()));
@@ -291,8 +350,13 @@ class ProjectControllerWebMvcTest {
         mvc.get()
             .uri("/api/1/projects/not-a-uuid/context")
             .header("X-User-Id", OWNER_ID.toString()));
+    assertInvalidHttpInput(
+        mvc.get()
+            .uri("/api/1/projects/not-a-uuid/details")
+            .header("X-User-Id", OWNER_ID.toString()));
     verify(getProjectService, never()).get(any(), any());
     verify(getProjectContextService, never()).get(any(), any());
+    verify(getProjectDetailsService, never()).get(any(), any());
   }
 
   @Test
@@ -460,6 +524,11 @@ class ProjectControllerWebMvcTest {
     assertThat(
             mvc.get()
                 .uri("/api/2/projects/{projectId}/context", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus4xxClientError();
+    assertThat(
+            mvc.get()
+                .uri("/api/2/projects/{projectId}/details", PROJECT_ID)
                 .header("X-User-Id", OWNER_ID.toString()))
         .hasStatus4xxClientError();
   }
