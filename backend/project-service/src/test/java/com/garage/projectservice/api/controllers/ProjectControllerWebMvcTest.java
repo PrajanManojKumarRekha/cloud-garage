@@ -17,6 +17,7 @@ import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
 import com.garage.projectservice.createrepository.service.CreateProjectRepositoryService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
+import com.garage.projectservice.deleterepository.service.DeleteProjectRepositoryService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
 import com.garage.projectservice.getprojectdetails.service.GetProjectDetailsService;
@@ -25,6 +26,7 @@ import com.garage.projectservice.listprojectrepositories.service.ListProjectRepo
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
+import com.garage.projectservice.shared.exceptions.RepositoryInUseException;
 import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.service.UpdateProjectService;
@@ -74,6 +76,8 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private UpdateProjectRepositoryService updateProjectRepositoryService;
 
   @MockitoBean private DeleteProjectService deleteProjectService;
+
+  @MockitoBean private DeleteProjectRepositoryService deleteProjectRepositoryService;
 
   @Test
   void createsProject() {
@@ -923,6 +927,91 @@ class ProjectControllerWebMvcTest {
   }
 
   @Test
+  void deletesRepository() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+
+    assertThat(
+            mvc.delete()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    repositoryId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NO_CONTENT)
+        .hasBodyTextEqualTo("");
+
+    verify(deleteProjectRepositoryService).delete(PROJECT_ID, repositoryId, OWNER_ID);
+  }
+
+  @Test
+  void rejectsMalformedRepositoryDeleteInputs() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    assertMissingOwnerHeader(
+        mvc.delete()
+            .uri(
+                "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                PROJECT_ID,
+                repositoryId));
+    assertInvalidHttpInput(
+        mvc.delete()
+            .uri(
+                "/api/1/projects/{projectId}/repositories/{repositoryId}", PROJECT_ID, repositoryId)
+            .header("X-User-Id", "not-a-uuid"));
+    assertInvalidHttpInput(
+        mvc.delete()
+            .uri("/api/1/projects/not-a-uuid/repositories/{repositoryId}", repositoryId)
+            .header("X-User-Id", OWNER_ID.toString()));
+    assertInvalidHttpInput(
+        mvc.delete()
+            .uri("/api/1/projects/{projectId}/repositories/not-a-uuid", PROJECT_ID)
+            .header("X-User-Id", OWNER_ID.toString()));
+    verify(deleteProjectRepositoryService, never()).delete(any(), any(), any());
+  }
+
+  @Test
+  void mapsRepositoryDeleteNotFoundAndConflict() {
+    UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    givenDeleteFailure(new ProjectNotFoundException(PROJECT_ID), repositoryId);
+    assertThat(
+            mvc.delete()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    repositoryId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Project not found");
+
+    givenDeleteFailure(new RepositoryNotFoundException(repositoryId), repositoryId);
+    assertThat(
+            mvc.delete()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    repositoryId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Repository not found");
+
+    givenDeleteFailure(new RepositoryInUseException(repositoryId), repositoryId);
+    assertThat(
+            mvc.delete()
+                .uri(
+                    "/api/1/projects/{projectId}/repositories/{repositoryId}",
+                    PROJECT_ID,
+                    repositoryId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.CONFLICT)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Repository in use");
+  }
+
+  @Test
   void mapsDeleteNotFoundAndMalformedId() {
     org.mockito.BDDMockito.willThrow(new ProjectNotFoundException(PROJECT_ID))
         .given(deleteProjectService)
@@ -1022,6 +1111,12 @@ class ProjectControllerWebMvcTest {
         .bodyJson()
         .extractingPath("$.title")
         .isEqualTo("Validation failed");
+  }
+
+  private void givenDeleteFailure(RuntimeException exception, UUID repositoryId) {
+    org.mockito.BDDMockito.willThrow(exception)
+        .given(deleteProjectRepositoryService)
+        .delete(PROJECT_ID, repositoryId, OWNER_ID);
   }
 
   private void assertValidationFailure(String content) {

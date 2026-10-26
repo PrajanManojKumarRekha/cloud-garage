@@ -10,6 +10,7 @@ import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
 import com.garage.projectservice.createrepository.service.CreateProjectRepositoryService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
+import com.garage.projectservice.deleterepository.service.DeleteProjectRepositoryService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
 import com.garage.projectservice.getprojectdetails.service.GetProjectDetailsService;
@@ -50,6 +51,7 @@ public class ProjectController {
   private final ListProjectsService listProjectsService;
   private final UpdateProjectService updateProjectService;
   private final UpdateProjectRepositoryService updateProjectRepositoryService;
+  private final DeleteProjectRepositoryService deleteProjectRepositoryService;
   private final DeleteProjectService deleteProjectService;
 
   public ProjectController(
@@ -63,6 +65,7 @@ public class ProjectController {
       ListProjectsService listProjectsService,
       UpdateProjectService updateProjectService,
       UpdateProjectRepositoryService updateProjectRepositoryService,
+      DeleteProjectRepositoryService deleteProjectRepositoryService,
       DeleteProjectService deleteProjectService) {
     this.createProjectService = createProjectService;
     this.createProjectRepositoryService = createProjectRepositoryService;
@@ -74,6 +77,7 @@ public class ProjectController {
     this.listProjectsService = listProjectsService;
     this.updateProjectService = updateProjectService;
     this.updateProjectRepositoryService = updateProjectRepositoryService;
+    this.deleteProjectRepositoryService = deleteProjectRepositoryService;
     this.deleteProjectService = deleteProjectService;
   }
 
@@ -156,5 +160,14 @@ public class ProjectController {
       @RequestHeader("X-User-Id") UUID ownerUserId,
       @Valid @RequestBody UpdateRepositoryRequest request) {
     return updateProjectRepositoryService.update(projectId, repositoryId, ownerUserId, request);
+  }
+
+  @DeleteMapping(value = "/{projectId}/repositories/{repositoryId}", version = "1")
+  ResponseEntity<Void> deleteRepository(
+      @PathVariable UUID projectId,
+      @PathVariable UUID repositoryId,
+      @RequestHeader("X-User-Id") UUID ownerUserId) {
+    deleteProjectRepositoryService.delete(projectId, repositoryId, ownerUserId);
+    return ResponseEntity.noContent().build();
   }
 }

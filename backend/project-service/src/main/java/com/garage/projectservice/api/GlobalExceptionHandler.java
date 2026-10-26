@@ -2,6 +2,7 @@ package com.garage.projectservice.api;
 
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
+import com.garage.projectservice.shared.exceptions.RepositoryInUseException;
 import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -31,6 +32,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(RepositoryNotFoundException.class)
   ResponseEntity<ProblemDetail> handleRepositoryNotFound(RepositoryNotFoundException exception) {
     return response(HttpStatus.NOT_FOUND, "Repository not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(RepositoryInUseException.class)
+  ResponseEntity<ProblemDetail> handleRepositoryInUse(RepositoryInUseException exception) {
+    return response(HttpStatus.CONFLICT, "Repository in use", exception.getMessage());
   }
 
   @ExceptionHandler(InvalidRequestException.class)
