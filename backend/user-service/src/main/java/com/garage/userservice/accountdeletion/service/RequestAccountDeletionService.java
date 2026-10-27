@@ -2,6 +2,7 @@ package com.garage.userservice.accountdeletion.service;
 
 import com.garage.userservice.accountdeletion.dto.AccountDeletionAcceptedResponse;
 import com.garage.userservice.accountdeletion.model.AccountDeletionJob;
+import com.garage.userservice.accountdeletion.model.AccountDeletionJobStatus;
 import com.garage.userservice.accountdeletion.repository.AccountDeletionJobRepository;
 import com.garage.userservice.domain.model.User;
 import com.garage.userservice.domain.model.UserStatus;
@@ -11,6 +12,7 @@ import com.garage.userservice.repository.UserRepository;
 import com.garage.userservice.shared.exceptions.UserNotFoundException;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
 import java.time.Instant;
+import java.util.EnumSet;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +21,8 @@ public class RequestAccountDeletionService {
 
   static final String AGGREGATE_TYPE = "ACCOUNT_DELETION";
   static final String EVENT_TYPE = "garage.account.deletion.requested.v1";
+  private static final EnumSet<AccountDeletionJobStatus> ACTIVE_JOB_STATUSES =
+      EnumSet.of(AccountDeletionJobStatus.PENDING, AccountDeletionJobStatus.PROCESSING);
 
   private final UserRepository userRepository;
   private final AccountDeletionJobRepository jobRepository;
@@ -42,7 +46,7 @@ public class RequestAccountDeletionService {
 
     if (user.getStatus() == UserStatus.DELETING) {
       return jobRepository
-          .findByUserId(user.getId())
+          .findFirstByUserIdAndStatusInOrderByRequestedAtDesc(user.getId(), ACTIVE_JOB_STATUSES)
           .map(AccountDeletionAcceptedResponse::from)
           .orElseThrow(() -> new IllegalStateException("Deleting account has no deletion job"));
     }

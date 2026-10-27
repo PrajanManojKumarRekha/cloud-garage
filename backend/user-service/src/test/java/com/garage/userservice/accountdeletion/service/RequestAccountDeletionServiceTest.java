@@ -83,7 +83,10 @@ class RequestAccountDeletionServiceTest {
             userRepository.findByAuth0IssuerAndAuth0SubForUpdate(
                 IDENTITY.issuer(), IDENTITY.subject()))
         .willReturn(Optional.of(user));
-    given(jobRepository.findByUserId(USER_ID)).willReturn(Optional.of(existingJob));
+    given(
+            jobRepository.findFirstByUserIdAndStatusInOrderByRequestedAtDesc(
+                org.mockito.ArgumentMatchers.eq(USER_ID), org.mockito.ArgumentMatchers.any()))
+        .willReturn(Optional.of(existingJob));
 
     var response = service.request(IDENTITY);
 
