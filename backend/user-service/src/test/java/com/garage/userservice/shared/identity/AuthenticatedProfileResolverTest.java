@@ -12,10 +12,40 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 class AuthenticatedProfileResolverTest {
 
+  private static final String NAMESPACED_EMAIL =
+      "https://garage-project-service/claims/email";
+  private static final String NAMESPACED_EMAIL_VERIFIED =
+      "https://garage-project-service/claims/email_verified";
+  private static final String NAMESPACED_DISPLAY_NAME =
+      "https://garage-project-service/claims/display_name";
+
   private final AuthenticatedProfileResolver resolver = new AuthenticatedProfileResolver();
 
   @Test
-  void resolvesVerifiedProfileFromJwtClaims() {
+  void prefersNamespacedProfileClaims() {
+    var request =
+        resolver.resolve(
+            authentication(
+                Map.of(
+                    NAMESPACED_EMAIL,
+                    " namespaced@example.com ",
+                    NAMESPACED_EMAIL_VERIFIED,
+                    true,
+                    NAMESPACED_DISPLAY_NAME,
+                    " Namespaced Alice ",
+                    "email",
+                    "standard@example.com",
+                    "email_verified",
+                    true,
+                    "name",
+                    "Standard Alice")));
+
+    assertThat(request.email()).isEqualTo("namespaced@example.com");
+    assertThat(request.displayName()).isEqualTo("Namespaced Alice");
+  }
+
+  @Test
+  void fallsBackToStandardAuth0ClaimsWhenNamespacedPairIsAbsent() {
     var request =
         resolver.resolve(
             authentication(
@@ -26,7 +56,17 @@ class AuthenticatedProfileResolverTest {
   }
 
   @Test
-  void fallsBackToNicknameThenEmailLocalPart() {
+  void fallsBackToStandardNameThenNicknameThenEmailLocalPart() {
+    var standardName =
+        resolver.resolve(
+            authentication(
+                Map.of(
+                    NAMESPACED_EMAIL,
+                    "alice@example.com",
+                    NAMESPACED_EMAIL_VERIFIED,
+                    true,
+                    "name",
+                    "Alice")));
     var nickname =
         resolver.resolve(
             authentication(
@@ -35,14 +75,58 @@ class AuthenticatedProfileResolverTest {
         resolver.resolve(
             authentication(Map.of("email", "alice@example.com", "email_verified", true)));
 
+    assertThat(standardName.displayName()).isEqualTo("Alice");
     assertThat(nickname.displayName()).isEqualTo("ally");
     assertThat(emailFallback.displayName()).isEqualTo("alice");
   }
 
   @Test
-  void rejectsMissingOrUnverifiedEmail() {
+  void rejectsMissingEmailPair() {
     assertThatThrownBy(() -> resolver.resolve(authentication(Map.of("name", "Alice"))))
         .isInstanceOf(ProfileClaimsRequiredException.class);
+  }
+
+  @Test
+  void rejectsPartialNamespacedPairWithoutMixingStandardClaims() {
+    assertThatThrownBy(
+            () ->
+                resolver.resolve(
+                    authentication(
+                        Map.of(
+                            NAMESPACED_EMAIL,
+                            "alice@example.com",
+                            "email_verified",
+                            true))))
+        .isInstanceOf(ProfileClaimsRequiredException.class);
+    assertThatThrownBy(
+            () ->
+                resolver.resolve(
+                    authentication(
+                        Map.of(
+                            NAMESPACED_EMAIL_VERIFIED,
+                            true,
+                            "email",
+                            "alice@example.com"))))
+        .isInstanceOf(ProfileClaimsRequiredException.class);
+  }
+
+  @Test
+  void rejectsMalformedEmailAndNonBooleanVerificationFlag() {
+    assertThatThrownBy(
+            () ->
+                resolver.resolve(
+                    authentication(Map.of("email", "not-an-email", "email_verified", true))))
+        .isInstanceOf(ProfileClaimsRequiredException.class);
+    assertThatThrownBy(
+            () ->
+                resolver.resolve(
+                    authentication(
+                        Map.of("email", "alice@example.com", "email_verified", "true"))))
+        .isInstanceOf(ProfileClaimsRequiredException.class);
+  }
+
+  @Test
+  void rejectsUnverifiedEmail() {
     assertThatThrownBy(
             () ->
                 resolver.resolve(
