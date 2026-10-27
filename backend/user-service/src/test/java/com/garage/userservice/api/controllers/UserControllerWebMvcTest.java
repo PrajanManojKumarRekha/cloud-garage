@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -14,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.garage.userservice.accountdeletion.dto.AccountDeletionAcceptedResponse;
+import com.garage.userservice.accountdeletion.service.RequestAccountDeletionService;
 import com.garage.userservice.api.GlobalExceptionHandler;
 import com.garage.userservice.api.dto.UserResponse;
 import com.garage.userservice.config.SecurityConfig;
@@ -27,6 +30,7 @@ import com.garage.userservice.shared.identity.AuthenticatedIdentity;
 import com.garage.userservice.shared.identity.AuthenticatedIdentityResolver;
 import com.garage.userservice.shared.identity.AuthenticatedProfileResolver;
 import com.garage.userservice.updateuser.service.UpdateUserService;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -66,6 +70,8 @@ class UserControllerWebMvcTest {
   @MockitoBean private IdentityResolutionService identityResolutionService;
 
   @MockitoBean private UpdateUserService updateUserService;
+
+  @MockitoBean private RequestAccountDeletionService requestAccountDeletionService;
 
   @MockitoBean private JwtDecoder jwtDecoder;
 
@@ -186,6 +192,7 @@ class UserControllerWebMvcTest {
         .andExpect(status().isUnauthorized());
     mvc.perform(put("/api/v1/users/me")).andExpect(status().isUnauthorized());
     mvc.perform(get("/api/v1/users/me")).andExpect(status().isUnauthorized());
+    mvc.perform(delete("/api/v1/users/me")).andExpect(status().isUnauthorized());
     mvc.perform(
             patch("/api/v1/users/me")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -195,6 +202,41 @@ class UserControllerWebMvcTest {
     verify(createUserService, never()).create(any(), any());
     verify(identityResolutionService, never()).resolve(any());
     verify(updateUserService, never()).update(any(), any());
+    verify(requestAccountDeletionService, never()).request(any());
+  }
+
+  @Test
+  void acceptsAuthenticatedAccountDeletionAndIgnoresSpoofedIdentityHeaders() throws Exception {
+    UUID jobId = UUID.fromString("87fa9df5-1d54-46c9-b403-24ad50591b42");
+    Instant requestedAt = Instant.parse("2026-10-27T16:30:00Z");
+    given(requestAccountDeletionService.request(any()))
+        .willReturn(new AccountDeletionAcceptedResponse(jobId, "PENDING", requestedAt));
+
+    mvc.perform(
+            delete("/api/v1/users/me")
+                .with(jwt().jwt(this::authenticatedClaims))
+                .header("X-User-Id", UUID.randomUUID().toString())
+                .header("X-Auth0-Issuer", "https://attacker.example/")
+                .header("X-Auth0-Sub", "auth0|attacker"))
+        .andExpect(status().isAccepted())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.deletionJobId").value(jobId.toString()))
+        .andExpect(jsonPath("$.status").value("PENDING"))
+        .andExpect(jsonPath("$.requestedAt").value(requestedAt.toString()));
+
+    ArgumentCaptor<AuthenticatedIdentity> identityCaptor =
+        ArgumentCaptor.forClass(AuthenticatedIdentity.class);
+    verify(requestAccountDeletionService).request(identityCaptor.capture());
+    assertThat(identityCaptor.getValue()).isEqualTo(new AuthenticatedIdentity(ISSUER, SUBJECT));
+  }
+
+  @Test
+  void returnsNotFoundWhenRequestingDeletionForMissingAccount() throws Exception {
+    given(requestAccountDeletionService.request(any())).willThrow(new UserNotFoundException());
+
+    mvc.perform(delete("/api/v1/users/me").with(jwt().jwt(this::authenticatedClaims)))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
   }
 
   @Test
