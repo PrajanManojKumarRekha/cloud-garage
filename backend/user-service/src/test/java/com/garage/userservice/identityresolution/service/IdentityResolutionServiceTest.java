@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.garage.userservice.domain.model.User;
+import com.garage.userservice.domain.model.UserStatus;
 import com.garage.userservice.repository.UserRepository;
 import com.garage.userservice.shared.exceptions.UserNotFoundException;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
@@ -40,6 +41,21 @@ class IdentityResolutionServiceTest {
     assertThat(response.id()).isEqualTo(userId);
     assertThat(response.email()).isEqualTo("alice@example.com");
     assertThat(response.displayName()).isEqualTo("Alice");
+  }
+
+  @Test
+  void resolvesDeletingIdentityWithoutReactivatingIt() {
+    AuthenticatedIdentity identity =
+        new AuthenticatedIdentity("https://garage.us.auth0.com/", "auth0|alice");
+    User user = new User(identity.issuer(), identity.subject(), "alice@example.com", "Alice");
+    user.markDeleting();
+    given(repository.findByAuth0IssuerAndAuth0Sub(identity.issuer(), identity.subject()))
+        .willReturn(Optional.of(user));
+
+    var response = service.resolve(identity);
+
+    assertThat(response.email()).isEqualTo("alice@example.com");
+    assertThat(user.getStatus()).isEqualTo(UserStatus.DELETING);
   }
 
   @Test
