@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 
 import com.garage.userservice.domain.model.User;
 import com.garage.userservice.repository.UserRepository;
+import com.garage.userservice.shared.exceptions.AccountDeletionInProgressException;
 import com.garage.userservice.shared.exceptions.UserNotFoundException;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
 import com.garage.userservice.updateuser.dto.UpdateUserRequest;
@@ -32,7 +33,7 @@ class UpdateUserServiceTest {
   void updatesAndPersistsOnlyDisplayName() {
     User user = new User(IDENTITY.issuer(), IDENTITY.subject(), "alice@example.com", "Alice");
     UpdateUserRequest request = new UpdateUserRequest("  Alice Cooper  ");
-    given(repository.findByAuth0IssuerAndAuth0Sub(IDENTITY.issuer(), IDENTITY.subject()))
+    given(repository.findByAuth0IssuerAndAuth0SubForUpdate(IDENTITY.issuer(), IDENTITY.subject()))
         .willReturn(Optional.of(user));
     given(repository.saveAndFlush(user)).willReturn(user);
 
@@ -49,13 +50,27 @@ class UpdateUserServiceTest {
 
   @Test
   void throwsUserNotFoundWithoutPersistingWhenIdentityIsMissing() {
-    given(repository.findByAuth0IssuerAndAuth0Sub(IDENTITY.issuer(), IDENTITY.subject()))
+    given(repository.findByAuth0IssuerAndAuth0SubForUpdate(IDENTITY.issuer(), IDENTITY.subject()))
         .willReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.update(IDENTITY, new UpdateUserRequest("Alice Cooper")))
         .isInstanceOf(UserNotFoundException.class)
         .hasMessage("No Garage account exists for this authenticated identity");
 
+    verify(repository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+  }
+
+  @Test
+  void rejectsDeletingUserWithoutPersisting() {
+    User user = new User(IDENTITY.issuer(), IDENTITY.subject(), "alice@example.com", "Alice");
+    user.markDeleting();
+    given(repository.findByAuth0IssuerAndAuth0SubForUpdate(IDENTITY.issuer(), IDENTITY.subject()))
+        .willReturn(Optional.of(user));
+
+    assertThatThrownBy(() -> service.update(IDENTITY, new UpdateUserRequest("Alice Cooper")))
+        .isInstanceOf(AccountDeletionInProgressException.class);
+
+    assertThat(user.getDisplayName()).isEqualTo("Alice");
     verify(repository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
   }
 }

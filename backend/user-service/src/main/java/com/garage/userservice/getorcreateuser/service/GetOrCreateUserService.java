@@ -29,12 +29,12 @@ public class GetOrCreateUserService {
   public UserResponse getOrCreate(
       AuthenticatedIdentity identity, Supplier<CreateUserRequest> profileSupplier) {
     try {
-      return identityResolutionService.resolve(identity);
+      return identityResolutionService.resolveActive(identity);
     } catch (UserNotFoundException exception) {
       try {
         return createUserService.create(identity, profileSupplier.get());
       } catch (UserAlreadyExistsException concurrentCreation) {
-        return identityResolutionService.resolve(identity);
+        return identityResolutionService.resolveActive(identity);
       }
     }
   }

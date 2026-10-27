@@ -34,7 +34,7 @@ class GetOrCreateUserServiceTest {
     UserResponse existing = response();
     @SuppressWarnings("unchecked")
     Supplier<CreateUserRequest> profileSupplier = mock(Supplier.class);
-    given(identityResolutionService.resolve(identity)).willReturn(existing);
+    given(identityResolutionService.resolveActive(identity)).willReturn(existing);
 
     UserResponse result = service.getOrCreate(identity, profileSupplier);
 
@@ -46,7 +46,7 @@ class GetOrCreateUserServiceTest {
   @Test
   void createsUserWhenIdentityIsMissing() {
     UserResponse created = response();
-    given(identityResolutionService.resolve(identity)).willThrow(new UserNotFoundException());
+    given(identityResolutionService.resolveActive(identity)).willThrow(new UserNotFoundException());
     given(createUserService.create(identity, profile)).willReturn(created);
 
     UserResponse result = service.getOrCreate(identity, () -> profile);
@@ -58,7 +58,7 @@ class GetOrCreateUserServiceTest {
   @Test
   void resolvesWinningUserAfterConcurrentCreation() {
     UserResponse winner = response();
-    given(identityResolutionService.resolve(identity))
+    given(identityResolutionService.resolveActive(identity))
         .willThrow(new UserNotFoundException())
         .willReturn(winner);
     given(createUserService.create(identity, profile)).willThrow(new UserAlreadyExistsException());
@@ -66,7 +66,7 @@ class GetOrCreateUserServiceTest {
     UserResponse result = service.getOrCreate(identity, () -> profile);
 
     assertThat(result).isSameAs(winner);
-    verify(identityResolutionService, org.mockito.Mockito.times(2)).resolve(identity);
+    verify(identityResolutionService, org.mockito.Mockito.times(2)).resolveActive(identity);
   }
 
   private static UserResponse response() {

@@ -25,6 +25,7 @@ import com.garage.userservice.createuser.service.CreateUserService;
 import com.garage.userservice.getorcreateuser.service.GetOrCreateUserService;
 import com.garage.userservice.identityresolution.service.IdentityResolutionService;
 import com.garage.userservice.shared.exceptions.UserAlreadyExistsException;
+import com.garage.userservice.shared.exceptions.AccountDeletionInProgressException;
 import com.garage.userservice.shared.exceptions.UserNotFoundException;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
 import com.garage.userservice.shared.identity.AuthenticatedIdentityResolver;
@@ -132,12 +133,23 @@ class UserControllerWebMvcTest {
                 .header("X-Auth0-Sub", "auth0|attacker"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(USER_ID.toString()))
-        .andExpect(jsonPath("$.email").value("alice@example.com"));
+        .andExpect(jsonPath("$.email").value("alice@example.com"))
+        .andExpect(jsonPath("$.status").value("ACTIVE"));
 
     ArgumentCaptor<AuthenticatedIdentity> identityCaptor =
         ArgumentCaptor.forClass(AuthenticatedIdentity.class);
     verify(getOrCreateUserService).getOrCreate(identityCaptor.capture(), any());
     assertThat(identityCaptor.getValue()).isEqualTo(new AuthenticatedIdentity(ISSUER, SUBJECT));
+  }
+
+  @Test
+  void rejectsProvisioningWhileAccountDeletionIsInProgress() throws Exception {
+    given(getOrCreateUserService.getOrCreate(any(), any()))
+        .willThrow(new AccountDeletionInProgressException());
+
+    mvc.perform(put("/api/v1/users/me").with(jwt().jwt(this::authenticatedClaims)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ACCOUNT_DELETION_IN_PROGRESS"));
   }
 
   @Test

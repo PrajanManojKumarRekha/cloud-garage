@@ -105,6 +105,51 @@ class ResolveUserIdentityGatewayFilterTest extends AbstractGatewayTest {
   }
 
   @Test
+  void deletingUserIsRejectedWithoutCallingProjectService() {
+    BACKEND.stubFor(
+        put(urlPathEqualTo("/api/v1/users/me"))
+            .willReturn(aResponse().withStatus(HttpStatus.CONFLICT.value())));
+
+    client
+        .post()
+        .uri("/api/v1/projects")
+        .exchange()
+        .expectStatus()
+        .isEqualTo(HttpStatus.CONFLICT)
+        .expectBody()
+        .jsonPath("$.code")
+        .isEqualTo("ACCOUNT_DELETION_IN_PROGRESS");
+
+    BACKEND.verify(0, com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor(
+        urlPathEqualTo("/api/v1/projects")));
+  }
+
+  @Test
+  void deletingStatusInSuccessfulResponseIsRejectedDefensively() {
+    BACKEND.stubFor(
+        put(urlPathEqualTo("/api/v1/users/me"))
+            .willReturn(
+                aResponse()
+                    .withStatus(HttpStatus.OK.value())
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        "{\"id\":\""
+                            + RESOLVED_USER_ID
+                            + "\",\"email\":\"user@example.com\","
+                            + "\"displayName\":\"User\",\"status\":\"DELETING\"}")));
+
+    client
+        .post()
+        .uri("/api/v1/projects")
+        .exchange()
+        .expectStatus()
+        .isEqualTo(HttpStatus.CONFLICT);
+
+    BACKEND.verify(0, com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor(
+        urlPathEqualTo("/api/v1/projects")));
+  }
+
+  @Test
   void userServiceServerFailureReturnsServiceUnavailableWithoutCallingProjectService() {
     BACKEND.stubFor(
         put(urlPathEqualTo("/api/v1/users/me"))
