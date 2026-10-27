@@ -4,12 +4,12 @@ import com.garage.userservice.outbox.model.OutboxEvent;
 import com.garage.userservice.outbox.repository.OutboxEventRepository;
 import java.time.Duration;
 import java.time.Instant;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@ConditionalOnBean(OutboxMessagePublisher.class)
+@ConditionalOnProperty(name = "garage.account-deletion.outbox.enabled", havingValue = "true")
 public class OutboxPublishService {
 
   private static final Duration MAX_RETRY_DELAY = Duration.ofMinutes(5);

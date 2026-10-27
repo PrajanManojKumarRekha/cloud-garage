@@ -38,3 +38,11 @@ management:
           include: livenessState
         readiness:
           include: readinessState,db
+
+garage:
+  account-deletion:
+    outbox:
+      enabled: ${ACCOUNT_DELETION_OUTBOX_ENABLED:false}
+      fully-qualified-namespace: ${ACCOUNT_DELETION_SERVICE_BUS_NAMESPACE:}
+      queue-name: ${ACCOUNT_DELETION_QUEUE_NAME:account-deletion}
+      poll-delay-ms: ${ACCOUNT_DELETION_OUTBOX_POLL_DELAY_MS:1000}
