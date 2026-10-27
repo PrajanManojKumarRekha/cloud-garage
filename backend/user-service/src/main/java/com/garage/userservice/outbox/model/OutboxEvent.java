@@ -43,6 +43,12 @@ public class OutboxEvent {
   @Column(name = "publish_attempts", nullable = false)
   private int publishAttempts;
 
+  @Column(name = "next_attempt_at")
+  private Instant nextAttemptAt;
+
+  @Column(name = "last_error", length = 255)
+  private String lastError;
+
   protected OutboxEvent() {}
 
   public OutboxEvent(String aggregateType, UUID aggregateId, String eventType, String payload) {
@@ -59,6 +65,10 @@ public class OutboxEvent {
     }
   }
 
+  public UUID getId() {
+    return id;
+  }
+
   public UUID getAggregateId() {
     return aggregateId;
   }
@@ -69,5 +79,36 @@ public class OutboxEvent {
 
   public String getPayload() {
     return payload;
+  }
+
+  public int getPublishAttempts() {
+    return publishAttempts;
+  }
+
+  public Instant getPublishedAt() {
+    return publishedAt;
+  }
+
+  public Instant getNextAttemptAt() {
+    return nextAttemptAt;
+  }
+
+  public String getLastError() {
+    return lastError;
+  }
+
+  public void recordAttempt() {
+    publishAttempts++;
+  }
+
+  public void recordPublished(Instant publishedAt) {
+    this.publishedAt = publishedAt;
+    nextAttemptAt = null;
+    lastError = null;
+  }
+
+  public void recordFailure(String errorCode, Instant nextAttemptAt) {
+    lastError = errorCode;
+    this.nextAttemptAt = nextAttemptAt;
   }
 }
