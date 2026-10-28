@@ -29,12 +29,15 @@ import com.garage.projectservice.getprojectrepository.service.GetProjectReposito
 import com.garage.projectservice.listprojectcomponents.service.ListProjectComponentsService;
 import com.garage.projectservice.listprojectrepositories.service.ListProjectRepositoriesService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
+import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import com.garage.projectservice.shared.exceptions.RepositoryInUseException;
 import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.service.UpdateProjectService;
+import com.garage.projectservice.updateprojectcomponent.dto.UpdateProjectComponentRequest;
+import com.garage.projectservice.updateprojectcomponent.service.UpdateProjectComponentService;
 import com.garage.projectservice.updaterepository.dto.UpdateRepositoryRequest;
 import com.garage.projectservice.updaterepository.service.UpdateProjectRepositoryService;
 import java.util.List;
@@ -83,6 +86,8 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private ListProjectsService listProjectsService;
 
   @MockitoBean private UpdateProjectService updateProjectService;
+
+  @MockitoBean private UpdateProjectComponentService updateProjectComponentService;
 
   @MockitoBean private UpdateProjectRepositoryService updateProjectRepositoryService;
 
@@ -263,6 +268,115 @@ class ProjectControllerWebMvcTest {
         .extractingPath("$.id")
         .isEqualTo(componentId.toString());
     verify(getProjectComponentService).get(PROJECT_ID, componentId, OWNER_ID);
+  }
+
+  @Test
+  void patchesComponent() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    given(
+            updateProjectComponentService.update(
+                eq(PROJECT_ID), eq(componentId), eq(OWNER_ID), any()))
+        .willReturn(
+            new ProjectComponentResponse(
+                componentId, null, "Orders API", "frontend", "Description", "React", "/orders"));
+
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}", PROJECT_ID, componentId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"name":" Orders API ","componentType":" FRONTEND ","technology":" React "}
+                    """))
+        .hasStatusOk()
+        .bodyJson()
+        .extractingPath("$.name")
+        .isEqualTo("Orders API");
+
+    ArgumentCaptor<UpdateProjectComponentRequest> requestCaptor =
+        ArgumentCaptor.forClass(UpdateProjectComponentRequest.class);
+    verify(updateProjectComponentService)
+        .update(eq(PROJECT_ID), eq(componentId), eq(OWNER_ID), requestCaptor.capture());
+    assertThat(requestCaptor.getValue().isNamePresent()).isTrue();
+    assertThat(requestCaptor.getValue().getName()).isEqualTo("Orders API");
+    assertThat(requestCaptor.getValue().isComponentTypePresent()).isTrue();
+    assertThat(requestCaptor.getValue().getComponentType()).isEqualTo("frontend");
+    assertThat(requestCaptor.getValue().getTechnology()).isEqualTo("React");
+  }
+
+  @Test
+  void rejectsEmptyAndInvalidComponentPatchRequests() {
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}",
+                    PROJECT_ID,
+                    UUID.randomUUID())
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .hasStatus(HttpStatus.BAD_REQUEST);
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}",
+                    PROJECT_ID,
+                    UUID.randomUUID())
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"componentType\":\"distributed\"}"))
+        .hasStatus(HttpStatus.BAD_REQUEST);
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}",
+                    PROJECT_ID,
+                    UUID.randomUUID())
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"description\":null}"))
+        .hasStatus(HttpStatus.BAD_REQUEST);
+    verify(updateProjectComponentService, never()).update(any(), any(), any(), any());
+  }
+
+  @Test
+  void returnsNotFoundWhenPatchProjectOrComponentDoesNotExist() {
+    UUID componentId = UUID.randomUUID();
+    String content = "{\"name\":\"Orders\"}";
+    given(
+            updateProjectComponentService.update(
+                eq(PROJECT_ID), eq(componentId), eq(OWNER_ID), any()))
+        .willThrow(new ProjectNotFoundException(PROJECT_ID));
+
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}", PROJECT_ID, componentId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(content))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Project not found");
+
+    given(
+            updateProjectComponentService.update(
+                eq(PROJECT_ID), eq(componentId), eq(OWNER_ID), any()))
+        .willThrow(new ComponentNotFoundException(componentId));
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}", PROJECT_ID, componentId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(content))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Component not found");
   }
 
   @Test
