@@ -20,6 +20,7 @@ import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
 import com.garage.projectservice.createrepository.service.CreateProjectRepositoryService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
+import com.garage.projectservice.deleteprojectcomponent.service.DeleteProjectComponentService;
 import com.garage.projectservice.deleterepository.service.DeleteProjectRepositoryService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcomponent.service.GetProjectComponentService;
@@ -29,6 +30,7 @@ import com.garage.projectservice.getprojectrepository.service.GetProjectReposito
 import com.garage.projectservice.listprojectcomponents.service.ListProjectComponentsService;
 import com.garage.projectservice.listprojectrepositories.service.ListProjectRepositoriesService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
+import com.garage.projectservice.shared.exceptions.ComponentInUseException;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
@@ -92,6 +94,8 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private UpdateProjectRepositoryService updateProjectRepositoryService;
 
   @MockitoBean private DeleteProjectService deleteProjectService;
+
+  @MockitoBean private DeleteProjectComponentService deleteProjectComponentService;
 
   @MockitoBean private DeleteProjectRepositoryService deleteProjectRepositoryService;
 
@@ -1208,6 +1212,58 @@ class ProjectControllerWebMvcTest {
   }
 
   @Test
+  void deletesComponent() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+
+    assertThat(
+            mvc.delete()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}", PROJECT_ID, componentId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NO_CONTENT)
+        .hasBodyTextEqualTo("");
+
+    verify(deleteProjectComponentService).delete(PROJECT_ID, componentId, OWNER_ID);
+  }
+
+  @Test
+  void mapsComponentDeleteNotFoundAndConflict() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    givenComponentDeleteFailure(new ProjectNotFoundException(PROJECT_ID), componentId);
+    assertThat(
+            mvc.delete()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}", PROJECT_ID, componentId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Project not found");
+
+    givenComponentDeleteFailure(new ComponentNotFoundException(componentId), componentId);
+    assertThat(
+            mvc.delete()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}", PROJECT_ID, componentId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Component not found");
+
+    givenComponentDeleteFailure(new ComponentInUseException(componentId), componentId);
+    assertThat(
+            mvc.delete()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}", PROJECT_ID, componentId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.CONFLICT)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Component in use");
+  }
+
+  @Test
   void rejectsMalformedRepositoryDeleteInputs() {
     UUID repositoryId = UUID.fromString("33333333-3333-3333-3333-333333333333");
     assertMissingOwnerHeader(
@@ -1381,6 +1437,12 @@ class ProjectControllerWebMvcTest {
     org.mockito.BDDMockito.willThrow(exception)
         .given(deleteProjectRepositoryService)
         .delete(PROJECT_ID, repositoryId, OWNER_ID);
+  }
+
+  private void givenComponentDeleteFailure(RuntimeException exception, UUID componentId) {
+    org.mockito.BDDMockito.willThrow(exception)
+        .given(deleteProjectComponentService)
+        .delete(PROJECT_ID, componentId, OWNER_ID);
   }
 
   private void assertValidationFailure(String content) {

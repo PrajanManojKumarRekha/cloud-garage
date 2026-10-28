@@ -7,8 +7,8 @@ import com.garage.projectservice.api.dto.ProjectDetailsResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
-import com.garage.projectservice.getprojectcontext.repository.GetProjectContextDatabaseTableRepository;
-import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
+import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
+import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.List;
 import java.util.UUID;
@@ -20,14 +20,14 @@ public class GetProjectDetailsService {
 
   private final GetProjectRepository repository;
   private final GetProjectContextComponentRepository componentRepository;
-  private final GetProjectContextRelationshipRepository relationshipRepository;
-  private final GetProjectContextDatabaseTableRepository databaseTableRepository;
+  private final ComponentRelationshipCrudRepository relationshipRepository;
+  private final DatabaseTableCrudRepository databaseTableRepository;
 
   public GetProjectDetailsService(
       GetProjectRepository repository,
       GetProjectContextComponentRepository componentRepository,
-      GetProjectContextRelationshipRepository relationshipRepository,
-      GetProjectContextDatabaseTableRepository databaseTableRepository) {
+      ComponentRelationshipCrudRepository relationshipRepository,
+      DatabaseTableCrudRepository databaseTableRepository) {
     this.repository = repository;
     this.componentRepository = componentRepository;
     this.relationshipRepository = relationshipRepository;

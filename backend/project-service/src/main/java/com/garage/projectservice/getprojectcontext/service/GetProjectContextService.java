@@ -10,10 +10,10 @@ import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
-import com.garage.projectservice.getprojectcontext.repository.GetProjectContextDatabaseTableRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextIntegrationRepository;
-import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
+import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
+import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.List;
 import java.util.UUID;
@@ -26,19 +26,19 @@ public class GetProjectContextService {
   private final GetProjectRepository repository;
   private final GetProjectContextCodeRepository codeRepositoryRepository;
   private final GetProjectContextComponentRepository componentRepository;
-  private final GetProjectContextRelationshipRepository relationshipRepository;
+  private final ComponentRelationshipCrudRepository relationshipRepository;
   private final GetProjectContextEnvironmentRepository environmentRepository;
   private final GetProjectContextIntegrationRepository integrationRepository;
-  private final GetProjectContextDatabaseTableRepository databaseTableRepository;
+  private final DatabaseTableCrudRepository databaseTableRepository;
 
   public GetProjectContextService(
       GetProjectRepository repository,
       GetProjectContextCodeRepository codeRepositoryRepository,
       GetProjectContextComponentRepository componentRepository,
-      GetProjectContextRelationshipRepository relationshipRepository,
+      ComponentRelationshipCrudRepository relationshipRepository,
       GetProjectContextEnvironmentRepository environmentRepository,
       GetProjectContextIntegrationRepository integrationRepository,
-      GetProjectContextDatabaseTableRepository databaseTableRepository) {
+      DatabaseTableCrudRepository databaseTableRepository) {
     this.repository = repository;
     this.codeRepositoryRepository = codeRepositoryRepository;
     this.componentRepository = componentRepository;

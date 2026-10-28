@@ -13,6 +13,7 @@ import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
 import com.garage.projectservice.createrepository.service.CreateProjectRepositoryService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
+import com.garage.projectservice.deleteprojectcomponent.service.DeleteProjectComponentService;
 import com.garage.projectservice.deleterepository.service.DeleteProjectRepositoryService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcomponent.service.GetProjectComponentService;
@@ -62,6 +63,7 @@ public class ProjectController {
   private final UpdateProjectService updateProjectService;
   private final UpdateProjectComponentService updateProjectComponentService;
   private final UpdateProjectRepositoryService updateProjectRepositoryService;
+  private final DeleteProjectComponentService deleteProjectComponentService;
   private final DeleteProjectRepositoryService deleteProjectRepositoryService;
   private final DeleteProjectService deleteProjectService;
 
@@ -80,6 +82,7 @@ public class ProjectController {
       UpdateProjectService updateProjectService,
       UpdateProjectComponentService updateProjectComponentService,
       UpdateProjectRepositoryService updateProjectRepositoryService,
+      DeleteProjectComponentService deleteProjectComponentService,
       DeleteProjectRepositoryService deleteProjectRepositoryService,
       DeleteProjectService deleteProjectService) {
     this.createProjectService = createProjectService;
@@ -96,6 +99,7 @@ public class ProjectController {
     this.updateProjectService = updateProjectService;
     this.updateProjectComponentService = updateProjectComponentService;
     this.updateProjectRepositoryService = updateProjectRepositoryService;
+    this.deleteProjectComponentService = deleteProjectComponentService;
     this.deleteProjectRepositoryService = deleteProjectRepositoryService;
     this.deleteProjectService = deleteProjectService;
   }
@@ -147,6 +151,15 @@ public class ProjectController {
       @RequestHeader("X-User-Id") UUID ownerUserId,
       @Valid @RequestBody UpdateProjectComponentRequest request) {
     return updateProjectComponentService.update(projectId, componentId, ownerUserId, request);
+  }
+
+  @DeleteMapping(value = "/{projectId}/components/{componentId}", version = "1")
+  ResponseEntity<Void> deleteComponent(
+      @PathVariable UUID projectId,
+      @PathVariable UUID componentId,
+      @RequestHeader("X-User-Id") UUID ownerUserId) {
+    deleteProjectComponentService.delete(projectId, componentId, ownerUserId);
+    return ResponseEntity.noContent().build();
   }
 
   @GetMapping(value = "/{projectId}", version = "1")

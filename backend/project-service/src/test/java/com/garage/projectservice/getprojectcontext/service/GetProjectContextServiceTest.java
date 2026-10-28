@@ -16,10 +16,10 @@ import com.garage.projectservice.domain.model.ProjectIntegration;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
-import com.garage.projectservice.getprojectcontext.repository.GetProjectContextDatabaseTableRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextIntegrationRepository;
-import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
+import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
+import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,13 +39,13 @@ class GetProjectContextServiceTest {
 
   @Mock private GetProjectContextComponentRepository componentRepository;
 
-  @Mock private GetProjectContextRelationshipRepository relationshipRepository;
+  @Mock private ComponentRelationshipCrudRepository relationshipRepository;
 
   @Mock private GetProjectContextEnvironmentRepository environmentRepository;
 
   @Mock private GetProjectContextIntegrationRepository integrationRepository;
 
-  @Mock private GetProjectContextDatabaseTableRepository databaseTableRepository;
+  @Mock private DatabaseTableCrudRepository databaseTableRepository;
 
   @InjectMocks private GetProjectContextService service;
 

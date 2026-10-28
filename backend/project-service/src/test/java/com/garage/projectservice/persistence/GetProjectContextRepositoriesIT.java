@@ -12,10 +12,10 @@ import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.domain.model.ProjectIntegration;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
-import com.garage.projectservice.getprojectcontext.repository.GetProjectContextDatabaseTableRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextIntegrationRepository;
-import com.garage.projectservice.getprojectcontext.repository.GetProjectContextRelationshipRepository;
+import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
+import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
 import com.garage.projectservice.support.PostgresTestContainer;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -34,13 +34,13 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
 
   @Autowired private GetProjectContextComponentRepository componentRepository;
 
-  @Autowired private GetProjectContextRelationshipRepository relationshipRepository;
+  @Autowired private ComponentRelationshipCrudRepository relationshipRepository;
 
   @Autowired private GetProjectContextEnvironmentRepository environmentRepository;
 
   @Autowired private GetProjectContextIntegrationRepository integrationRepository;
 
-  @Autowired private GetProjectContextDatabaseTableRepository databaseTableRepository;
+  @Autowired private DatabaseTableCrudRepository databaseTableRepository;
 
   @Test
   void returnsRepositoriesForRequestedProjectOnly() {
