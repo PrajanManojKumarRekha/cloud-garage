@@ -1,6 +1,7 @@
 package com.garage.userservice.shared.identity;
 
 import java.net.URL;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 
@@ -13,7 +14,7 @@ public class AuthenticatedIdentityResolver {
     String subject = authentication.getToken().getSubject();
 
     if (issuer == null || subject == null || subject.isBlank()) {
-      throw new IllegalArgumentException(
+      throw new BadCredentialsException(
           "Authenticated JWT must contain issuer and subject claims");
     }
 
