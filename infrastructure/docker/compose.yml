@@ -10,6 +10,7 @@ services:
       SPRING_PROFILES_ACTIVE: dev-local
       PROJECT_SERVICE_URI: http://project-service:8080
       DIAGNOSIS_SERVICE_URI: ${DIAGNOSIS_SERVICE_URI:-http://diagnosis-service:8080}
+      USER_SERVICE_URI: http://user-service:8080
       SPRING_DATA_REDIS_HOST: gateway-redis
       SPRING_DATA_REDIS_PORT: 6379
       JWT_ISSUER_URI: ${JWT_ISSUER_URI}
@@ -20,6 +21,8 @@ services:
       diagnosis-service:
         condition: service_healthy
       project-service:
+        condition: service_healthy
+      user-service:
         condition: service_healthy
       gateway-redis:
         condition: service_healthy
@@ -77,6 +80,64 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  user-service:
+    build:
+      context: ../../backend/user-service
+      dockerfile: Dockerfile
+    image: garage/user-service:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev-local
+      USER_DB_URL: jdbc:postgresql://project-postgres:5432/garage_user
+      USER_DB_USERNAME: garage
+      USER_DB_PASSWORD: garage
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-garage}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-garage}
+    ports:
+      - "8082:8080"
+    depends_on:
+      project-postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - http://localhost:8080/actuator/health/readiness
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-garage}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-garage}
+    ports:
+      - "${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmq-diagnostics
+        - -q
+        - ping
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
   gateway-redis:
     image: redis:7.4-alpine  
     ports:
@@ -113,3 +174,4 @@ services:
 
 volumes:
   project-postgres-data:
+  rabbitmq-data:

@@ -9,15 +9,32 @@ import org.springframework.stereotype.Component;
 @Component
 public class AuthenticatedProfileResolver {
 
+  private static final String NAMESPACED_EMAIL =
+      "https://garage-project-service/claims/email";
+  private static final String NAMESPACED_EMAIL_VERIFIED =
+      "https://garage-project-service/claims/email_verified";
+  private static final String NAMESPACED_DISPLAY_NAME =
+      "https://garage-project-service/claims/display_name";
+
   public CreateUserRequest resolve(JwtAuthenticationToken authentication) {
-    String email = trimmedClaim(authentication, "email");
-    Boolean emailVerified = authentication.getToken().getClaim("email_verified");
+    boolean hasNamespacedEmailPair =
+        authentication.getToken().getClaims().containsKey(NAMESPACED_EMAIL)
+            || authentication.getToken().getClaims().containsKey(NAMESPACED_EMAIL_VERIFIED);
+    String emailClaim = hasNamespacedEmailPair ? NAMESPACED_EMAIL : "email";
+    String emailVerifiedClaim =
+        hasNamespacedEmailPair ? NAMESPACED_EMAIL_VERIFIED : "email_verified";
+
+    String email = trimmedClaim(authentication, emailClaim);
+    Object emailVerified = authentication.getToken().getClaims().get(emailVerifiedClaim);
 
     if (!isUsableEmail(email) || !Boolean.TRUE.equals(emailVerified)) {
       throw new ProfileClaimsRequiredException();
     }
 
-    String displayName = trimmedClaim(authentication, "name");
+    String displayName = trimmedClaim(authentication, NAMESPACED_DISPLAY_NAME);
+    if (displayName == null) {
+      displayName = trimmedClaim(authentication, "name");
+    }
     if (displayName == null) {
       displayName = trimmedClaim(authentication, "nickname");
     }

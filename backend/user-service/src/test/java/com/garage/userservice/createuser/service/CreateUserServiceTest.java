@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 
 import com.garage.userservice.createuser.dto.CreateUserRequest;
 import com.garage.userservice.domain.model.User;
+import com.garage.userservice.domain.model.UserStatus;
 import com.garage.userservice.repository.UserRepository;
 import com.garage.userservice.shared.exceptions.UserAlreadyExistsException;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
@@ -51,6 +52,7 @@ class CreateUserServiceTest {
     assertThat(saved.getAuth0Sub()).isEqualTo(identity.subject());
     assertThat(saved.getEmail()).isEqualTo(request.email());
     assertThat(saved.getDisplayName()).isEqualTo(request.displayName());
+    assertThat(saved.getStatus()).isEqualTo(UserStatus.ACTIVE);
     assertThat(response.id()).isEqualTo(userId);
     assertThat(response.email()).isEqualTo(request.email());
     assertThat(response.displayName()).isEqualTo(request.displayName());
@@ -69,6 +71,23 @@ class CreateUserServiceTest {
         .isInstanceOf(UserAlreadyExistsException.class)
         .hasMessage("A user already exists for this authenticated identity");
 
+    verify(repository, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void rejectsDeletingIdentityBeforeSaving() {
+    AuthenticatedIdentity identity =
+        new AuthenticatedIdentity("https://garage.us.auth0.com/", "auth0|alice");
+    CreateUserRequest request = new CreateUserRequest("alice@example.com", "Alice");
+    User deletingUser = new User(identity.issuer(), identity.subject(), "old@example.com", "Old");
+    deletingUser.markDeleting();
+    given(repository.findByAuth0IssuerAndAuth0Sub(identity.issuer(), identity.subject()))
+        .willReturn(Optional.of(deletingUser));
+
+    assertThatThrownBy(() -> service.create(identity, request))
+        .isInstanceOf(UserAlreadyExistsException.class);
+
+    assertThat(deletingUser.getStatus()).isEqualTo(UserStatus.DELETING);
     verify(repository, never()).saveAndFlush(any());
   }
 

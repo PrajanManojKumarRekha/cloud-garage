@@ -28,6 +28,11 @@ public class ResolveUserIdentityGatewayFilterFactory extends AbstractGatewayFilt
               + "\"message\":\"Verified profile claims are required to create a Garage account\"}")
           .getBytes(StandardCharsets.UTF_8);
 
+  private static final byte[] ACCOUNT_DELETION_IN_PROGRESS_BODY =
+      ("{\"code\":\"ACCOUNT_DELETION_IN_PROGRESS\","
+              + "\"message\":\"Account deletion is already in progress\"}")
+          .getBytes(StandardCharsets.UTF_8);
+
   private static final byte[] SERVICE_UNAVAILABLE_BODY =
       ("{\"code\":\"SERVICE_UNAVAILABLE\","
               + "\"message\":\"User identity resolution is temporarily unavailable\"}")
@@ -58,6 +63,11 @@ public class ResolveUserIdentityGatewayFilterFactory extends AbstractGatewayFilt
                     writeError(
                         exchange, HttpStatus.UNPROCESSABLE_ENTITY, PROFILE_CLAIMS_REQUIRED_BODY))
             .onErrorResume(
+                AccountDeletionInProgressException.class,
+                ignored ->
+                    writeError(
+                        exchange, HttpStatus.CONFLICT, ACCOUNT_DELETION_IN_PROGRESS_BODY))
+            .onErrorResume(
                 IdentityServiceUnavailableException.class,
                 ignored ->
                     writeError(exchange, HttpStatus.SERVICE_UNAVAILABLE, SERVICE_UNAVAILABLE_BODY));
@@ -75,7 +85,11 @@ public class ResolveUserIdentityGatewayFilterFactory extends AbstractGatewayFilt
               if (response.statusCode().is2xxSuccessful()) {
                 return response
                     .bodyToMono(UserResponse.class)
-                    .map(UserResponse::garageUserId)
+                    .flatMap(
+                        user ->
+                            "DELETING".equals(user.status())
+                                ? Mono.error(new AccountDeletionInProgressException())
+                                : Mono.justOrEmpty(user.garageUserId()))
                     .filter(id -> id != null)
                     .switchIfEmpty(Mono.error(new IdentityServiceUnavailableException()));
               }
@@ -89,6 +103,11 @@ public class ResolveUserIdentityGatewayFilterFactory extends AbstractGatewayFilt
                     .releaseBody()
                     .then(Mono.error(new ProfileClaimsRequiredException()));
               }
+              if (response.statusCode().value() == HttpStatus.CONFLICT.value()) {
+                return response
+                    .releaseBody()
+                    .then(Mono.error(new AccountDeletionInProgressException()));
+              }
               return response
                   .releaseBody()
                   .then(Mono.error(new IdentityServiceUnavailableException()));
@@ -98,6 +117,7 @@ public class ResolveUserIdentityGatewayFilterFactory extends AbstractGatewayFilt
             throwable ->
                 throwable instanceof ProvisioningUnauthorizedException
                         || throwable instanceof ProfileClaimsRequiredException
+                        || throwable instanceof AccountDeletionInProgressException
                     ? throwable
                     : new IdentityServiceUnavailableException(throwable));
   }
@@ -125,10 +145,17 @@ public class ResolveUserIdentityGatewayFilterFactory extends AbstractGatewayFilt
     return exchange.getResponse().writeWith(Mono.just(body));
   }
 
-  private record UserResponse(UUID id, String email, String displayName) {
+  private record UserResponse(UUID id, String email, String displayName, String status) {
 
     private UUID garageUserId() {
       return id;
+    }
+  }
+
+  private static final class AccountDeletionInProgressException extends RuntimeException {
+
+    private AccountDeletionInProgressException() {
+      super("Account deletion is already in progress");
     }
   }
 

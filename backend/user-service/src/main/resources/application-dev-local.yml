@@ -1,11 +1,22 @@
 spring:
-  datasource:
-    url: ${USER_DB_URL:jdbc:postgresql://localhost:5432/garage_user}
-    username: ${USER_DB_USERNAME:garage}
-    password: ${USER_DB_PASSWORD:garage}
-  jpa:
-    show-sql: false
+    datasource:
+        url: ${USER_DB_URL:jdbc:postgresql://localhost:5432/garage_user}
+        username: ${USER_DB_USERNAME:garage}
+        password: ${USER_DB_PASSWORD:garage}
+    jpa:
+        show-sql: false
+    rabbitmq:
+        host: ${RABBITMQ_HOST:localhost}
+        port: ${RABBITMQ_PORT:5672}
+        username: ${RABBITMQ_USERNAME:garage}
+        password: ${RABBITMQ_PASSWORD:garage}
+
+garage:
+    account-deletion:
+        outbox:
+            enabled: ${ACCOUNT_DELETION_OUTBOX_ENABLED:true}
+            provider: rabbitmq
 
 logging:
-  level:
-    com.garage.userservice: DEBUG
+    level:
+        com.garage.userservice: DEBUG

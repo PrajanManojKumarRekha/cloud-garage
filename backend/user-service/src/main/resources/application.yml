@@ -1,40 +1,54 @@
 spring:
-  application:
-    name: user-service
-  profiles:
-    group:
-      # Legacy alias: SPRING_PROFILES_ACTIVE=dev keeps loading the local profile.
-      dev: dev-local
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          issuer-uri: ${JWT_ISSUER_URI}
-          audiences: ${JWT_AUDIENCE}
-  jpa:
-    hibernate:
-      ddl-auto: none
-    open-in-view: false
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
+    application:
+        name: user-service
+    profiles:
+        group:
+            # Legacy alias: SPRING_PROFILES_ACTIVE=dev keeps loading the local profile.
+            dev: dev-local
+    security:
+        oauth2:
+            resourceserver:
+                jwt:
+                    issuer-uri: ${JWT_ISSUER_URI}
+                    audiences: ${JWT_AUDIENCE}
+    jpa:
+        hibernate:
+            ddl-auto: none
+        open-in-view: false
+    flyway:
+        enabled: true
+        locations: classpath:db/migration
 
 server:
-  port: 8080
-  shutdown: graceful
+    port: 8080
+    shutdown: graceful
 
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-  endpoint:
-    health:
-      probes:
-        enabled: true
-      show-details: never
-      group:
-        liveness:
-          include: livenessState
-        readiness:
-          include: readinessState,db
+    endpoints:
+        web:
+            exposure:
+                include: health,info
+    endpoint:
+        health:
+            probes:
+                enabled: true
+            show-details: never
+            group:
+                liveness:
+                    include: livenessState
+                readiness:
+                    include: readinessState,db
+
+garage:
+    account-deletion:
+        outbox:
+            enabled: ${ACCOUNT_DELETION_OUTBOX_ENABLED:false}
+            provider: ${ACCOUNT_DELETION_MESSAGE_PROVIDER:azure}
+            poll-delay-ms: ${ACCOUNT_DELETION_OUTBOX_POLL_DELAY_MS:1000}
+            azure:
+                fully-qualified-namespace: ${ACCOUNT_DELETION_SERVICE_BUS_NAMESPACE:}
+                queue-name: ${ACCOUNT_DELETION_QUEUE_NAME:account-deletion}
+            rabbitmq:
+                exchange: ${ACCOUNT_DELETION_RABBITMQ_EXCHANGE:garage.account-deletion}
+                queue-name: ${ACCOUNT_DELETION_RABBITMQ_QUEUE:account-deletion}
+                routing-key: ${ACCOUNT_DELETION_RABBITMQ_ROUTING_KEY:account.deletion.requested}
