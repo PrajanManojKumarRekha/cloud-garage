@@ -11,7 +11,9 @@
 - Transcript coverage note: This report preserves the substantive SCRUM-81 student/AI exchange and records the implementation, failure-diagnosis, validation, and report-generation decisions visible in this working session.
 
 ## 1. Executive Summary
-The student used AI assistance to implement and validate SCRUM-81, adding `GET /api/v1/projects/{projectId}/context` to aggregate project, repository, component, relationship, environment, integration, and database metadata. The work followed repeated TDD RED/GREEN slices, established focused repository and DTO boundaries, and preserved aggregate-root ownership semantics. A local Failsafe success was challenged by a later Bitbucket failure: all six `GetProjectContextRepositoriesIT` tests hit stale Spring/Testcontainers context connections. The student and AI inspected the actual Spring annotation metadata, moved inherited context eviction to the shared PostgreSQL test base, and validated alphabetical and reverse-alphabetical Failsafe orderings. Final evidence included 34 focused tests, 87 Surefire tests, 29 Failsafe tests with one existing skip, successful package validation, and passing Spotless and Checkstyle.
+The student used AI assistance to implement and validate SCRUM-81. The final scope includes `GET /api/1/projects/{projectId}/context` for Diagnosis Service and `GET /api/1/projects/{projectId}/details` as a frontend-focused aggregate endpoint; repository metadata CRUD; project component CRUD; and database-table metadata `POST`, `LIST`, `GET`, `PATCH`, and `DELETE`. Ownership, project/component/table scoping, deterministic ordering where applicable, controlled 404/400/409 behavior, neutral shared persistence repositories, and `DatabaseTableNotFoundException` are part of the implementation. The work followed incremental TDD and preserved aggregate-root ownership semantics.
+
+A local Failsafe success was challenged by a later Bitbucket failure: all six `GetProjectContextRepositoriesIT` tests hit stale Spring/Testcontainers context connections. The student and AI inspected the actual Spring annotation metadata, moved inherited context eviction to the shared PostgreSQL test base, and validated alphabetical and reverse-alphabetical Failsafe orderings. Other debugging lessons included correcting the repository DELETE reference/conflict boundary, fixing a component PATCH test whose unstubbed Mockito `save()` returned null, and representing a persisted component ID in the database-table CREATE test fixture rather than changing valid production UUID generation. Final verification completed successfully for focused service tests, `ProjectControllerWebMvcTest`, Testcontainers persistence integration tests, the full Maven test and Failsafe/verify flow, Spotless, Checkstyle, and Maven package.
 
 ## 2. Transcript
 
@@ -117,6 +119,9 @@ The exact CI-equivalent command passed with Surefire at 87/87 and Failsafe at 29
 - Episode 9: The requested `BEFORE_AND_AFTER_CLASS` enum value was unavailable in the actual Spring version — see Transcript turn 14.
 - Episode 10: Spotless and Checkstyle disagreed about empty record-body formatting — see Transcript turn 16.
 - Episode 11: Bitbucket Failsafe failed all six `GetProjectContextRepositoriesIT` tests with `CannotCreateTransaction` because the subclass-local context cleanup remained order-dependent — see Transcript turn 19.
+- Episode 12: Repository DELETE initially exposed a missing reference/conflict boundary, which was corrected — see Evidence Appendix row 19.
+- Episode 13: Component PATCH's Mockito unit test returned null from an unstubbed `save()` call; the test setup, not production behavior, was the issue — see Evidence Appendix row 20.
+- Episode 14: Database-table CREATE's mocked component had a null generated ID, unlike a persisted entity; the fixture was corrected and JPA UUID generation remained covered by the persistence integration test — see Evidence Appendix row 20.
 
 ## 4. Evidence Appendix (best-effort)
 
@@ -138,3 +143,8 @@ The exact CI-equivalent command passed with Surefire at 87/87 and Failsafe at 29
 | 15 | `.\mvnw.cmd -B spotless:check checkstyle:check` | Spotless clean and Checkstyle reported zero violations after the formatting-only DTO fix and import ordering correction. |
 | 16 | `.\mvnw.cmd -B -DskipTests package` | `BUILD SUCCESS`. |
 | 17 | `git diff --check` and `git status --short` | No whitespace errors; only the intended SCRUM-81 changes and report artifacts were tracked without a commit. |
+| 18 | Implemented and reviewed SCRUM-81 API scope | Added `GET /api/1/projects/{projectId}/context` for Diagnosis Service, `GET /api/1/projects/{projectId}/details` for frontend aggregation, repository metadata CRUD, project component CRUD, and database-table metadata POST/LIST/GET/PATCH/DELETE with ownership and resource scoping. |
+| 19 | Corrected repository DELETE reference/conflict behavior | Restored the missing conflict boundary before allowing repository deletion. |
+| 20 | Investigated component PATCH and database-table CREATE test failures | Stubbed the component PATCH test's `save()` and populated the mocked persisted component ID for CREATE; production UUID generation remained verified through Testcontainers persistence coverage. |
+| 21 | Refactored component DELETE persistence dependencies | Reused neutral `ComponentRelationshipCrudRepository`, `DatabaseTableCrudRepository`, and `ComponentEnvironmentCrudRepository`; did not create duplicate persistence repositories. |
+| 22 | Final focused and full verification | Focused service tests, `ProjectControllerWebMvcTest`, Testcontainers persistence integration tests, full Maven test plus Failsafe/verify, Spotless, Checkstyle, and Maven package all completed successfully. |

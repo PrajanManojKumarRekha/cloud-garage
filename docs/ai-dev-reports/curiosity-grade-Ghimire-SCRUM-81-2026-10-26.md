@@ -2,7 +2,9 @@
 
 ## 1. Executive summary
 
-Mohit Ghimire used AI assistance to deliver SCRUM-81 through repeated TDD slices and to validate the endpoint through controller, service, persistence, Failsafe, lint, and package checks. The strongest evidence is the student's explicit attention to authorization boundaries, DTO exposure, database-query alternatives, Maven test discovery, Testcontainers lifecycle behavior, CI-versus-local evidence, and tool disagreement. The final report now records that Bitbucket disproved the sufficiency of the subclass-local context cleanup and that the fix was moved to the inherited shared test base after inspecting the actual Spring API.
+Mohit Ghimire used AI assistance to deliver SCRUM-81 through incremental implementation and testing. The completed scope includes the Diagnosis Service `/context` and frontend-focused `/details` aggregate endpoints, repository metadata CRUD, project component CRUD, and database-table metadata POST/LIST/GET/PATCH/DELETE, with ownership/resource scoping, deterministic ordering where applicable, controlled 404/400/409 behavior, neutral persistence repositories, and `DatabaseTableNotFoundException`. Final verification covered focused service and controller tests, Testcontainers persistence integration tests, the full Maven test plus Failsafe/verify flow, Spotless, Checkstyle, and package build.
+
+The strongest curiosity evidence remains the student's attention to authorization boundaries, DTO exposure, database-query alternatives, Maven test discovery, Testcontainers lifecycle behavior, CI-versus-local evidence, and tool disagreement. The reports also preserve important diagnosis distinctions: the repository DELETE conflict/reference boundary was a real behavior gap; component PATCH's null result came from an unstubbed Mockito `save()`; and database-table CREATE's null component ID came from an unrealistic mock fixture, not failed JPA UUID generation. Bitbucket disproved the sufficiency of subclass-local context cleanup, so the fix moved to the inherited shared test base after inspecting the actual Spring API.
 
 ## 2. Curiosity rubric
 
@@ -36,13 +38,13 @@ Mohit Ghimire used AI assistance to deliver SCRUM-81 through repeated TDD slices
 
 **Depth justification:** The student did not treat local success as proof: CI failure reports challenged the first isolation fix, the stale-DataSource diagnosis was traced through prior reports, framework metadata and all subclasses were inspected, and the shared-base alternative was validated in both deterministic orderings. The invalid `-DskipTests` attempt was explicitly excluded from the evidence rather than counted as a successful test run.
 
-**Error episodes:** 11 (PROBED 11, ACCEPTED 0, LOOPED 0)
+**Error episodes:** 11 classified episodes (PROBED 11, ACCEPTED 0, LOOPED 0). The updated report also records three supplemental implementation/debugging incidents; their response classifications were not inferred without corresponding transcript evidence.
 
 **Ungraded event count:** 11 error/unexpected-behavior episodes.
 
 ## 3. Notes for the grader (neutral)
 
-Curiosity concentrated on aggregate authorization, API/persistence boundaries, incremental repository design, database metadata ownership paths, Testcontainers context lifecycle, CI-versus-local discrepancies, Maven discovery, deterministic test ordering, and formatter/linter compatibility. The student repeatedly requested bounded scope and observable evidence, including intentional RED results, exact CI-equivalent commands, challenge of the Bitbucket failure, and confirmation that no unrelated production behavior changed. The `-DskipTests` attempt is described as invalid evidence, not as a successful validation event.
+Curiosity concentrated on aggregate authorization, API/persistence boundaries, repository and component CRUD, database metadata ownership paths, error semantics, Testcontainers context lifecycle, CI-versus-local discrepancies, Maven discovery, deterministic test ordering, and formatter/linter compatibility. The student repeatedly requested bounded scope and observable evidence, including intentional RED results, exact CI-equivalent commands, challenge of the Bitbucket failure, and confirmation that no unrelated production behavior changed. The report distinguishes real production behavior gaps from test setup failures and records the `-DskipTests` attempt as invalid evidence, not a successful validation event.
 
 The report contains no optional self-context statement.
 
