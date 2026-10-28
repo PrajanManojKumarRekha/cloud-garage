@@ -5,6 +5,18 @@ spring:
     password: ${USER_DB_PASSWORD:garage}
   jpa:
     show-sql: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:garage}
+    password: ${RABBITMQ_PASSWORD:garage}
+
+garage:
+  account-deletion:
+    outbox:
+      # Publishing stays disabled until the RabbitMQ publisher adapter is added.
+      enabled: ${ACCOUNT_DELETION_OUTBOX_ENABLED:false}
+      provider: rabbitmq
 
 logging:
   level:

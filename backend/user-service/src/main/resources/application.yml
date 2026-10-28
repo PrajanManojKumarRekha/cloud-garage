@@ -43,6 +43,12 @@ garage:
   account-deletion:
     outbox:
       enabled: ${ACCOUNT_DELETION_OUTBOX_ENABLED:false}
-      fully-qualified-namespace: ${ACCOUNT_DELETION_SERVICE_BUS_NAMESPACE:}
-      queue-name: ${ACCOUNT_DELETION_QUEUE_NAME:account-deletion}
+      provider: ${ACCOUNT_DELETION_MESSAGE_PROVIDER:azure}
       poll-delay-ms: ${ACCOUNT_DELETION_OUTBOX_POLL_DELAY_MS:1000}
+      azure:
+        fully-qualified-namespace: ${ACCOUNT_DELETION_SERVICE_BUS_NAMESPACE:}
+        queue-name: ${ACCOUNT_DELETION_QUEUE_NAME:account-deletion}
+      rabbitmq:
+        exchange: ${ACCOUNT_DELETION_RABBITMQ_EXCHANGE:garage.account-deletion}
+        queue-name: ${ACCOUNT_DELETION_RABBITMQ_QUEUE:account-deletion}
+        routing-key: ${ACCOUNT_DELETION_RABBITMQ_ROUTING_KEY:account.deletion.requested}
