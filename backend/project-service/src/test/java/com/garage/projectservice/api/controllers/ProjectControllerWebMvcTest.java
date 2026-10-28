@@ -22,9 +22,11 @@ import com.garage.projectservice.createrepository.service.CreateProjectRepositor
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.deleterepository.service.DeleteProjectRepositoryService;
 import com.garage.projectservice.getproject.service.GetProjectService;
+import com.garage.projectservice.getprojectcomponent.service.GetProjectComponentService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
 import com.garage.projectservice.getprojectdetails.service.GetProjectDetailsService;
 import com.garage.projectservice.getprojectrepository.service.GetProjectRepositoryService;
+import com.garage.projectservice.listprojectcomponents.service.ListProjectComponentsService;
 import com.garage.projectservice.listprojectrepositories.service.ListProjectRepositoriesService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
@@ -63,6 +65,10 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private CreateProjectRepositoryService createProjectRepositoryService;
 
   @MockitoBean private CreateProjectComponentService createProjectComponentService;
+
+  @MockitoBean private ListProjectComponentsService listProjectComponentsService;
+
+  @MockitoBean private GetProjectComponentService getProjectComponentService;
 
   @MockitoBean private GetProjectService getProjectService;
 
@@ -217,6 +223,61 @@ class ProjectControllerWebMvcTest {
     assertThat(requestCaptor.getValue().name()).isEqualTo("Orders");
     assertThat(requestCaptor.getValue().componentType()).isEqualTo("service");
     assertThat(requestCaptor.getValue().repositoryId()).isEqualTo(repositoryId);
+  }
+
+  @Test
+  void listsComponents() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    given(listProjectComponentsService.list(PROJECT_ID, OWNER_ID))
+        .willReturn(
+            List.of(
+                new ProjectComponentResponse(
+                    componentId, null, "Orders", "service", "Description", "Java", "/orders")));
+
+    assertThat(
+            mvc.get()
+                .uri("/api/1/projects/{projectId}/components", PROJECT_ID)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatusOk()
+        .bodyJson()
+        .extractingPath("$[0].name")
+        .isEqualTo("Orders");
+    verify(listProjectComponentsService).list(PROJECT_ID, OWNER_ID);
+  }
+
+  @Test
+  void getsComponent() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    given(getProjectComponentService.get(PROJECT_ID, componentId, OWNER_ID))
+        .willReturn(
+            new ProjectComponentResponse(
+                componentId, null, "Orders", "service", "Description", "Java", "/orders"));
+
+    assertThat(
+            mvc.get()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}", PROJECT_ID, componentId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatusOk()
+        .bodyJson()
+        .extractingPath("$.id")
+        .isEqualTo(componentId.toString());
+    verify(getProjectComponentService).get(PROJECT_ID, componentId, OWNER_ID);
+  }
+
+  @Test
+  void rejectsMalformedComponentReadInputs() {
+    assertMissingOwnerHeader(mvc.get().uri("/api/1/projects/{projectId}/components", PROJECT_ID));
+    assertInvalidHttpInput(
+        mvc.get()
+            .uri("/api/1/projects/not-a-uuid/components")
+            .header("X-User-Id", OWNER_ID.toString()));
+    assertInvalidHttpInput(
+        mvc.get()
+            .uri("/api/1/projects/{projectId}/components/not-a-uuid", PROJECT_ID)
+            .header("X-User-Id", OWNER_ID.toString()));
+    verify(listProjectComponentsService, never()).list(any(), any());
+    verify(getProjectComponentService, never()).get(any(), any(), any());
   }
 
   @Test

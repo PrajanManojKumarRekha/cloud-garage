@@ -2,7 +2,7 @@ package com.garage.projectservice.createcomponent.service;
 
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.createcomponent.dto.CreateProjectComponentRequest;
-import com.garage.projectservice.createcomponent.repository.CreateProjectComponentRepository;
+import com.garage.projectservice.createcomponent.repository.ProjectComponentCrudRepository;
 import com.garage.projectservice.createrepository.repository.ProjectRepositoryCrudRepository;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
@@ -17,12 +17,12 @@ public class CreateProjectComponentService {
 
   private final GetProjectRepository getProjectRepository;
   private final ProjectRepositoryCrudRepository projectRepositoryCrudRepository;
-  private final CreateProjectComponentRepository componentRepository;
+  private final ProjectComponentCrudRepository componentRepository;
 
   public CreateProjectComponentService(
       GetProjectRepository getProjectRepository,
       ProjectRepositoryCrudRepository projectRepositoryCrudRepository,
-      CreateProjectComponentRepository componentRepository) {
+      ProjectComponentCrudRepository componentRepository) {
     this.getProjectRepository = getProjectRepository;
     this.projectRepositoryCrudRepository = projectRepositoryCrudRepository;
     this.componentRepository = componentRepository;

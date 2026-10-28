@@ -10,7 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.createcomponent.dto.CreateProjectComponentRequest;
-import com.garage.projectservice.createcomponent.repository.CreateProjectComponentRepository;
+import com.garage.projectservice.createcomponent.repository.ProjectComponentCrudRepository;
 import com.garage.projectservice.createrepository.repository.ProjectRepositoryCrudRepository;
 import com.garage.projectservice.domain.model.ArchitectureType;
 import com.garage.projectservice.domain.model.Project;
@@ -39,7 +39,7 @@ class CreateProjectComponentServiceTest {
 
   @Mock private ProjectRepositoryCrudRepository projectRepositoryCrudRepository;
 
-  @Mock private CreateProjectComponentRepository componentRepository;
+  @Mock private ProjectComponentCrudRepository componentRepository;
 
   @InjectMocks private CreateProjectComponentService service;
 

@@ -1,5 +1,6 @@
 package com.garage.projectservice.api;
 
+import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import com.garage.projectservice.shared.exceptions.RepositoryInUseException;
@@ -32,6 +33,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(RepositoryNotFoundException.class)
   ResponseEntity<ProblemDetail> handleRepositoryNotFound(RepositoryNotFoundException exception) {
     return response(HttpStatus.NOT_FOUND, "Repository not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(ComponentNotFoundException.class)
+  ResponseEntity<ProblemDetail> handleComponentNotFound(ComponentNotFoundException exception) {
+    return response(HttpStatus.NOT_FOUND, "Component not found", exception.getMessage());
   }
 
   @ExceptionHandler(RepositoryInUseException.class)
