@@ -25,16 +25,19 @@ import com.garage.projectservice.createrepository.service.CreateProjectRepositor
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.deleteprojectcomponent.service.DeleteProjectComponentService;
 import com.garage.projectservice.deleterepository.service.DeleteProjectRepositoryService;
+import com.garage.projectservice.getdatabasetable.service.GetDatabaseTableService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcomponent.service.GetProjectComponentService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
 import com.garage.projectservice.getprojectdetails.service.GetProjectDetailsService;
 import com.garage.projectservice.getprojectrepository.service.GetProjectRepositoryService;
+import com.garage.projectservice.listdatabasetables.service.ListDatabaseTablesService;
 import com.garage.projectservice.listprojectcomponents.service.ListProjectComponentsService;
 import com.garage.projectservice.listprojectrepositories.service.ListProjectRepositoriesService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.shared.exceptions.ComponentInUseException;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
+import com.garage.projectservice.shared.exceptions.DatabaseTableNotFoundException;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import com.garage.projectservice.shared.exceptions.RepositoryInUseException;
@@ -75,6 +78,10 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private CreateProjectComponentService createProjectComponentService;
 
   @MockitoBean private CreateDatabaseTableService createDatabaseTableService;
+
+  @MockitoBean private ListDatabaseTablesService listDatabaseTablesService;
+
+  @MockitoBean private GetDatabaseTableService getDatabaseTableService;
 
   @MockitoBean private ListProjectComponentsService listProjectComponentsService;
 
@@ -296,6 +303,106 @@ class ProjectControllerWebMvcTest {
     assertThat(requestCaptor.getValue().tableName()).isEqualTo("Orders");
     assertThat(requestCaptor.getValue().schemaName()).isEqualTo("public");
     assertThat(requestCaptor.getValue().description()).isEqualTo("Order data");
+  }
+
+  @Test
+  void listsDatabaseTables() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    given(listDatabaseTablesService.list(PROJECT_ID, componentId, OWNER_ID))
+        .willReturn(
+            List.of(
+                new DatabaseTableResponse(
+                    UUID.fromString("55555555-5555-5555-5555-555555555555"),
+                    componentId,
+                    "Orders",
+                    "sales",
+                    "Order data",
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    java.time.Instant.parse("2026-01-01T00:00:00Z"),
+                    java.time.Instant.parse("2026-01-01T00:00:00Z"))));
+
+    assertThat(
+            mvc.get()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}/database-tables",
+                    PROJECT_ID,
+                    componentId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatusOk()
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body)
+                  .extractingPath("$[0].databaseComponentId")
+                  .isEqualTo(componentId.toString());
+              assertThat(body).extractingPath("$[0].tableName").isEqualTo("Orders");
+              assertThat(body).extractingPath("$[0].schemaName").isEqualTo("sales");
+            });
+
+    verify(listDatabaseTablesService).list(PROJECT_ID, componentId, OWNER_ID);
+  }
+
+  @Test
+  void getsDatabaseTable() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    UUID tableId = UUID.fromString("55555555-5555-5555-5555-555555555555");
+    given(getDatabaseTableService.get(PROJECT_ID, componentId, tableId, OWNER_ID))
+        .willReturn(
+            new DatabaseTableResponse(
+                tableId,
+                componentId,
+                "Orders",
+                "sales",
+                "Order data",
+                List.of(),
+                List.of(),
+                List.of(),
+                java.time.Instant.parse("2026-01-01T00:00:00Z"),
+                java.time.Instant.parse("2026-01-01T00:00:00Z")));
+
+    assertThat(
+            mvc.get()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}/database-tables/{databaseTableId}",
+                    PROJECT_ID,
+                    componentId,
+                    tableId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatusOk()
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.id").isEqualTo(tableId.toString());
+              assertThat(body)
+                  .extractingPath("$.databaseComponentId")
+                  .isEqualTo(componentId.toString());
+              assertThat(body).extractingPath("$.tableName").isEqualTo("Orders");
+            });
+
+    verify(getDatabaseTableService).get(PROJECT_ID, componentId, tableId, OWNER_ID);
+  }
+
+  @Test
+  void mapsMissingDatabaseTableToNotFound() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    UUID tableId = UUID.fromString("55555555-5555-5555-5555-555555555555");
+    given(getDatabaseTableService.get(PROJECT_ID, componentId, tableId, OWNER_ID))
+        .willThrow(new DatabaseTableNotFoundException(tableId));
+
+    assertThat(
+            mvc.get()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}/database-tables/{databaseTableId}",
+                    PROJECT_ID,
+                    componentId,
+                    tableId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Database table not found");
   }
 
   @Test

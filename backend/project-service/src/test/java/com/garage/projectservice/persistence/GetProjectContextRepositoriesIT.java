@@ -17,6 +17,8 @@ import com.garage.projectservice.getprojectcontext.repository.GetProjectContextI
 import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
 import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
 import com.garage.projectservice.support.PostgresTestContainer;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -141,6 +143,50 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
                 java.util.List.of(requestedComponent.getComponentId())))
         .extracting(DatabaseTable::getDatabaseTableId)
         .containsExactly(requested.getDatabaseTableId());
+  }
+
+  @Test
+  void databaseTableQueriesAreScopedAndOrderedByNameThenId() {
+    UUID ownerId = UUID.randomUUID();
+    Project project = persistProject(ownerId, "Requested");
+    ProjectComponent requestedComponent =
+        persistComponent(project.getProjectId(), "Requested database", "database");
+    ProjectComponent otherComponent =
+        persistComponent(project.getProjectId(), "Other database", "database");
+
+    DatabaseTable laterName = persistDatabaseTable(requestedComponent.getComponentId(), "zeta");
+    DatabaseTable duplicateNameOne =
+        persistDatabaseTable(requestedComponent.getComponentId(), "alpha");
+    DatabaseTable duplicateNameTwo =
+        persistDatabaseTable(requestedComponent.getComponentId(), "alpha");
+    DatabaseTable otherComponentTable =
+        persistDatabaseTable(otherComponent.getComponentId(), "alpha");
+    entityManager.clear();
+
+    List<DatabaseTable> listed =
+        databaseTableRepository.findAllByDatabaseComponentIdOrderByTableNameAscDatabaseTableIdAsc(
+            requestedComponent.getComponentId());
+
+    assertThat(listed)
+        .extracting(DatabaseTable::getDatabaseComponentId)
+        .containsOnly(requestedComponent.getComponentId());
+    assertThat(listed)
+        .extracting(DatabaseTable::getTableName)
+        .containsExactly("alpha", "alpha", "zeta");
+    List<UUID> expectedIds =
+        List.of(duplicateNameOne, duplicateNameTwo, laterName).stream()
+            .sorted(
+                Comparator.comparing(DatabaseTable::getTableName)
+                    .thenComparing(table -> table.getDatabaseTableId().toString()))
+            .map(DatabaseTable::getDatabaseTableId)
+            .toList();
+    assertThat(listed)
+        .extracting(DatabaseTable::getDatabaseTableId)
+        .containsExactlyElementsOf(expectedIds);
+    assertThat(
+            databaseTableRepository.findByDatabaseTableIdAndDatabaseComponentId(
+                otherComponentTable.getDatabaseTableId(), requestedComponent.getComponentId()))
+        .isEmpty();
   }
 
   private Project persistProject(UUID ownerId, String name) {

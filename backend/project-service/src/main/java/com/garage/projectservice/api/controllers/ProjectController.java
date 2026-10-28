@@ -18,11 +18,13 @@ import com.garage.projectservice.createrepository.service.CreateProjectRepositor
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.deleteprojectcomponent.service.DeleteProjectComponentService;
 import com.garage.projectservice.deleterepository.service.DeleteProjectRepositoryService;
+import com.garage.projectservice.getdatabasetable.service.GetDatabaseTableService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcomponent.service.GetProjectComponentService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
 import com.garage.projectservice.getprojectdetails.service.GetProjectDetailsService;
 import com.garage.projectservice.getprojectrepository.service.GetProjectRepositoryService;
+import com.garage.projectservice.listdatabasetables.service.ListDatabaseTablesService;
 import com.garage.projectservice.listprojectcomponents.service.ListProjectComponentsService;
 import com.garage.projectservice.listprojectrepositories.service.ListProjectRepositoriesService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
@@ -56,6 +58,8 @@ public class ProjectController {
   private final CreateProjectRepositoryService createProjectRepositoryService;
   private final CreateProjectComponentService createProjectComponentService;
   private final CreateDatabaseTableService createDatabaseTableService;
+  private final ListDatabaseTablesService listDatabaseTablesService;
+  private final GetDatabaseTableService getDatabaseTableService;
   private final ListProjectComponentsService listProjectComponentsService;
   private final GetProjectComponentService getProjectComponentService;
   private final GetProjectService getProjectService;
@@ -76,6 +80,8 @@ public class ProjectController {
       CreateProjectRepositoryService createProjectRepositoryService,
       CreateProjectComponentService createProjectComponentService,
       CreateDatabaseTableService createDatabaseTableService,
+      ListDatabaseTablesService listDatabaseTablesService,
+      GetDatabaseTableService getDatabaseTableService,
       ListProjectComponentsService listProjectComponentsService,
       GetProjectComponentService getProjectComponentService,
       GetProjectService getProjectService,
@@ -94,6 +100,8 @@ public class ProjectController {
     this.createProjectRepositoryService = createProjectRepositoryService;
     this.createProjectComponentService = createProjectComponentService;
     this.createDatabaseTableService = createDatabaseTableService;
+    this.listDatabaseTablesService = listDatabaseTablesService;
+    this.getDatabaseTableService = getDatabaseTableService;
     this.listProjectComponentsService = listProjectComponentsService;
     this.getProjectComponentService = getProjectComponentService;
     this.getProjectService = getProjectService;
@@ -144,6 +152,25 @@ public class ProjectController {
       @Valid @RequestBody CreateDatabaseTableRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(createDatabaseTableService.create(projectId, componentId, ownerUserId, request));
+  }
+
+  @GetMapping(value = "/{projectId}/components/{componentId}/database-tables", version = "1")
+  List<DatabaseTableResponse> listDatabaseTables(
+      @PathVariable UUID projectId,
+      @PathVariable UUID componentId,
+      @RequestHeader("X-User-Id") UUID ownerUserId) {
+    return listDatabaseTablesService.list(projectId, componentId, ownerUserId);
+  }
+
+  @GetMapping(
+      value = "/{projectId}/components/{componentId}/database-tables/{databaseTableId}",
+      version = "1")
+  DatabaseTableResponse getDatabaseTable(
+      @PathVariable UUID projectId,
+      @PathVariable UUID componentId,
+      @PathVariable UUID databaseTableId,
+      @RequestHeader("X-User-Id") UUID ownerUserId) {
+    return getDatabaseTableService.get(projectId, componentId, databaseTableId, ownerUserId);
   }
 
   @GetMapping(value = "/{projectId}/components", version = "1")
