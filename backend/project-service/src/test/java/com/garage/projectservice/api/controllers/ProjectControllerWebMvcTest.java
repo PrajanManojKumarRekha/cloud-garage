@@ -42,6 +42,8 @@ import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import com.garage.projectservice.shared.exceptions.RepositoryInUseException;
 import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
+import com.garage.projectservice.updatedatabasetable.dto.UpdateDatabaseTableRequest;
+import com.garage.projectservice.updatedatabasetable.service.UpdateDatabaseTableService;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.service.UpdateProjectService;
 import com.garage.projectservice.updateprojectcomponent.dto.UpdateProjectComponentRequest;
@@ -102,6 +104,8 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private UpdateProjectService updateProjectService;
 
   @MockitoBean private UpdateProjectComponentService updateProjectComponentService;
+
+  @MockitoBean private UpdateDatabaseTableService updateDatabaseTableService;
 
   @MockitoBean private UpdateProjectRepositoryService updateProjectRepositoryService;
 
@@ -403,6 +407,176 @@ class ProjectControllerWebMvcTest {
         .bodyJson()
         .extractingPath("$.title")
         .isEqualTo("Database table not found");
+  }
+
+  @Test
+  void patchesDatabaseTableAndReturnsUpdatedMetadata() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    UUID tableId = UUID.fromString("55555555-5555-5555-5555-555555555555");
+    given(updateDatabaseTableService.update(any(), any(), any(), any(), any()))
+        .willReturn(
+            new DatabaseTableResponse(
+                tableId,
+                componentId,
+                "Customers",
+                "sales",
+                "Customer data",
+                List.of(),
+                List.of(),
+                List.of(),
+                java.time.Instant.parse("2026-01-01T00:00:00Z"),
+                java.time.Instant.parse("2026-01-02T00:00:00Z")));
+
+    assertThat(
+            mvc.patch()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}/database-tables/{databaseTableId}",
+                    PROJECT_ID,
+                    componentId,
+                    tableId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "tableName": " Customers ",
+                      "schemaName": " sales ",
+                      "description": " Customer data "
+                    }
+                    """))
+        .hasStatusOk()
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.id").isEqualTo(tableId.toString());
+              assertThat(body)
+                  .extractingPath("$.databaseComponentId")
+                  .isEqualTo(componentId.toString());
+              assertThat(body).extractingPath("$.tableName").isEqualTo("Customers");
+              assertThat(body).extractingPath("$.schemaName").isEqualTo("sales");
+              assertThat(body).extractingPath("$.description").isEqualTo("Customer data");
+            });
+
+    ArgumentCaptor<UpdateDatabaseTableRequest> requestCaptor =
+        ArgumentCaptor.forClass(UpdateDatabaseTableRequest.class);
+    verify(updateDatabaseTableService)
+        .update(
+            eq(PROJECT_ID), eq(componentId), eq(tableId), eq(OWNER_ID), requestCaptor.capture());
+    assertThat(requestCaptor.getValue().getTableName()).isEqualTo("Customers");
+    assertThat(requestCaptor.getValue().getSchemaName()).isEqualTo("sales");
+    assertThat(requestCaptor.getValue().getDescription()).isEqualTo("Customer data");
+    assertThat(requestCaptor.getValue().isTableNamePresent()).isTrue();
+    assertThat(requestCaptor.getValue().isSchemaNamePresent()).isTrue();
+    assertThat(requestCaptor.getValue().isDescriptionPresent()).isTrue();
+  }
+
+  @Test
+  void rejectsInvalidDatabaseTablePatchRequests() {
+    UUID componentId = UUID.randomUUID();
+    UUID tableId = UUID.randomUUID();
+    String url =
+        "/api/1/projects/{projectId}/components/{componentId}/database-tables/{databaseTableId}";
+
+    assertThat(
+            mvc.patch()
+                .uri(url, PROJECT_ID, componentId, tableId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Validation failed");
+
+    for (String content :
+        List.of(
+            "{\"tableName\":\" \"}",
+            "{\"tableName\":\"" + "x".repeat(256) + "\"}",
+            "{\"schemaName\":\"  \"}",
+            "{\"schemaName\":\"" + "x".repeat(256) + "\"}",
+            "{\"schemaName\":null}",
+            "{\"description\":\"  \"}",
+            "{\"description\":null}",
+            "{\"tableName\":null}",
+            "{\"databaseTableId\":\"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"}",
+            "{\"databaseComponentId\":\"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"}",
+            "{\"createdAt\":\"2000-01-01T00:00:00Z\"}",
+            "{\"updatedAt\":\"2000-01-01T00:00:00Z\"}")) {
+      assertThat(
+              mvc.patch()
+                  .uri(url, PROJECT_ID, componentId, tableId)
+                  .header("X-User-Id", OWNER_ID.toString())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(content))
+          .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    verify(updateDatabaseTableService, never()).update(any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void mapsDatabaseTablePatchErrors() {
+    UUID componentId = UUID.randomUUID();
+    UUID tableId = UUID.randomUUID();
+    String url =
+        "/api/1/projects/{projectId}/components/{componentId}/database-tables/{databaseTableId}";
+    String validBody = "{\"tableName\":\"Customers\"}";
+
+    org.mockito.BDDMockito.willThrow(new ProjectNotFoundException(PROJECT_ID))
+        .given(updateDatabaseTableService)
+        .update(eq(PROJECT_ID), eq(componentId), eq(tableId), eq(OWNER_ID), any());
+    assertThat(
+            mvc.patch()
+                .uri(url, PROJECT_ID, componentId, tableId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validBody))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Project not found");
+
+    org.mockito.BDDMockito.willThrow(new ComponentNotFoundException(componentId))
+        .given(updateDatabaseTableService)
+        .update(eq(PROJECT_ID), eq(componentId), eq(tableId), eq(OWNER_ID), any());
+    assertThat(
+            mvc.patch()
+                .uri(url, PROJECT_ID, componentId, tableId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validBody))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Component not found");
+
+    org.mockito.BDDMockito.willThrow(new DatabaseTableNotFoundException(tableId))
+        .given(updateDatabaseTableService)
+        .update(eq(PROJECT_ID), eq(componentId), eq(tableId), eq(OWNER_ID), any());
+    assertThat(
+            mvc.patch()
+                .uri(url, PROJECT_ID, componentId, tableId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validBody))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Database table not found");
+
+    org.mockito.BDDMockito.willThrow(new InvalidRequestException("not a database component"))
+        .given(updateDatabaseTableService)
+        .update(eq(PROJECT_ID), eq(componentId), eq(tableId), eq(OWNER_ID), any());
+    assertThat(
+            mvc.patch()
+                .uri(url, PROJECT_ID, componentId, tableId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validBody))
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Invalid request");
   }
 
   @Test

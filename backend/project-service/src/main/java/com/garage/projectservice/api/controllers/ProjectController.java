@@ -28,6 +28,8 @@ import com.garage.projectservice.listdatabasetables.service.ListDatabaseTablesSe
 import com.garage.projectservice.listprojectcomponents.service.ListProjectComponentsService;
 import com.garage.projectservice.listprojectrepositories.service.ListProjectRepositoriesService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
+import com.garage.projectservice.updatedatabasetable.dto.UpdateDatabaseTableRequest;
+import com.garage.projectservice.updatedatabasetable.service.UpdateDatabaseTableService;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.service.UpdateProjectService;
 import com.garage.projectservice.updateprojectcomponent.dto.UpdateProjectComponentRequest;
@@ -70,6 +72,7 @@ public class ProjectController {
   private final ListProjectsService listProjectsService;
   private final UpdateProjectService updateProjectService;
   private final UpdateProjectComponentService updateProjectComponentService;
+  private final UpdateDatabaseTableService updateDatabaseTableService;
   private final UpdateProjectRepositoryService updateProjectRepositoryService;
   private final DeleteProjectComponentService deleteProjectComponentService;
   private final DeleteProjectRepositoryService deleteProjectRepositoryService;
@@ -92,6 +95,7 @@ public class ProjectController {
       ListProjectsService listProjectsService,
       UpdateProjectService updateProjectService,
       UpdateProjectComponentService updateProjectComponentService,
+      UpdateDatabaseTableService updateDatabaseTableService,
       UpdateProjectRepositoryService updateProjectRepositoryService,
       DeleteProjectComponentService deleteProjectComponentService,
       DeleteProjectRepositoryService deleteProjectRepositoryService,
@@ -112,6 +116,7 @@ public class ProjectController {
     this.listProjectsService = listProjectsService;
     this.updateProjectService = updateProjectService;
     this.updateProjectComponentService = updateProjectComponentService;
+    this.updateDatabaseTableService = updateDatabaseTableService;
     this.updateProjectRepositoryService = updateProjectRepositoryService;
     this.deleteProjectComponentService = deleteProjectComponentService;
     this.deleteProjectRepositoryService = deleteProjectRepositoryService;
@@ -171,6 +176,19 @@ public class ProjectController {
       @PathVariable UUID databaseTableId,
       @RequestHeader("X-User-Id") UUID ownerUserId) {
     return getDatabaseTableService.get(projectId, componentId, databaseTableId, ownerUserId);
+  }
+
+  @PatchMapping(
+      value = "/{projectId}/components/{componentId}/database-tables/{databaseTableId}",
+      version = "1")
+  DatabaseTableResponse updateDatabaseTable(
+      @PathVariable UUID projectId,
+      @PathVariable UUID componentId,
+      @PathVariable UUID databaseTableId,
+      @RequestHeader("X-User-Id") UUID ownerUserId,
+      @Valid @RequestBody UpdateDatabaseTableRequest request) {
+    return updateDatabaseTableService.update(
+        projectId, componentId, databaseTableId, ownerUserId, request);
   }
 
   @GetMapping(value = "/{projectId}/components", version = "1")
