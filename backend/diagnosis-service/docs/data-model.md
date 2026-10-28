@@ -1,7 +1,7 @@
 # Diagnosis storage design (SCRUM-31)
 
 Status: diagnosis/job, locked-spec, recommendation, variant plan, and benchmark
-run/metric storage implemented. Final-result storage remains a proposal.
+run/metric and final-result storage implemented; verification recorded in README.
 Kripa approved PostgreSQL, SQLAlchemy, Alembic, multiple jobs with at most one
 active job per diagnosis, retries retaining the job ID, and retry_limit counting
 additional attempts (2026-10-26). Diagnosis completion is `COMPLETED`.
@@ -14,8 +14,8 @@ Recommendation storage adds `app/storage/recommendations.py` and
 `0004_variants` with `variants`/`variant_recommendations`. Persistence is available
 through SQLAlchemy sessions; `app/storage/benchmarks.py` and `0005_benchmark_runs`
 add `benchmark_runs`/`benchmark_metrics`. No HTTP or worker wiring has been added.
-Final result records remain for the next increment. Full SCRUM-31 acceptance is
-not complete yet.
+`app/storage/results.py` and `0006_diagnosis_results` add final result storage
+and an internal successful-completion helper. Runtime integration remains separate.
 
 ## Purpose and boundaries
 
@@ -222,6 +222,21 @@ or `noValidVariant`. Keep every selected variant ID, not a single required
 `winning_variant_id`. Preserve `source=simulated` and `workloadKind=synthetic` so
 future readers can see that these are simulated results.
 
+The result table rejects updates at the database level. Save/read helpers check
+contract shape, finite numbers, locked-spec hash, requested run count, saved
+variant membership and ok-run counts, metric/gate membership, and selection of
+scored variants. SCRUM-101 owns all scoring calculations and correctness/
+constraint decisions; storage does not recompute them. Reads require a completed
+diagnosis and return an independent copy. A repeated completion is rejected.
+
+The completion helper locks the diagnosis, spec and job; the spec lock is also
+used by benchmark saves. Caller owns job claims, authorization and stopping later
+evidence writes. Administrative SQL can bypass spec/state checks, delete results,
+or change run evidence; these are documented boundaries, not immutable experiment
+snapshots enforced across every table. Result payload/hash agreement and existing
+parents are database rules; equality to the locked spec and completed-state
+consistency are helper checks.
+
 ## Consistency and retrieval
 
 Approved: use PostgreSQL, with relational keys for connections and JSONB
@@ -231,14 +246,16 @@ shapes. An alternative is storing the whole diagnosis as one JSON document;
 that uses fewer tables but makes relationships and history queries harder to
 enforce. SQLAlchemy maps Python records to tables; Alembic versions table changes.
 
-Proposed implementation responsibilities:
+Implementation responsibilities and caller boundaries:
 
 - Database rules enforce required fields, valid status values, unique identities,
   same-diagnosis relationships, and the single-active-job rule.
 - Persistence code validates JSON against existing schemas and checks facts
   involving several records, including locked-spec agreement and variant ranks.
-- Save the result, diagnosis `COMPLETED` status/time, and successful job completion
-  in one transaction: either all changes are saved or none are saved.
+- `complete_diagnosis` saves the result, diagnosis `COMPLETED` status/time, and
+  successful job completion under one savepoint; caller owns the outer commit.
+  Both records must be RUNNING and the job must belong to this diagnosis.
+  Job error/retry fields are cleared; its attempt count is preserved.
 - Read a diagnosis using its ID and trusted owner ID, then load its saved input,
   spec, findings, experiments, and result. A saved result must not require another
   LLM call. Later HTTP authorization remains SCRUM-33's responsibility.
@@ -273,9 +290,10 @@ allowed values. Coordinate downstream status handling with SCRUM-88/33.
 6. Verify completion changes save together and roll back together on failure.
 7. Verify ties, no-valid-variant results, failed runs, and same-hash history data.
 
-The first migration and diagnosis/job tests implement only the corresponding
-subset above. Full result round-trips and all four experiment variants are still
-future checks. See the service README for database setup and test commands.
+Storage tests cover these persistence checks, including final-result round-trips
+and completion rollback. Engine scoring, worker claiming/recovery, endpoint
+authorization, and deployed database ownership are not verified by these tests.
+See the service README for actual verification results and test commands.
 
 ## Decisions still needed before implementation
 

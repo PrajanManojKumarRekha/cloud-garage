@@ -449,8 +449,8 @@ and background job records to database tables. Diagnosis/job tables are in the
 first migration; confirmed spec storage is in `0002_locked_specs`, and ranked
 findings are in `0003_recommendations`. Experiment plans and their recommendation
 links are in `0004_variants`. Run evidence and measurements are in
-`0005_benchmark_runs`. Final result storage remains planned; completed result
-retrieval is not implemented yet.
+`0005_benchmark_runs`. Final results and internal retrieval are in
+`0006_diagnosis_results`. HTTP endpoints and worker wiring remain separate work.
 
 The agreed status for a successfully finished diagnosis is `COMPLETED`, replacing
 the earlier `COMPLETE` spelling. Proposed diagnosis statuses are `SPEC_DRAFT`,
@@ -650,6 +650,53 @@ are helper-level checks. An administrative raw-SQL ok run may have no metric row
 reads validate and reject such incomplete evidence. Direct edits/deletes are not
 blocked, and no edit/delete helper is exposed.
 
+### Final result storage and successful completion
+
+Migration `0006_diagnosis_results` adds one `diagnosis_results` row per diagnosis:
+its locked-spec hash, complete DiagnosisResult JSONB document, and creation time.
+It preserves all four summaries, simulated/synthetic labels, and winner, tie, or
+no-valid-variant decisions. A database trigger rejects result updates; there is
+no replacement/edit helper.
+
+```python
+from app.storage.results import complete_diagnosis, get_diagnosis_result
+
+with session_factory.begin() as session:
+    complete_diagnosis(session, diagnosis_id, running_job_id, scored_result)
+
+with session_factory() as session:
+    saved_result = get_diagnosis_result(session, diagnosis_id)
+```
+
+`complete_diagnosis` requires the diagnosis and supplied job to be `RUNNING`,
+with that job belonging to the diagnosis and having a start time and attempt.
+It validates the existing result schema, finite numbers, saved spec hash,
+requested run count, complete variant plan, actual ok-run counts, metric/gate
+membership, and selection of scored variants. A notBenchmarked variant cannot
+have any stored runs; noValidVariant requires no scored variants. The scoring
+engine (SCRUM-101) remains responsible for medians, variances, correctness and
+constraint decisions, Pareto membership, scores, and winner/tie calculations.
+Storage does not independently prove those computed values are correct.
+
+The helper locks the diagnosis, spec, and job rows. Benchmark saves use the same
+spec lock, making the run set stable until the caller ends the transaction.
+Inside one savepoint it inserts the result, marks diagnosis and job `COMPLETED`
+with the same database UTC timestamp, and clears job error/retry fields while
+retaining the attempt count. Failure rolls back this entire completion batch;
+earlier caller work is flushed before the savepoint and remains caller-owned.
+The helper flushes but does not commit; caller rollback can still undo completion.
+Repeated completion is rejected. Missing result reads return None; present reads
+return an independent, validated copy without LLM calls.
+
+Caller must authorize reads/writes, claim jobs, and stop evidence writes after
+completion. This increment does not prevent later benchmark inserts or direct
+administrative edits/deletes. Database rules cover result identity, existing
+parents, hash syntax/payload agreement, and update rejection. Locked-spec hash
+agreement, complete contract validation and completed-state consistency are
+helper checks, not universal raw-SQL protections. Reads detect these mismatches.
+No HTTP endpoints, worker execution, failure/retry transitions, or live scoring
+integration are added here.
+
 ### Isolated PostgreSQL storage tests
 
 The regular suite skips storage integration tests unless
@@ -666,7 +713,7 @@ docker stop garage-diagnosis-storage-test
 ```
 
 **Use only a disposable test database.** These tests apply and reverse migrations,
-including dropping the two tables. They require a localhost connection and the
+including dropping storage tables. They require a localhost connection and the
 database name `garage_diagnosis_test`; this guard is not a substitute for isolation.
 Existing unit-test provider substitutes remain in place. Psycopg's native driver
 connects to the explicitly selected test database; no real LLM calls are made.
@@ -703,6 +750,15 @@ fresh PostgreSQL 17, with the existing Google SDK warning. Includes run/metric
 retrieval, seed boundaries, invalid evidence rejection, database constraints,
 atomic rollback, and migration upgrade preserving variant plans. No benchmark
 execution, live LLM calls, or production database checks were run.
+
+Final-result storage verification (2026-10-27): full suite **512 passed** against
+isolated PostgreSQL 17, with the existing Google SDK warning. The 41 new tests
+cover committed winner/tie/no-valid-variant retrieval, nonwinning evidence,
+invalid result/state rejection, duplicate and mutation protection, database
+update rejection, completion rollback on result/job failures, outer rollback,
+and upgrade from0005 preserving runs. Fresh migrations and model/schema
+agreement passed. No live scoring/worker/HTTP integration, concurrent-worker
+stress test, live LLM request, or production database check was performed.
 
 ## Tests
 

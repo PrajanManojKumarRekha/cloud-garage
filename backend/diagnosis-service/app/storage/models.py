@@ -43,6 +43,9 @@ class Diagnosis(Base):
         DateTime(timezone=True), server_default=text("clock_timestamp()"), server_onupdate=FetchedValue(),
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    result: Mapped["DiagnosisResultRecord | None"] = relationship(
+        back_populates="diagnosis", passive_deletes="all",
+    )
     jobs: Mapped[list["DiagnosisJob"]] = relationship(back_populates="diagnosis", passive_deletes="all")
     locked_spec: Mapped["LockedSpecRecord | None"] = relationship(
         back_populates="diagnosis", passive_deletes="all",
@@ -255,3 +258,24 @@ class BenchmarkMetricRecord(Base):
     run_outcome: Mapped[str] = mapped_column(String(10), server_default="ok")
     value: Mapped[Decimal] = mapped_column(Numeric)
     run: Mapped[BenchmarkRunRecord] = relationship(back_populates="metrics")
+
+
+class DiagnosisResultRecord(Base):
+    """One immutable final contract document per diagnosis."""
+
+    __tablename__ = "diagnosis_results"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id"], ["locked_specs.diagnosis_id"],
+                             name="fk_results_locked_spec", ondelete="RESTRICT"),
+        CheckConstraint("spec_hash ~ '^sha256:[0-9a-f]{64}$'", name="ck_results_hash_format"),
+        CheckConstraint("jsonb_typeof(payload) = 'object'", name="ck_results_payload_object"),
+        CheckConstraint("payload ? 'specHash' AND payload->>'specHash' = spec_hash", name="ck_results_payload_hash"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_results_diagnosis", ondelete="RESTRICT"), primary_key=True,
+    )
+    spec_hash: Mapped[str] = mapped_column(String(71))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("clock_timestamp()"))
+    diagnosis: Mapped[Diagnosis] = relationship(back_populates="result")
