@@ -302,6 +302,16 @@ class UserControllerWebMvcTest {
   }
 
   @Test
+  void rejectsCurrentUserRequestWhenAuthenticatedJwtHasNoSubject() throws Exception {
+    mvc.perform(
+            get("/api/v1/users/me")
+                .with(jwt().jwt(token -> token.issuer(ISSUER).claims(claims -> claims.remove("sub")))))
+        .andExpect(status().isUnauthorized());
+
+    verify(identityResolutionService, never()).resolve(any());
+  }
+
+  @Test
   void updatesAuthenticatedUsersDisplayName() throws Exception {
     given(updateUserService.update(any(), any()))
         .willReturn(new UserResponse(USER_ID, "alice@example.com", "Alice Cooper"));

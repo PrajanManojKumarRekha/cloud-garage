@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
@@ -27,7 +28,7 @@ class AuthenticatedIdentityResolverTest {
     Jwt jwt = jwt("https://garage.us.auth0.com/", null);
 
     assertThatThrownBy(() -> resolver.resolve(new JwtAuthenticationToken(jwt)))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(BadCredentialsException.class)
         .hasMessage("Authenticated JWT must contain issuer and subject claims");
   }
 
