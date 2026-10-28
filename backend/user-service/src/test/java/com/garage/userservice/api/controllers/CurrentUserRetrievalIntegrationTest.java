@@ -27,7 +27,7 @@ import org.testcontainers.utility.DockerImageName;
       "JWT_AUDIENCE=garage-api",
       "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=https://issuer.example/.well-known/jwks.json"
     })
-class CurrentUserRetrievalIT {
+class CurrentUserRetrievalIntegrationTest {
 
   private static final String ISSUER = "https://garage.us.auth0.com/";
   private static final String SUBJECT = "auth0|alice";
