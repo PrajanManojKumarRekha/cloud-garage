@@ -14,8 +14,7 @@ spring:
 garage:
   account-deletion:
     outbox:
-      # Publishing stays disabled until the RabbitMQ publisher adapter is added.
-      enabled: ${ACCOUNT_DELETION_OUTBOX_ENABLED:false}
+      enabled: ${ACCOUNT_DELETION_OUTBOX_ENABLED:true}
       provider: rabbitmq
 
 logging:
