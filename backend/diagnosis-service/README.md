@@ -442,6 +442,324 @@ estimated gain, and nothing here tests which is best, only that the plan is vali
   `validate_recommendation_list`. Ranks that name a rank outside the list are ignored here.
 - It needs exactly five recommendations.
 
+## Diagnosis storage design (SCRUM-31)
+
+The [storage design](docs/data-model.md) maps diagnosis inputs, findings, results,
+and background job records to database tables. Diagnosis/job tables are in the
+first migration; confirmed spec storage is in `0002_locked_specs`, and ranked
+findings are in `0003_recommendations`. Experiment plans and their recommendation
+links are in `0004_variants`. Run evidence and measurements are in
+`0005_benchmark_runs`. Final results and internal retrieval are in
+`0006_diagnosis_results`. HTTP endpoints and worker wiring remain separate work.
+
+The agreed status for a successfully finished diagnosis is `COMPLETED`, replacing
+the earlier `COMPLETE` spelling. Proposed diagnosis statuses are `SPEC_DRAFT`,
+`SPEC_LOCKED`, `RUNNING`, `COMPLETED`, and `FAILED`. Job statuses are separately
+`QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, and `FAILED`; a job tracks execution
+and retries, while a diagnosis retains the investigation and its results.
+Downstream lifecycle code must use the agreed completion spelling.
+
+### Database setup and migrations
+
+Use a PostgreSQL database dedicated to Diagnosis Service. Do not point migrations
+at the Project or User Service database. Provisioning the shared/cloud database
+is separate work. From this service directory and with the virtual environment
+active, install the declared dependencies and set a connection URL:
+
+```sh
+python -m pip install -e '.[test]'
+export DIAGNOSIS_DATABASE_URL='postgresql+psycopg://USER:PASSWORD@HOST:5432/DIAGNOSIS_DATABASE'
+python -m alembic upgrade head
+python -m alembic current
+```
+
+Replace placeholders locally; keep real credentials out of Git and logs. URL-encode
+special characters in credentials. No `.env` file is loaded automatically and no
+database credentials have defaults. SQLAlchemy uses Psycopg 3 to talk to PostgreSQL;
+Alembic tracks applied migrations. Migration files are run from this source checkout.
+Running `upgrade head` again leaves an up-to-date database unchanged. Migrations do
+not require LLM keys and are not run automatically at app startup. The current
+health endpoint remains liveness only and does not access the database.
+
+The two models are `Diagnosis` and `DiagnosisJob` in `app/storage/models.py`.
+The job's diagnosis/project pair must match its parent record. A diagnosis may
+have several jobs, but only one `QUEUED`, `RUNNING`, or `RETRYING` job at a time.
+Retries reuse the job ID; `retry_limit=2` allows up to three total attempts.
+The worker supplies the limit and updates counters; no retry scheduler is added.
+Job `completed_at` records either terminal outcome, whereas diagnosis
+`completed_at` records successful completion. UTC-aware timestamps are stored;
+a database trigger updates diagnosis `updated_at`, including direct SQL updates.
+The database rejects deletion of diagnoses still referenced by job records.
+
+Use `create_database_engine()` and `create_session_factory(engine)` from
+`app.storage.database`. `with factory.begin() as session:` groups writes into
+one commit or rolls them back together on error. Dispose the engine when its
+owner shuts down. This API is synchronous: future async handlers must use a
+worker thread or an async database adapter. No database calls are wired into
+FastAPI yet. JSON fields preserve input/context but do not yet validate their
+full domain shape. Callers must remove credentials and sanitize saved errors.
+In-place changes to nested JSON are not tracked: assign a new complete object
+to save an update. Completed-record immutability and worker claiming are not
+implemented in this increment.
+
+### Locked spec storage
+
+Migration `0002_locked_specs` adds at most one locked spec per diagnosis. Run
+`python -m alembic upgrade head` to apply it after the diagnosis/job migration.
+`LockedSpecRecord` stores the confirmed settings, their `spec_hash`, and UTC
+confirmation time. A diagnosis must exist first. Identical settings may have
+the same hash across different diagnoses; the hash is not a unique diagnosis ID.
+
+`save_locked_spec(session, diagnosis_id, locked)` and
+`get_locked_spec(session, diagnosis_id)` live in `app/storage/specs.py`. They reuse
+the shared spec schema, existing cross-field validation, and `verify_lock`.
+The save helper validates and inserts without committing; the caller owns the
+transaction and any diagnosis-status changes. The read helper returns the
+existing engine `LockedSpec` format, or `None` when there is no saved spec. It
+checks the saved data and hash again, and performs no LLM call.
+
+A PostgreSQL trigger rejects all updates to saved locked-spec rows, including
+direct SQL updates. No edit or delete helper is exposed. Privileged direct SQL
+deletion is not prohibited; database maintenance and access permissions remain
+the database owner's responsibility. Raw SQL inserts are checked for a parent,
+object-shaped payload, and hash format, but full spec/hash agreement requires
+the storage helper. Callers must check diagnosis ownership before using these
+internal helpers. These functions do not generate or confirm specs for users.
+
+### Recommendation storage
+
+`0003_recommendations` stores each finding by `(diagnosis_id, rank)`; ranks are
+1 through 5, following the existing contract. Each row keeps the complete
+recommendation JSON and extracted `bottleneck_type`/`component_id` for history
+lookups. Database checks require those fields and the rank to match the payload.
+Component UUID letter case is preserved in the payload; the extracted UUID is
+normalized. The bottleneck pair is deliberately not unique: several fixes can
+address the same problem in one component. Later history must also restrict
+comparisons to the same project and equal locked-spec hashes.
+
+`app/storage/recommendations.py` provides:
+
+- `save_recommendations(session, diagnosis_id, raw, project, spec_hash=...)`:
+  requires a saved locked spec and its matching source hash. Pass
+  `{"recommendations": result.recommendations}` and `result.spec_hash` from the
+  generator's `RecommendationResult`, plus the project's `ProjectContext`.
+  It reuses SCRUM-99 validation for all five ranks, known project components,
+  measured metrics, and synergy/conflict rules, and copies caller-owned input.
+- `get_recommendations(session, diagnosis_id)`: returns the complete contract
+  wrapper in rank order, or `None` if nothing is saved. Returned data is copied.
+  The read checks its schema and refuses a partial malformed list; full
+  project/metric validation happens on save using the supplied context.
+
+The save helper rejects a second list rather than replacing existing records.
+It locks the parent spec row while saving so cooperating writers serialize, and
+uses a savepoint (a smaller rollback boundary inside the caller's transaction)
+to undo the entire list if insertion fails. It does not commit; the caller must
+finish or roll back its outer transaction, releasing the lock. SQLAlchemy
+flushes earlier pending work before starting a savepoint. No LLM calls or
+diagnosis-status changes occur.
+
+Callers must check diagnosis ownership and supply context for that diagnosis's
+actual project; `ProjectContext` does not currently contain a project ID. Raw SQL
+is constrained by parent/spec references, rank uniqueness and lookup-field
+agreement, but complete-list counts and project/metric validation are enforced
+by the save helper. No replacement/edit/delete helper is exposed; direct
+administrative updates/deletes are not prohibited by this increment.
+
+### Variant plan storage
+
+Migration `0004_variants` creates `variants` and `variant_recommendations`.
+The first identifies each diagnosis's `baseline`, `sandboxA`, `sandboxB`, and
+`solo`. The second links recommendation ranks to their variant within the same
+diagnosis. Recommendation content is not duplicated. Each diagnosis/rank pair
+can occur in at most one link; baseline cannot have links. Both link references
+include the diagnosis ID, preventing cross-diagnosis references.
+
+`save_variants(session, diagnosis_id, raw)` in `app/storage/variants.py` takes a
+list of four existing-contract Variant objects. It requires a verified saved
+spec and five saved recommendations, validates each shape, checks the 0/2/2/1
+group sizes and exactly-once assignment of ranks 1-5, and rejects conflicts in
+either direction using the saved recommendations' `conflictsWith` fields. It
+does not choose groups, enforce strategy diversity, plan synergy grouping,
+execute experiments, or define a fallback for an impossible grouping; those
+planning decisions remain SCRUM-100. A second saved plan is rejected.
+
+The helper takes the same parent spec row lock as recommendation saving and
+inserts all four variants and five links under one savepoint. It flushes but
+does not commit or change diagnosis status; the caller owns the outer transaction
+and must check authorization. `get_variants(session, diagnosis_id)` returns
+contract-shaped objects in baseline/A/B/solo order with sorted ranks, or `None`
+when no plan exists. It reconstructs them from the two tables and refuses partial
+or conflicting plans, rather than keeping a duplicate JSON plan in storage.
+
+Database rules enforce names, parent references, rank bounds/uniqueness, and no
+baseline links. Complete-plan counts and conflict rules are helper-level checks;
+administrative SQL can create partial data, and direct edits/deletes are not
+blocked. No edit/delete helper is exposed. Benchmark run storage follows later.
+
+### Benchmark run and measurement storage
+
+Migration `0005_benchmark_runs` adds `benchmark_runs` (one attempt per diagnosis,
+variant and run number) and `benchmark_metrics` (named measurements for that run).
+Both tables preserve the diagnosis/variant connection. The internal
+`run_outcome='ok'` metric field is a database reference guard: it prevents
+measurement rows from belonging to an errored run. Correctness outcomes are
+stored on the run as JSON; calculated scores, averages, variance, and winners
+are not stored here.
+
+`app/storage/benchmarks.py` provides `save_benchmark_run(session, diagnosis_id, raw)`,
+`get_benchmark_run(session, diagnosis_id, variant_id, run_number)`, and
+`get_benchmark_runs(session, diagnosis_id)`. Reads reconstruct the existing
+BenchmarkResult contract. A missing individual run returns `None`; listing an
+investigation with no runs returns `[]`. Timestamps are normalized to UTC using
+PostgreSQL's microsecond timestamp precision; measurements keep contract units
+(milliseconds, requests per second, or error-rate fraction). Numeric database
+values are returned as ordinary JSON-compatible numbers.
+
+Saving requires a verified locked spec and a complete saved variant plan.
+It validates the shared contract, requested run count, nonnegative finite
+measurements, error rate in 0-1, end time not before start time, metric names
+from the spec, and exactly the correctness-check types/counts requested by its
+gate. It preserves reported pass/fail outcomes rather than computing the gate
+or a score. The contract permits a nonempty subset of the spec's metric names;
+this helper does not add an all-metrics requirement.
+
+The agreed seed rule is `run_seed = spec_seed + (run_number - 1)`; corresponding
+runs of every variant use identical seeds. For a spec seed of 42, runs 1, 2, 3
+must store 42, 43, 44. The actual producer still needs to use this agreed rule;
+storage tests do not establish generator compatibility or real reproducibility.
+Seed boundary verification covers integer spec seeds through `2**53 - 1`, the
+existing spec fingerprint code's safe integer boundary. Very large integral
+float seeds can change numeric representation during the locked-spec JSONB
+round-trip and fail fingerprint verification. Broader seed/serialization support
+is separate follow-up work; benchmark storage does not change the shared spec
+schema or repair that limitation.
+Sources are `simulated` this sprint. `ok` means measured, including runs whose
+correctness check failed; `errored` stores an error message without measurements
+or correctness results. Callers must sanitize error text before passing it in.
+
+The helper rejects duplicate runs instead of replacing evidence, locks the
+parent spec row while saving, and groups each run and its measurements under
+one savepoint. It flushes without committing or changing diagnosis/job status.
+Caller controls the outer transaction and authorization. No runner, scheduling,
+status-transition enforcement, or scoring engine is added.
+
+Database rules enforce identities, parent references, finite/nonnegative values,
+source/outcome fields, timestamp order, and no measurements for errored runs.
+Spec-dependent counts, seed formula, metric membership and correctness coverage
+are helper-level checks. An administrative raw-SQL ok run may have no metric rows;
+reads validate and reject such incomplete evidence. Direct edits/deletes are not
+blocked, and no edit/delete helper is exposed.
+
+### Final result storage and successful completion
+
+Migration `0006_diagnosis_results` adds one `diagnosis_results` row per diagnosis:
+its locked-spec hash, complete DiagnosisResult JSONB document, and creation time.
+It preserves all four summaries, simulated/synthetic labels, and winner, tie, or
+no-valid-variant decisions. A database trigger rejects result updates; there is
+no replacement/edit helper.
+
+```python
+from app.storage.results import complete_diagnosis, get_diagnosis_result
+
+with session_factory.begin() as session:
+    complete_diagnosis(session, diagnosis_id, running_job_id, scored_result)
+
+with session_factory() as session:
+    saved_result = get_diagnosis_result(session, diagnosis_id)
+```
+
+`complete_diagnosis` requires the diagnosis and supplied job to be `RUNNING`,
+with that job belonging to the diagnosis and having a start time and attempt.
+It validates the existing result schema, finite numbers, saved spec hash,
+requested run count, complete variant plan, actual ok-run counts, metric/gate
+membership, and selection of scored variants. A notBenchmarked variant cannot
+have any stored runs; noValidVariant requires no scored variants. The scoring
+engine (SCRUM-101) remains responsible for medians, variances, correctness and
+constraint decisions, Pareto membership, scores, and winner/tie calculations.
+Storage does not independently prove those computed values are correct.
+
+The helper locks the diagnosis, spec, and job rows. Benchmark saves use the same
+spec lock, making the run set stable until the caller ends the transaction.
+Inside one savepoint it inserts the result, marks diagnosis and job `COMPLETED`
+with the same database UTC timestamp, and clears job error/retry fields while
+retaining the attempt count. Failure rolls back this entire completion batch;
+earlier caller work is flushed before the savepoint and remains caller-owned.
+The helper flushes but does not commit; caller rollback can still undo completion.
+Repeated completion is rejected. Missing result reads return None; present reads
+return an independent, validated copy without LLM calls.
+
+Caller must authorize reads/writes, claim jobs, and stop evidence writes after
+completion. This increment does not prevent later benchmark inserts or direct
+administrative edits/deletes. Database rules cover result identity, existing
+parents, hash syntax/payload agreement, and update rejection. Locked-spec hash
+agreement, complete contract validation and completed-state consistency are
+helper checks, not universal raw-SQL protections. Reads detect these mismatches.
+No HTTP endpoints, worker execution, failure/retry transitions, or live scoring
+integration are added here.
+
+### Isolated PostgreSQL storage tests
+
+The regular suite skips storage integration tests unless
+`DIAGNOSIS_TEST_DATABASE_URL` is supplied. To include them, start a disposable
+database with test-only credentials and no persistent volume:
+
+```sh
+docker run --detach --rm --name garage-diagnosis-storage-test --publish 127.0.0.1::5432 --env POSTGRES_DB=garage_diagnosis_test --env POSTGRES_USER=diagnosis_test --env POSTGRES_PASSWORD=local-test-only postgres:17-alpine
+docker exec garage-diagnosis-storage-test pg_isready -U diagnosis_test -d garage_diagnosis_test
+docker port garage-diagnosis-storage-test 5432
+# Use the printed host port in place of PORT below; wait for pg_isready to report ready.
+DIAGNOSIS_TEST_DATABASE_URL='postgresql+psycopg://diagnosis_test:local-test-only@127.0.0.1:PORT/garage_diagnosis_test' python -m pytest
+docker stop garage-diagnosis-storage-test
+```
+
+**Use only a disposable test database.** These tests apply and reverse migrations,
+including dropping storage tables. They require a localhost connection and the
+database name `garage_diagnosis_test`; this guard is not a substitute for isolation.
+Existing unit-test provider substitutes remain in place. Psycopg's native driver
+connects to the explicitly selected test database; no real LLM calls are made.
+The current CI does not provision this database, so integration tests need an
+explicit database setup before they can run there.
+
+Diagnosis/job verification (2026-10-26): PostgreSQL 17 empty-database migration, repeated
+upgrade, downgrade/reapply, model/schema comparison, persistence, retry constraints,
+and transaction rollback checks passed. Full suite including storage: **217 passed**,
+one existing Google SDK deprecation warning. Cloud database and container-image
+migration packaging were not verified.
+
+Locked-spec verification (2026-10-26): full combined suite **380 passed**, with
+the existing Google SDK warning. Checks include spec round-trip through a new
+session, invalid hash/spec/time rejection, update rejection through SQL and ORM,
+transaction rollback, and upgrade from the first migration preserving diagnosis
+and job records. Shared recommendation code is included in this full-suite run.
+
+Recommendation-storage verification (2026-10-26): full suite **402 passed**, with
+the existing Google SDK warning. Tests cover complete-list retrieval, invalid
+inputs and source hash, duplicate save rejection, lookup-field consistency,
+partial-insert rollback, outer rollback, and migration upgrade preserving old
+diagnosis/spec records. No real LLM calls or production database checks were run.
+
+Variant-storage verification (2026-10-26): full suite **428 passed**, with the
+existing Google SDK warning. Includes fresh migrations, upgrade from0003 preserving
+recommendations, four-variant/five-link retrieval, missing/duplicate rank and group
+rejection, one-sided conflict rejection, invalid link rejection, second-save
+rejection, failed-insert rollback, and outer transaction rollback. No benchmark
+execution or production database checks were run.
+
+Benchmark-storage verification (2026-10-26): full suite **471 passed** against
+fresh PostgreSQL 17, with the existing Google SDK warning. Includes run/metric
+retrieval, seed boundaries, invalid evidence rejection, database constraints,
+atomic rollback, and migration upgrade preserving variant plans. No benchmark
+execution, live LLM calls, or production database checks were run.
+
+Final-result storage verification (2026-10-27): full suite **512 passed** against
+isolated PostgreSQL 17, with the existing Google SDK warning. The 41 new tests
+cover committed winner/tie/no-valid-variant retrieval, nonwinning evidence,
+invalid result/state rejection, duplicate and mutation protection, database
+update rejection, completion rollback on result/job failures, outer rollback,
+and upgrade from0005 preserving runs. Fresh migrations and model/schema
+agreement passed. No live scoring/worker/HTTP integration, concurrent-worker
+stress test, live LLM request, or production database check was performed.
+
 ## Tests
 
 With the virtual environment active, from this service directory:

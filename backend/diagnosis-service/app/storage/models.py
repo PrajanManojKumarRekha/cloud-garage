@@ -1,0 +1,281 @@
+"""Persistent investigation and execution records (SCRUM-31 storage step 2)."""
+
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID, uuid4
+
+from sqlalchemy import (
+    CheckConstraint, DateTime, FetchedValue, ForeignKey, ForeignKeyConstraint, Index,
+    Integer, Numeric, String, Text, UniqueConstraint, Uuid, text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Diagnosis(Base):
+    __tablename__ = "diagnoses"
+    __table_args__ = (
+        UniqueConstraint("id", "project_id", name="uq_diagnoses_id_project"),
+        CheckConstraint(
+            "status IN ('SPEC_DRAFT','SPEC_LOCKED','RUNNING','COMPLETED','FAILED')",
+            name="ck_diagnoses_status",
+        ),
+        CheckConstraint("(status = 'COMPLETED') = (completed_at IS NOT NULL)", name="ck_diagnoses_completion"),
+        CheckConstraint("jsonb_typeof(request_payload) = 'object'", name="ck_diagnoses_request_object"),
+        CheckConstraint("jsonb_typeof(analysis_context) = 'object'", name="ck_diagnoses_context_object"),
+        CheckConstraint("jsonb_typeof(draft_spec_payload) = 'object'", name="ck_diagnoses_draft_object"),
+        Index("ix_diagnoses_owner_project_created", "owner_id", "project_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(Uuid)
+    owner_id: Mapped[UUID] = mapped_column(Uuid)
+    status: Mapped[str] = mapped_column(String(20), server_default="SPEC_DRAFT")
+    request_payload: Mapped[dict] = mapped_column(JSONB)
+    analysis_context: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    draft_spec_payload: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("clock_timestamp()"))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("clock_timestamp()"), server_onupdate=FetchedValue(),
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    result: Mapped["DiagnosisResultRecord | None"] = relationship(
+        back_populates="diagnosis", passive_deletes="all",
+    )
+    jobs: Mapped[list["DiagnosisJob"]] = relationship(back_populates="diagnosis", passive_deletes="all")
+    locked_spec: Mapped["LockedSpecRecord | None"] = relationship(
+        back_populates="diagnosis", passive_deletes="all",
+    )
+    recommendations: Mapped[list["RecommendationRecord"]] = relationship(
+        back_populates="diagnosis", passive_deletes="all", order_by="RecommendationRecord.rank",
+    )
+    variants: Mapped[list["VariantRecord"]] = relationship(
+        back_populates="diagnosis", passive_deletes="all", order_by="VariantRecord.variant_id",
+    )
+
+
+class DiagnosisJob(Base):
+    __tablename__ = "diagnosis_jobs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["diagnosis_id", "project_id"], ["diagnoses.id", "diagnoses.project_id"],
+            name="fk_jobs_diagnosis_project", ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "status IN ('QUEUED','RUNNING','RETRYING','COMPLETED','FAILED')", name="ck_jobs_status",
+        ),
+        CheckConstraint("attempt_count >= 0 AND retry_limit >= 0", name="ck_jobs_nonnegative_counts"),
+        CheckConstraint("attempt_count::bigint <= retry_limit::bigint + 1", name="ck_jobs_attempt_budget"),
+        CheckConstraint(
+            "(status IN ('COMPLETED','FAILED')) = (completed_at IS NOT NULL)", name="ck_jobs_completion",
+        ),
+        CheckConstraint("(status = 'RETRYING') = (next_retry_at IS NOT NULL)", name="ck_jobs_retry_time"),
+        Index(
+            "uq_jobs_one_active_per_diagnosis", "diagnosis_id", unique=True,
+            postgresql_where=text("status IN ('QUEUED','RUNNING','RETRYING')"),
+        ),
+        Index("ix_jobs_status_next_retry", "status", "next_retry_at"),
+        Index("ix_jobs_diagnosis_id", "diagnosis_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    diagnosis_id: Mapped[UUID] = mapped_column(Uuid)
+    project_id: Mapped[UUID] = mapped_column(Uuid)
+    status: Mapped[str] = mapped_column(String(20), server_default="QUEUED")
+    attempt_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    retry_limit: Mapped[int] = mapped_column(Integer)
+    error_code: Mapped[str | None] = mapped_column(String(100))
+    error_message: Mapped[str | None] = mapped_column(Text)
+    queued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("clock_timestamp()"))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    diagnosis: Mapped[Diagnosis] = relationship(back_populates="jobs")
+
+
+class LockedSpecRecord(Base):
+    """One confirmed spec per diagnosis; database migration prevents updates."""
+
+    __tablename__ = "locked_specs"
+    __table_args__ = (
+        CheckConstraint("jsonb_typeof(spec_payload) = 'object'", name="ck_locked_specs_payload_object"),
+        CheckConstraint("spec_hash ~ '^sha256:[0-9a-f]{64}$'", name="ck_locked_specs_hash_format"),
+        Index("ix_locked_specs_hash", "spec_hash"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_locked_specs_diagnosis", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    spec_payload: Mapped[dict] = mapped_column(JSONB)
+    spec_hash: Mapped[str] = mapped_column(String(71))
+    locked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    diagnosis: Mapped[Diagnosis] = relationship(back_populates="locked_spec")
+
+
+class RecommendationRecord(Base):
+    """A ranked finding plus indexed history fields matching its full payload."""
+
+    __tablename__ = "recommendations"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id"], ["locked_specs.diagnosis_id"],
+                             name="fk_recommendations_locked_spec", ondelete="RESTRICT"),
+        CheckConstraint("rank BETWEEN 1 AND 5", name="ck_recommendations_rank"),
+        CheckConstraint("jsonb_typeof(payload) = 'object'", name="ck_recommendations_payload_object"),
+        CheckConstraint("payload ? 'rank' AND payload->'rank' = to_jsonb(rank)", name="ck_recommendations_payload_rank"),
+        CheckConstraint(
+            "(payload #> '{bottleneck,type}') IS NOT NULL AND "
+            "payload #> '{bottleneck,type}' = to_jsonb(bottleneck_type)",
+            name="ck_recommendations_payload_type",
+        ),
+        CheckConstraint(
+            "(payload #>> '{bottleneck,componentId}') IS NOT NULL AND "
+            "lower(payload #>> '{bottleneck,componentId}') = component_id::text",
+            name="ck_recommendations_payload_component",
+        ),
+        CheckConstraint(
+            "bottleneck_type IN ('database','cpu','memory','network','diskIo','concurrency','externalDependency','other')",
+            name="ck_recommendations_bottleneck_type",
+        ),
+        Index("ix_recommendations_bottleneck", "bottleneck_type", "component_id"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_recommendations_diagnosis", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    rank: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSONB)
+    bottleneck_type: Mapped[str] = mapped_column(String(30))
+    component_id: Mapped[UUID] = mapped_column(Uuid)
+    diagnosis: Mapped[Diagnosis] = relationship(back_populates="recommendations")
+
+
+class VariantRecord(Base):
+    """One experiment choice; recommendation membership is stored in link rows."""
+
+    __tablename__ = "variants"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id"], ["locked_specs.diagnosis_id"],
+                            name="fk_variants_locked_spec", ondelete="RESTRICT"),
+        CheckConstraint("variant_id IN ('baseline','sandboxA','sandboxB','solo')", name="ck_variants_id"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_variants_diagnosis", ondelete="RESTRICT"), primary_key=True,
+    )
+    variant_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    diagnosis: Mapped[Diagnosis] = relationship(back_populates="variants")
+    recommendation_links: Mapped[list["VariantRecommendationRecord"]] = relationship(
+        back_populates="variant", passive_deletes="all", order_by="VariantRecommendationRecord.rank",
+    )
+    benchmark_runs: Mapped[list["BenchmarkRunRecord"]] = relationship(
+        back_populates="variant", passive_deletes="all", order_by="BenchmarkRunRecord.run_number",
+    )
+
+
+class VariantRecommendationRecord(Base):
+    """A rank belongs to at most one variant within its own diagnosis."""
+
+    __tablename__ = "variant_recommendations"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id", "variant_id"], ["variants.diagnosis_id", "variants.variant_id"],
+                            name="fk_variant_links_variant", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["diagnosis_id", "rank"], ["recommendations.diagnosis_id", "recommendations.rank"],
+                            name="fk_variant_links_recommendation", ondelete="RESTRICT"),
+        CheckConstraint("rank BETWEEN 1 AND 5", name="ck_variant_links_rank"),
+        CheckConstraint("variant_id <> 'baseline'", name="ck_variant_links_no_baseline"),
+        Index("ix_variant_links_variant", "diagnosis_id", "variant_id"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    rank: Mapped[int] = mapped_column(Integer, primary_key=True)
+    variant_id: Mapped[str] = mapped_column(String(20))
+    variant: Mapped[VariantRecord] = relationship(back_populates="recommendation_links")
+
+
+class BenchmarkRunRecord(Base):
+    """One measured or errored run; computed summaries belong in final results."""
+
+    __tablename__ = "benchmark_runs"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id", "variant_id"], ["variants.diagnosis_id", "variants.variant_id"],
+                            name="fk_benchmark_runs_variant", ondelete="RESTRICT"),
+        UniqueConstraint("diagnosis_id", "variant_id", "run_number", "outcome", name="uq_benchmark_runs_outcome"),
+        CheckConstraint("run_number BETWEEN 1 AND 5", name="ck_benchmark_runs_number"),
+        CheckConstraint("seed >= 0 AND seed = trunc(seed) AND seed < 'Infinity'::numeric", name="ck_benchmark_runs_seed"),
+        CheckConstraint("source = 'simulated'", name="ck_benchmark_runs_source"),
+        CheckConstraint("outcome IN ('ok','errored')", name="ck_benchmark_runs_outcome"),
+        CheckConstraint("finished_at >= started_at", name="ck_benchmark_runs_time_order"),
+        CheckConstraint(
+            "CASE WHEN outcome = 'ok' THEN error_message IS NULL AND correctness IS NOT NULL AND "
+            "CASE WHEN jsonb_typeof(correctness) = 'array' THEN jsonb_array_length(correctness) > 0 ELSE FALSE END "
+            "ELSE correctness IS NULL AND error_message IS NOT NULL AND length(error_message) BETWEEN 1 AND 2000 END",
+            name="ck_benchmark_runs_evidence",
+        ),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    variant_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    run_number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    seed: Mapped[Decimal] = mapped_column(Numeric)
+    source: Mapped[str] = mapped_column(String(20))
+    outcome: Mapped[str] = mapped_column(String(10))
+    error_message: Mapped[str | None] = mapped_column(Text)
+    correctness: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    variant: Mapped[VariantRecord] = relationship(back_populates="benchmark_runs")
+    metrics: Mapped[list["BenchmarkMetricRecord"]] = relationship(
+        back_populates="run", passive_deletes="all", order_by="BenchmarkMetricRecord.metric_name",
+    )
+
+
+class BenchmarkMetricRecord(Base):
+    """One finite measurement, linked only to a run with outcome ok."""
+
+    __tablename__ = "benchmark_metrics"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["diagnosis_id", "variant_id", "run_number", "run_outcome"],
+            ["benchmark_runs.diagnosis_id", "benchmark_runs.variant_id", "benchmark_runs.run_number", "benchmark_runs.outcome"],
+            name="fk_benchmark_metrics_ok_run", ondelete="RESTRICT",
+        ),
+        CheckConstraint("run_outcome = 'ok'", name="ck_benchmark_metrics_ok_run"),
+        CheckConstraint("metric_name IN ('latencyP50','latencyP95','latencyP99','throughput','errorRate')", name="ck_benchmark_metrics_name"),
+        CheckConstraint("value >= 0 AND value < 'Infinity'::numeric", name="ck_benchmark_metrics_finite_value"),
+        CheckConstraint("metric_name <> 'errorRate' OR value <= 1", name="ck_benchmark_metrics_error_rate"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    variant_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    run_number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    metric_name: Mapped[str] = mapped_column(String(20), primary_key=True)
+    run_outcome: Mapped[str] = mapped_column(String(10), server_default="ok")
+    value: Mapped[Decimal] = mapped_column(Numeric)
+    run: Mapped[BenchmarkRunRecord] = relationship(back_populates="metrics")
+
+
+class DiagnosisResultRecord(Base):
+    """One immutable final contract document per diagnosis."""
+
+    __tablename__ = "diagnosis_results"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id"], ["locked_specs.diagnosis_id"],
+                             name="fk_results_locked_spec", ondelete="RESTRICT"),
+        CheckConstraint("spec_hash ~ '^sha256:[0-9a-f]{64}$'", name="ck_results_hash_format"),
+        CheckConstraint("jsonb_typeof(payload) = 'object'", name="ck_results_payload_object"),
+        CheckConstraint("payload ? 'specHash' AND payload->>'specHash' = spec_hash", name="ck_results_payload_hash"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_results_diagnosis", ondelete="RESTRICT"), primary_key=True,
+    )
+    spec_hash: Mapped[str] = mapped_column(String(71))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("clock_timestamp()"))
+    diagnosis: Mapped[Diagnosis] = relationship(back_populates="result")
