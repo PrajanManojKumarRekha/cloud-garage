@@ -1,0 +1,79 @@
+<div class="repository-tiles" aria-hidden="true">
+  <pre
+    class="repository-code"
+  ><code><span class="code-line" style="--characters: 32; --delay: 0s"><span class="syntax-keyword">type</span> Signal = ArchitectureEdge &amp; &#123;</span>
+<span class="code-line" style="--characters: 35; --delay: 0.28s">  latencyMs: <span class="syntax-type">number</span>;</span>
+<span class="code-line" style="--characters: 34; --delay: 0.48s">  throughput: <span class="syntax-type">number</span>;</span>
+<span class="code-line" style="--characters: 3; --delay: 0.68s">&#125;;</span>
+<span class="code-line" style="--characters: 37; --delay: 0.82s"><span class="syntax-keyword">const</span> findings = architecture.edges</span>
+<span class="code-line" style="--characters: 42; --delay: 1.08s">  .map((edge) => diagnose(edge, metrics))</span>
+<span class="code-line" style="--characters: 43; --delay: 1.38s">  .filter((finding) => finding.confidence > 0.8)</span>
+<span class="code-line" style="--characters: 31; --delay: 1.68s">  .sort(byCustomerImpact);</span>
+<span class="code-line" style="--characters: 29; --delay: 1.9s"><span class="syntax-keyword">return</span> prioritize(findings);</span></code></pre>
+
+  <div class="provider-tile provider-tile--bitbucket">
+    <svg class="provider-logo" viewBox="0 0 32 32" focusable="false">
+      <defs>
+        <radialGradient
+          id="bitbucket-pointer-gradient"
+          cx="-100"
+          cy="-100"
+          r="20"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0" stop-color="var(--color-primary-strong)" />
+          <stop offset="58%" stop-color="var(--color-primary)" />
+          <stop offset="100%" stop-color="#8b8790" />
+        </radialGradient>
+      </defs>
+      <path
+        fill="url(#bitbucket-pointer-gradient)"
+        d="M5.1 6.2a1.2 1.2 0 0 0-1.2 1.4l3.4 20.1a1.6 1.6 0 0 0 1.6 1.3h15.9a1.2 1.2 0 0 0 1.2-1l3.4-20.4a1.2 1.2 0 0 0-1.2-1.4H5.1Zm14.1 14.5h-6.3l-1.1-5.6h8.4l-1 5.6Z"
+      />
+    </svg>
+  </div>
+
+  <div class="provider-tile provider-tile--github">
+    <svg class="provider-logo" viewBox="0 0 24 24" focusable="false">
+      <defs>
+        <radialGradient
+          id="github-pointer-gradient"
+          cx="-100"
+          cy="-100"
+          r="15"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0" stop-color="var(--color-primary-strong)" />
+          <stop offset="58%" stop-color="var(--color-primary)" />
+          <stop offset="100%" stop-color="#aaa6af" />
+        </radialGradient>
+      </defs>
+      <path
+        fill="url(#github-pointer-gradient)"
+        d="M12 .7A11.5 11.5 0 0 0 8.4 23c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.4-4.1-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.6.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 4.7 18 5 18 5c.6 1.5.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.8 5.4-5.5 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .7Z"
+      />
+    </svg>
+  </div>
+
+  <div class="provider-tile provider-tile--azure">
+    <svg class="provider-logo" viewBox="0 0 32 32" focusable="false">
+      <defs>
+        <radialGradient
+          id="azure-pointer-gradient"
+          cx="-100"
+          cy="-100"
+          r="20"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0" stop-color="var(--color-primary-strong)" />
+          <stop offset="58%" stop-color="var(--color-primary)" />
+          <stop offset="100%" stop-color="#8b8790" />
+        </radialGradient>
+      </defs>
+      <path
+        fill="url(#azure-pointer-gradient)"
+        d="M3 8.8 8.7 4l10.8 3.2v4.1l6.4-4.7L29 8.1v15.7l-6.2 4.8-10.2-3v-3.9L6.2 26 3 24.4V8.8Zm5.7 1.4v10.3l3.9 1.1V9.1l-3.9 1.1Zm6.9 1.2v10.3l7.2 2.1V9.4l-7.2 2Z"
+      />
+    </svg>
+  </div>
+</div>
