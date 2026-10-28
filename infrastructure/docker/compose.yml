@@ -62,6 +62,11 @@ services:
       PROJECT_DB_URL: jdbc:postgresql://project-postgres:5432/garage_project
       PROJECT_DB_USERNAME: garage
       PROJECT_DB_PASSWORD: garage
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+      BITBUCKET_OAUTH_CLIENT_ID: ${BITBUCKET_OAUTH_CLIENT_ID:-}
+      BITBUCKET_OAUTH_CLIENT_SECRET: ${BITBUCKET_OAUTH_CLIENT_SECRET:-}
+
     ports:
       - "8081:8080"
     depends_on:

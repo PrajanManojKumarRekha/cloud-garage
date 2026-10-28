@@ -46,3 +46,15 @@ management:
 garage:
   credentials:
     store: in-memory
+  integrations:
+    github:
+      client-id: ${GITHUB_OAUTH_CLIENT_ID:}
+      client-secret: ${GITHUB_OAUTH_CLIENT_SECRET:}
+      redirect-uri: ${GITHUB_OAUTH_REDIRECT_URI:http://localhost:4200/integrations/callback/github}
+      scopes: repo
+    bitbucket:
+      client-id: ${BITBUCKET_OAUTH_CLIENT_ID:}
+      client-secret: ${BITBUCKET_OAUTH_CLIENT_SECRET:}
+      redirect-uri: ${BITBUCKET_OAUTH_REDIRECT_URI:http://localhost:4200/integrations/callback/bitbucket}
+      scopes: repository
+
