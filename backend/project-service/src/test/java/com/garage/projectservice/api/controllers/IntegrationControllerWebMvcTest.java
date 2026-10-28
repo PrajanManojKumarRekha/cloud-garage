@@ -54,7 +54,10 @@ class IntegrationControllerWebMvcTest {
   @Test
   void listsIntegrations() {
     given(listIntegrationsService.list(PROJECT_ID, OWNER_ID))
-        .willReturn(List.of(new IntegrationResponse(INTEGRATION_ID, "github", "active")));
+        .willReturn(
+            List.of(
+                new IntegrationResponse(
+                    INTEGRATION_ID, "source_control", "github", null, "active")));
 
     assertThat(mvc.get().uri(BASE, PROJECT_ID).header("X-User-Id", OWNER_ID.toString()))
         .hasStatusOk()
@@ -82,7 +85,8 @@ class IntegrationControllerWebMvcTest {
   @Test
   void completesTheCallback() {
     given(completeIntegrationService.complete(eq(PROJECT_ID), eq(OWNER_ID), eq("github"), any()))
-        .willReturn(new IntegrationResponse(INTEGRATION_ID, "github", "active"));
+        .willReturn(
+            new IntegrationResponse(INTEGRATION_ID, "source_control", "github", null, "active"));
 
     assertThat(
             mvc.post()
