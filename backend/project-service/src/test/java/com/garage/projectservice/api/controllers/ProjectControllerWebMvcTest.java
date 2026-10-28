@@ -22,6 +22,7 @@ import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
 import com.garage.projectservice.createrepository.service.CreateProjectRepositoryService;
+import com.garage.projectservice.deletedatabasetable.service.DeleteDatabaseTableService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.deleteprojectcomponent.service.DeleteProjectComponentService;
 import com.garage.projectservice.deleterepository.service.DeleteProjectRepositoryService;
@@ -110,6 +111,8 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private UpdateProjectRepositoryService updateProjectRepositoryService;
 
   @MockitoBean private DeleteProjectService deleteProjectService;
+
+  @MockitoBean private DeleteDatabaseTableService deleteDatabaseTableService;
 
   @MockitoBean private DeleteProjectComponentService deleteProjectComponentService;
 
@@ -1591,6 +1594,81 @@ class ProjectControllerWebMvcTest {
         .hasBodyTextEqualTo("");
 
     verify(deleteProjectComponentService).delete(PROJECT_ID, componentId, OWNER_ID);
+  }
+
+  @Test
+  void deletesDatabaseTable() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    UUID tableId = UUID.fromString("55555555-5555-5555-5555-555555555555");
+
+    assertThat(
+            mvc.delete()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}/database-tables/{databaseTableId}",
+                    PROJECT_ID,
+                    componentId,
+                    tableId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NO_CONTENT)
+        .hasBodyTextEqualTo("");
+
+    verify(deleteDatabaseTableService).delete(PROJECT_ID, componentId, tableId, OWNER_ID);
+  }
+
+  @Test
+  void mapsDatabaseTableDeleteErrors() {
+    UUID componentId = UUID.randomUUID();
+    UUID tableId = UUID.randomUUID();
+    String url =
+        "/api/1/projects/{projectId}/components/{componentId}/database-tables/{databaseTableId}";
+
+    org.mockito.BDDMockito.willThrow(new ProjectNotFoundException(PROJECT_ID))
+        .given(deleteDatabaseTableService)
+        .delete(PROJECT_ID, componentId, tableId, OWNER_ID);
+    assertThat(
+            mvc.delete()
+                .uri(url, PROJECT_ID, componentId, tableId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Project not found");
+
+    org.mockito.BDDMockito.willThrow(new ComponentNotFoundException(componentId))
+        .given(deleteDatabaseTableService)
+        .delete(PROJECT_ID, componentId, tableId, OWNER_ID);
+    assertThat(
+            mvc.delete()
+                .uri(url, PROJECT_ID, componentId, tableId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Component not found");
+
+    org.mockito.BDDMockito.willThrow(new InvalidRequestException("not a database component"))
+        .given(deleteDatabaseTableService)
+        .delete(PROJECT_ID, componentId, tableId, OWNER_ID);
+    assertThat(
+            mvc.delete()
+                .uri(url, PROJECT_ID, componentId, tableId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Invalid request");
+
+    org.mockito.BDDMockito.willThrow(new DatabaseTableNotFoundException(tableId))
+        .given(deleteDatabaseTableService)
+        .delete(PROJECT_ID, componentId, tableId, OWNER_ID);
+    assertThat(
+            mvc.delete()
+                .uri(url, PROJECT_ID, componentId, tableId)
+                .header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .bodyJson()
+        .extractingPath("$.title")
+        .isEqualTo("Database table not found");
   }
 
   @Test
