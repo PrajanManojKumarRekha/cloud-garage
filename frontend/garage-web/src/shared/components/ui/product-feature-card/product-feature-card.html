@@ -1,0 +1,9 @@
+<article class="feature-card">
+  <div class="feature-card__visual">
+    <ng-content select="[featureVisual]" />
+  </div>
+  <div class="feature-card__content">
+    <h3>{{ title() }}</h3>
+    <p>{{ description() }}</p>
+  </div>
+</article>
