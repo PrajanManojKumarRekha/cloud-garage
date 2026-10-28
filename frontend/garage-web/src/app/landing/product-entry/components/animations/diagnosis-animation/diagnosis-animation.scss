@@ -1,0 +1,86 @@
+:host {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+.diagnosis-illustration {
+  height: 100%;
+  min-height: 13rem;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.sandbox {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+.sandbox__outline,
+.shovel {
+  fill: none;
+  stroke: #96919b;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.shovel {
+  stroke: #aaa5af;
+  stroke-width: 2.5;
+}
+
+.sand-details {
+  fill: #77727c;
+}
+
+.static-sparkle {
+  fill: rgb(173 168 179 / 8%);
+  stroke: #8e8993;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.static-sparkle--small {
+  opacity: 0.65;
+}
+
+.generated-sparkle {
+  animation: generated-sparkle 1.4s ease-out both;
+  fill: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  overflow: visible;
+  pointer-events: none;
+  position: absolute;
+  stroke: var(--color-primary-strong);
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+  translate: -50% -50%;
+}
+
+@keyframes generated-sparkle {
+  0% {
+    opacity: 0;
+    scale: 0.55;
+    translate: -50% calc(-50% + 0.5rem);
+  }
+  24% {
+    opacity: 0.9;
+    scale: 1;
+  }
+  72% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.82;
+    translate: -50% calc(-50% - 0.6rem);
+  }
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .generated-sparkle {
+    display: none;
+  }
+}
