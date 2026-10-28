@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.garage.projectservice.api.dto.DatabaseTableResponse;
 import com.garage.projectservice.api.dto.PageResponse;
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
@@ -15,6 +16,8 @@ import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.api.dto.RepositoryResponse;
 import com.garage.projectservice.createcomponent.dto.CreateProjectComponentRequest;
 import com.garage.projectservice.createcomponent.service.CreateProjectComponentService;
+import com.garage.projectservice.createdatabasetable.dto.CreateDatabaseTableRequest;
+import com.garage.projectservice.createdatabasetable.service.CreateDatabaseTableService;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
@@ -70,6 +73,8 @@ class ProjectControllerWebMvcTest {
   @MockitoBean private CreateProjectRepositoryService createProjectRepositoryService;
 
   @MockitoBean private CreateProjectComponentService createProjectComponentService;
+
+  @MockitoBean private CreateDatabaseTableService createDatabaseTableService;
 
   @MockitoBean private ListProjectComponentsService listProjectComponentsService;
 
@@ -232,6 +237,87 @@ class ProjectControllerWebMvcTest {
     assertThat(requestCaptor.getValue().name()).isEqualTo("Orders");
     assertThat(requestCaptor.getValue().componentType()).isEqualTo("service");
     assertThat(requestCaptor.getValue().repositoryId()).isEqualTo(repositoryId);
+  }
+
+  @Test
+  void createsDatabaseTable() {
+    UUID componentId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    UUID tableId = UUID.fromString("55555555-5555-5555-5555-555555555555");
+    given(createDatabaseTableService.create(any(), any(), any(), any()))
+        .willReturn(
+            new DatabaseTableResponse(
+                tableId,
+                componentId,
+                "Orders",
+                "public",
+                "Order data",
+                List.of(),
+                List.of(),
+                List.of(),
+                java.time.Instant.parse("2026-01-01T00:00:00Z"),
+                java.time.Instant.parse("2026-01-01T00:00:00Z")));
+
+    assertThat(
+            mvc.post()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}/database-tables",
+                    PROJECT_ID,
+                    componentId)
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "tableName": " Orders ",
+                      "schemaName": " public ",
+                      "description": " Order data "
+                    }
+                    """))
+        .hasStatus(HttpStatus.CREATED)
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.id").isEqualTo(tableId.toString());
+              assertThat(body)
+                  .extractingPath("$.databaseComponentId")
+                  .isEqualTo(componentId.toString());
+              assertThat(body).extractingPath("$.tableName").isEqualTo("Orders");
+              assertThat(body).extractingPath("$.schemaName").isEqualTo("public");
+              assertThat(body).extractingPath("$.description").isEqualTo("Order data");
+              assertThat(body).extractingPath("$.columns").isEqualTo(List.of());
+              assertThat(body).extractingPath("$.foreignKeys").isEqualTo(List.of());
+              assertThat(body).extractingPath("$.indexes").isEqualTo(List.of());
+            });
+
+    ArgumentCaptor<CreateDatabaseTableRequest> requestCaptor =
+        ArgumentCaptor.forClass(CreateDatabaseTableRequest.class);
+    verify(createDatabaseTableService)
+        .create(eq(PROJECT_ID), eq(componentId), eq(OWNER_ID), requestCaptor.capture());
+    assertThat(requestCaptor.getValue().tableName()).isEqualTo("Orders");
+    assertThat(requestCaptor.getValue().schemaName()).isEqualTo("public");
+    assertThat(requestCaptor.getValue().description()).isEqualTo("Order data");
+  }
+
+  @Test
+  void rejectsInvalidDatabaseTableRequest() {
+    assertThat(
+            mvc.post()
+                .uri(
+                    "/api/1/projects/{projectId}/components/{componentId}/database-tables",
+                    PROJECT_ID,
+                    UUID.randomUUID())
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tableName\":\" \",\"schemaName\":\"" + "x".repeat(256) + "\"}"))
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .satisfies(
+            body -> {
+              assertThat(body).extractingPath("$.title").isEqualTo("Validation failed");
+              assertThat(body).hasPath("$.errors.tableName");
+              assertThat(body).hasPath("$.errors.schemaName");
+            });
+    verify(createDatabaseTableService, never()).create(any(), any(), any(), any());
   }
 
   @Test

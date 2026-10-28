@@ -1,5 +1,6 @@
 package com.garage.projectservice.api.controllers;
 
+import com.garage.projectservice.api.dto.DatabaseTableResponse;
 import com.garage.projectservice.api.dto.PageResponse;
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
@@ -8,6 +9,8 @@ import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.api.dto.RepositoryResponse;
 import com.garage.projectservice.createcomponent.dto.CreateProjectComponentRequest;
 import com.garage.projectservice.createcomponent.service.CreateProjectComponentService;
+import com.garage.projectservice.createdatabasetable.dto.CreateDatabaseTableRequest;
+import com.garage.projectservice.createdatabasetable.service.CreateDatabaseTableService;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
 import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
@@ -52,6 +55,7 @@ public class ProjectController {
   private final CreateProjectService createProjectService;
   private final CreateProjectRepositoryService createProjectRepositoryService;
   private final CreateProjectComponentService createProjectComponentService;
+  private final CreateDatabaseTableService createDatabaseTableService;
   private final ListProjectComponentsService listProjectComponentsService;
   private final GetProjectComponentService getProjectComponentService;
   private final GetProjectService getProjectService;
@@ -71,6 +75,7 @@ public class ProjectController {
       CreateProjectService createProjectService,
       CreateProjectRepositoryService createProjectRepositoryService,
       CreateProjectComponentService createProjectComponentService,
+      CreateDatabaseTableService createDatabaseTableService,
       ListProjectComponentsService listProjectComponentsService,
       GetProjectComponentService getProjectComponentService,
       GetProjectService getProjectService,
@@ -88,6 +93,7 @@ public class ProjectController {
     this.createProjectService = createProjectService;
     this.createProjectRepositoryService = createProjectRepositoryService;
     this.createProjectComponentService = createProjectComponentService;
+    this.createDatabaseTableService = createDatabaseTableService;
     this.listProjectComponentsService = listProjectComponentsService;
     this.getProjectComponentService = getProjectComponentService;
     this.getProjectService = getProjectService;
@@ -128,6 +134,16 @@ public class ProjectController {
       @Valid @RequestBody CreateProjectComponentRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(createProjectComponentService.create(projectId, ownerUserId, request));
+  }
+
+  @PostMapping(value = "/{projectId}/components/{componentId}/database-tables", version = "1")
+  ResponseEntity<DatabaseTableResponse> createDatabaseTable(
+      @PathVariable UUID projectId,
+      @PathVariable UUID componentId,
+      @RequestHeader("X-User-Id") UUID ownerUserId,
+      @Valid @RequestBody CreateDatabaseTableRequest request) {
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(createDatabaseTableService.create(projectId, componentId, ownerUserId, request));
   }
 
   @GetMapping(value = "/{projectId}/components", version = "1")

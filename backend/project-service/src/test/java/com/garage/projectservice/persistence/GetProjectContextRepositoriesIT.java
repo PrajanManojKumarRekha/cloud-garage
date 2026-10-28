@@ -132,6 +132,7 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
         persistComponent(project.getProjectId(), "Unrequested database", "database");
     DatabaseTable requested =
         persistDatabaseTable(requestedComponent.getComponentId(), "requested_table");
+    assertThat(requested.getDatabaseTableId()).isNotNull();
     persistDatabaseTable(unrequestedComponent.getComponentId(), "unrequested_table");
     entityManager.clear();
 
