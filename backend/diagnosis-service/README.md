@@ -398,6 +398,50 @@ Python in `app/recommendations/context.py`. Nothing produces one yet, so there i
 it. Add one under `contracts/` once we know what the sender can provide, and check what arrives
 against it before building a `ProjectContext`.
 
+## Sandbox variants (SCRUM-100)
+
+`app/variants` splits the five ranked recommendations into the four variants in
+`contracts/variant.schema.json`: `baseline` (no recommendations), `sandboxA` (two), `sandboxB` (two) and
+`solo` (one). Every rank goes in exactly one variant, and two recommendations that conflict never share one.
+
+**There is no model in this and no network, file or clock access in the planner.** `plan_variants(recommendations)`
+is a plain function of the list you give it, so the same list always gives the same plan, in any order. The
+output is exactly the four schema-shaped dicts (`id`, `recommendationRanks`) and nothing about where it runs,
+so it is the same for the local Docker demo and for Azure.
+
+```python
+from app.variants import plan_variants, validate_variant_plan
+
+plan = plan_variants(result.recommendations)          # result from generate_recommendations
+plan.variants                                         # baseline, sandboxA, sandboxB, solo, in that order
+validate_variant_plan(plan.variants, result.recommendations)   # [] when valid, else SpecProblem(path, message)
+```
+
+`validate_variant_plan` checks any plan, not only ours: each variant against the schema, all four ids present
+once, every rank in exactly one variant, and no conflicting pair together. `plan_variants` raises
+`VariantPlanFailed` (with `.problems`) when it is not given five ranks 1 to 5, or when no split keeps the
+conflicting pairs apart; that message lists the conflicting pairs.
+
+**The planning rules are our own choice, and the team has to confirm them.** The contract only says a variant
+holds at most two ranks. Which rank goes solo and how the other four are paired is decided by this order:
+
+1. Conflicting ranks never share a variant (a conflict listed by either side counts).
+2. Rank 1 is solo. If the other four cannot then be split, the next-lowest rank that allows a split is solo.
+3. The two sandboxes use different mixes of `strategy` values.
+4. More pairs that list each other in `synergiesWith` (either side counts).
+5. The lowest ranks, with the pair holding the lowest rank in `sandboxA`.
+
+Rule 2 stops at the first solo that works, so it ranks above 3 and 4: rank 1 stays solo even when another solo
+would give a better mix. "Different mixes" means the sets of strategies in A and B differ. The error wording
+is also a choice. Other rules are possible, such as a different solo or the pairing with the highest combined
+estimated gain, and nothing here tests which is best, only that the plan is valid and repeatable.
+
+**Not done**
+- No endpoint calls this yet, and nothing runs the sandboxes.
+- It does not decide that a conflict is real: it trusts `conflictsWith` as the model wrote it, after
+  `validate_recommendation_list`. Ranks that name a rank outside the list are ignored here.
+- It needs exactly five recommendations.
+
 ## Tests
 
 With the virtual environment active, from this service directory:
