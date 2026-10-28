@@ -1,0 +1,49 @@
+<div class="entry-architecture" aria-hidden="true">
+  <f-flow tabindex="-1" (fFullRendered)="onFullRendered()">
+    <f-background>
+      <f-circle-pattern />
+    </f-background>
+    <f-canvas>
+      @for (edge of edges; track edge.id) {
+        <f-connection
+          class="entry-architecture__edge"
+          [fConnectionId]="edge.id"
+          [fSourceId]="'out-' + edge.source"
+          [fTargetId]="'in-' + edge.target"
+          fType="bezier"
+          [fSelectionDisabled]="true"
+          [fReassignDisabled]="true"
+        >
+          <f-connection-marker-arrow />
+        </f-connection>
+      }
+      @for (node of nodes; track node.id) {
+        <div
+          class="entry-architecture__node"
+          fNode
+          [fNodeId]="node.id"
+          [fNodePosition]="positionOf(node.id)"
+          [fNodeDraggingDisabled]="true"
+          [fNodeSelectionDisabled]="true"
+        >
+          <span
+            class="entry-architecture__connector entry-architecture__connector--input"
+            fNodeInput
+            [fInputId]="'in-' + node.id"
+            fInputConnectableSide="left"
+            [fInputMultiple]="true"
+          ></span>
+          <span class="entry-architecture__node-name">{{ node.label }}</span>
+          <span class="entry-architecture__node-type">{{ node.type }}</span>
+          <span
+            class="entry-architecture__connector entry-architecture__connector--output"
+            fNodeOutput
+            [fOutputId]="'out-' + node.id"
+            fOutputConnectableSide="right"
+            [fOutputMultiple]="true"
+          ></span>
+        </div>
+      }
+    </f-canvas>
+  </f-flow>
+</div>

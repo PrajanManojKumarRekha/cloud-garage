@@ -115,6 +115,35 @@ describe('application routes', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('Garage | A clearer view of your cloud');
   });
 
+  it('renders the public bottleneck diagnosis entry page while signed out', async () => {
+    isAuthenticated$.next(false);
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/entry-diagnosis');
+
+    expect(TestBed.inject(Router).url).toBe('/entry-diagnosis');
+    expect(harness.routeNativeElement?.tagName).toBe('APP-PUBLIC-SHELL');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Bottlenecks found',
+    );
+    expect(
+      harness.routeNativeElement
+        ?.querySelector<HTMLAnchorElement>('.primary-action')
+        ?.getAttribute('href'),
+    ).toBe('/projects');
+    expect(TestBed.inject(Title).getTitle()).toBe('Bottleneck diagnoses | Garage');
+  });
+
+  it('uses the existing project guard when the entry-page CTA is followed', async () => {
+    isAuthenticated$.next(false);
+    const harness = await RouterTestingHarness.create('/entry-diagnosis');
+
+    harness.routeNativeElement?.querySelector<HTMLAnchorElement>('.primary-action')?.click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fprojects');
+  });
+
   it.each(['/login', '/user/register', '/user/profile', '/user/preferences'])(
     'renders %s inside the public shell, not the application shell',
     async (url) => {

@@ -1,0 +1,128 @@
+:host {
+  display: block;
+}
+
+.product-hero {
+  align-items: start;
+  display: grid;
+  gap: clamp(2rem, 6vw, 6rem);
+  grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 0.8fr);
+  padding: clamp(2.5rem, 7vw, 5.75rem) 0 clamp(3.5rem, 8vw, 6.5rem);
+}
+
+h1 {
+  font-size: clamp(2.4rem, 5vw, 4.4rem);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 1.02;
+  margin: 0;
+}
+
+h1 span {
+  color: var(--color-primary-strong);
+}
+
+.product-hero__lede {
+  color: var(--color-text-muted);
+  font-size: clamp(1rem, 1.6vw, 1.15rem);
+  line-height: 1.65;
+  margin: 1.6rem 0 1.75rem;
+  max-width: 42rem;
+}
+
+.primary-action {
+  align-items: center;
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary-strong);
+  border-radius: 0.4rem;
+  color: var(--color-background);
+  display: inline-flex;
+  font-size: 0.9rem;
+  font-weight: 650;
+  gap: 1.4rem;
+  padding: 0.7rem 1rem;
+  text-decoration: none;
+}
+
+.primary-action:hover,
+.primary-action:focus-visible {
+  background: var(--color-primary-strong);
+}
+
+.product-hero__context {
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  margin-top: 2.4rem;
+  padding-left: 1.5rem;
+}
+
+.product-hero__context p {
+  margin: 0;
+}
+
+.product-hero__context p + p {
+  margin-top: 1.25rem;
+}
+
+.product-features {
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2.25rem;
+  padding: clamp(3.5rem, 7vw, 5.5rem) 0 clamp(4rem, 8vw, 7rem);
+}
+
+.product-features__heading {
+  max-width: 44rem;
+}
+
+.product-features__heading h2 {
+  font-size: clamp(1.9rem, 4vw, 3rem);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  margin: 0;
+}
+
+.product-features__heading > p:last-child {
+  color: var(--color-text-muted);
+  line-height: 1.65;
+  margin: 1rem 0 0;
+}
+
+.product-features__grid {
+  align-items: stretch;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 1050px) {
+  .product-features__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .product-features__grid > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .product-hero {
+    gap: 1.75rem;
+    grid-template-columns: 1fr;
+  }
+
+  .product-hero__context {
+    margin-top: 0;
+  }
+
+  .product-features__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .product-features__grid > :last-child {
+    grid-column: auto;
+  }
+}

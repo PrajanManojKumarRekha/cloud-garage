@@ -33,10 +33,8 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        pathMatch: 'full',
-        title: 'Garage | A clearer view of your cloud',
-        data: { flush: true },
-        loadComponent: () => import('../landing/landing').then((component) => component.Landing),
+        loadChildren: () =>
+          import('../landing/landing.routes').then((landingRoutes) => landingRoutes.LANDING_ROUTES),
       },
       {
         path: 'login',
