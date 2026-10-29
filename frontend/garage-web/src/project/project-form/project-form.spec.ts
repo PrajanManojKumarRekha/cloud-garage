@@ -44,6 +44,30 @@ describe('ProjectForm', () => {
       architectureType: 'unknown',
     });
   });
+  it('prefills edit values without changing validation or emitted trimming', () => {
+    const { fixture, form, emit } = setup();
+    fixture.componentRef.setInput('initialValues', {
+      name: 'Existing project',
+      description: 'Existing description',
+      architectureType: 'hybrid',
+    });
+    fixture.detectChanges();
+
+    expect(form.projectForm.getRawValue()).toEqual({
+      name: 'Existing project',
+      description: 'Existing description',
+      architectureType: 'hybrid',
+    });
+
+    form.projectForm.controls.name.setValue('  Updated project  ');
+    form.submit();
+
+    expect(emit).toHaveBeenCalledWith({
+      name: 'Updated project',
+      description: 'Existing description',
+      architectureType: 'hybrid',
+    });
+  });
   it('accepts text at the maximum allowed lengths', () => {
     const { form, emit } = setup();
 

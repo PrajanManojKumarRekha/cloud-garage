@@ -12,6 +12,10 @@ export class ProjectService {
     return this.api.createProject(draft);
   }
 
+  updateProject(projectId: string, draft: ProjectDraft): Observable<Project> {
+    return this.api.updateProject(projectId, draft);
+  }
+
   listProjects(page = 0): Observable<ProjectPage> {
     return this.api.listProjects(page);
   }

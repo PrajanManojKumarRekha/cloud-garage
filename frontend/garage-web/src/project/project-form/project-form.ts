@@ -1,11 +1,8 @@
 import { RouterLink } from '@angular/router';
-import { Component, inject, input, output } from '@angular/core';
+import { Component, effect, inject, input, output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import {
-  ArchitectureType,
-  ProjectDraft,
-} from '../../../../shared/data-access/project/project.types';
+import { ArchitectureType, ProjectDraft } from '../../shared/data-access/project/project.types';
 
 @Component({
   selector: 'app-project-form',
@@ -18,6 +15,11 @@ export class ProjectForm {
 
   readonly projectSubmitted = output<ProjectDraft>();
   readonly submitting = input(false);
+  readonly initialValues = input<ProjectDraft | null>(null);
+  readonly submitLabel = input('Create project');
+  readonly submittingLabel = input('Creating project…');
+  readonly cancelLink = input('/projects');
+  readonly showCancel = input(true);
   readonly projectForm = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)]],
     description: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(500)]],
@@ -26,6 +28,13 @@ export class ProjectForm {
       Validators.required,
     ),
   });
+
+  constructor() {
+    effect(() => {
+      const initialValues = this.initialValues();
+      if (initialValues) this.projectForm.setValue(initialValues);
+    });
+  }
 
   submit(): void {
     if (this.submitting()) return;

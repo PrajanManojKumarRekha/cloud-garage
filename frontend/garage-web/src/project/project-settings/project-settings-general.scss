@@ -1,5 +1,8 @@
 :host {
   display: block;
+  --form-border: #303033;
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 
 .settings-header {
@@ -20,22 +23,52 @@ h1 {
   margin: 0.45rem 0 0;
 }
 
-.placeholder {
+.settings-panel {
   background: var(--color-surface);
-  border: 1px dashed var(--color-border);
-  border-radius: 0.65rem;
-  max-width: 40rem;
-  padding: 1.25rem;
+  border: 1px solid var(--form-border);
+  border-radius: 0.5rem;
+  max-width: 52rem;
+}
+
+.panel-header {
+  padding: 1.5rem;
 }
 
 h2 {
-  font-size: 0.95rem;
-  margin: 0 0 0.45rem;
+  font-size: 1rem;
+  font-weight: 500;
+  margin: 0 0 0.35rem;
 }
 
-.placeholder p {
+.panel-header p {
   color: var(--color-text-muted);
-  font-size: 0.85rem;
-  line-height: 1.6;
   margin: 0;
+}
+
+.feedback {
+  margin: 0 1.5rem 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--form-border);
+  border-radius: 0.375rem;
+  color: var(--color-text-muted);
+}
+
+.feedback.success {
+  color: var(--color-success);
+  border-color: currentColor;
+}
+
+.feedback.error {
+  color: var(--color-danger);
+  border-color: currentColor;
+}
+
+.feedback p {
+  margin: 0.35rem 0 0;
+}
+
+.feedback a {
+  display: inline-block;
+  margin-top: 0.5rem;
+  color: inherit;
 }

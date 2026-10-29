@@ -1,5 +1,5 @@
 import { createActionGroup, emptyProps, props } from '@ngrx/store';
-import { Project } from '../../../shared/data-access/project/project.types';
+import { Project, ProjectDraft } from '../../../shared/data-access/project/project.types';
 
 export const projectDetailsActions = createActionGroup({
   source: 'Project Details',
@@ -8,5 +8,8 @@ export const projectDetailsActions = createActionGroup({
     'Load Succeeded': props<{ project: Project }>(),
     'Not Found': emptyProps(),
     'Load Failed': props<{ error: string }>(),
+    'Update Requested': props<{ id: string; draft: ProjectDraft }>(),
+    'Update Succeeded': props<{ id: string; project: Project }>(),
+    'Update Failed': props<{ id: string; error: string }>(),
   },
 });

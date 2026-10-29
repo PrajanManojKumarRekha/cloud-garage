@@ -31,6 +31,7 @@ describe('ProjectService', () => {
   };
   let api: {
     createProject: ReturnType<typeof vi.fn>;
+    updateProject: ReturnType<typeof vi.fn>;
     listProjects: ReturnType<typeof vi.fn>;
     getProjectById: ReturnType<typeof vi.fn>;
     getProjectContext: ReturnType<typeof vi.fn>;
@@ -40,6 +41,7 @@ describe('ProjectService', () => {
   beforeEach(() => {
     api = {
       createProject: vi.fn().mockReturnValue(of(project)),
+      updateProject: vi.fn().mockReturnValue(of(project)),
       listProjects: vi.fn().mockReturnValue(of(page)),
       getProjectById: vi.fn().mockReturnValue(of(project)),
       getProjectContext: vi.fn().mockReturnValue(of(context)),
@@ -56,6 +58,18 @@ describe('ProjectService', () => {
     };
     await expect(firstValueFrom(service.createProject(draft))).resolves.toEqual(project);
     expect(api.createProject).toHaveBeenCalledWith(draft);
+  });
+
+  it('updates a project through the API client', async () => {
+    const draft: ProjectDraft = {
+      name: project.name,
+      description: project.description,
+      architectureType: project.architectureType,
+    };
+    await expect(firstValueFrom(service.updateProject(project.id, draft))).resolves.toEqual(
+      project,
+    );
+    expect(api.updateProject).toHaveBeenCalledWith(project.id, draft);
   });
 
   it('lists the requested page', async () => {

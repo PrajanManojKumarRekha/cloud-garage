@@ -17,7 +17,24 @@ export class SiteHeader {
     initialValue: false,
   });
 
-  readonly birds = Array.from({ length: 18 });
+  readonly starTracks = [0, 1] as const;
+  // Hand-placed, mostly tiny dots with a few sparkles, so the field reads as organic.
+  readonly stars = [
+    { x: 4, y: 30, size: 2, opacity: 0.3, color: '#9a86b4', sparkle: false },
+    { x: 8, y: 19, size: 2, opacity: 0.22, color: '#9a86b4', sparkle: false },
+    { x: 47, y: 23, size: 2, opacity: 0.24, color: '#9a86b4', sparkle: false },
+    { x: 75, y: 8, size: 2, opacity: 0.26, color: '#b49bcf', sparkle: false },
+    { x: 13, y: 9, size: 2, opacity: 0.45, color: '#b49bcf', sparkle: false },
+    { x: 22, y: 24, size: 7, opacity: 0.55, color: '#c9a7ee', sparkle: true },
+    { x: 31, y: 37, size: 2, opacity: 0.25, color: '#9a86b4', sparkle: false },
+    { x: 40, y: 14, size: 3, opacity: 0.35, color: '#b49bcf', sparkle: false },
+    { x: 52, y: 32, size: 2, opacity: 0.4, color: '#b49bcf', sparkle: false },
+    { x: 61, y: 7, size: 5, opacity: 0.4, color: '#b49bcf', sparkle: true },
+    { x: 70, y: 21, size: 2, opacity: 0.3, color: '#9a86b4', sparkle: false },
+    { x: 79, y: 36, size: 3, opacity: 0.45, color: '#c9a7ee', sparkle: false },
+    { x: 87, y: 12, size: 2, opacity: 0.25, color: '#9a86b4', sparkle: false },
+    { x: 94, y: 27, size: 8, opacity: 0.6, color: '#d8c4f2', sparkle: true },
+  ];
   readonly menuOpen = signal(false);
   readonly fragmentMatchOptions: IsActiveMatchOptions = {
     paths: 'exact',

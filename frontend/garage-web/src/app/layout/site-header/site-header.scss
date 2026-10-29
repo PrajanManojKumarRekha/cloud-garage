@@ -32,59 +32,58 @@
   color: #61516f;
 }
 
-.flock {
-  --flight-width: min(30vw, 320px);
+.announcement-stars {
   position: absolute;
   top: 0;
-  width: var(--flight-width);
+  width: min(30vw, 320px);
   height: 45px;
   overflow: hidden;
   pointer-events: none;
   mask-image: linear-gradient(90deg, transparent, #000 12%, #000 75%, transparent);
 }
 
-.flock-left {
+.announcement-stars-left {
   left: 0;
 }
 
-.flock-right {
+.announcement-stars-right {
   right: 0;
   transform: scaleX(-1);
 }
 
-.flock svg {
+.announcement-star-track {
+  display: flex;
+  width: 200%;
+  height: 100%;
+  animation: star-scroll 28s linear infinite;
+}
+
+.announcement-star-group {
+  position: relative;
+  flex: 0 0 50%;
+  height: 100%;
+}
+
+.announcement-star {
   position: absolute;
-  left: -36px;
-  width: 26px;
-  height: 18px;
-  fill: #b8a5cf;
-  opacity: 0.65;
-  animation: flight 14s linear infinite;
+  width: var(--star-size);
+  height: var(--star-size);
+  border-radius: 50%;
+  background: var(--star-color);
+  opacity: var(--star-opacity);
 }
 
-.flock svg:nth-child(3n) {
-  opacity: 0.35;
-  width: 19px;
+/* Same four-point sparkle language as the landing page star field. */
+.announcement-star.sparkle {
+  width: calc(var(--star-size) * 0.75);
+  height: calc(var(--star-size) * 1.6);
+  border-radius: 0;
+  clip-path: polygon(50% 0, 60% 42%, 100% 50%, 60% 58%, 50% 100%, 40% 58%, 0 50%, 40% 42%);
 }
 
-.flock svg:nth-child(2n) {
-  animation-duration: 18s;
-}
-
-.flock svg:nth-child(5n) {
-  width: 30px;
-  animation-duration: 21s;
-}
-
-@keyframes flight {
-  0% {
-    transform: translate(0, 2px) rotate(-5deg);
-  }
-  45% {
-    transform: translate(calc(var(--flight-width) * 0.45), -3px) rotate(2deg);
-  }
-  100% {
-    transform: translate(calc(var(--flight-width) + 72px), 1px) rotate(-3deg);
+@keyframes star-scroll {
+  to {
+    transform: translateX(-50%);
   }
 }
 
@@ -198,14 +197,8 @@ nav span {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flock svg {
-    left: 20%;
-  }
-  .flock svg:nth-child(3n) {
-    left: 50%;
-  }
-  .flock svg:nth-child(2n) {
-    left: 75%;
+  .announcement-star-track {
+    animation: none;
   }
 }
 
@@ -273,7 +266,7 @@ nav span {
   .announcement {
     font-size: 12px;
   }
-  .flock {
+  .announcement-stars {
     opacity: 0.25;
   }
 }
