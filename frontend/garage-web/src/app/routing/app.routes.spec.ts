@@ -215,7 +215,7 @@ describe('application routes', () => {
   it.each([
     ['diagnoses', 'Predeployment diagnoses', 'Predeployment diagnoses | Garage'],
     ['diagnoses/history', 'Diagnosis history', 'Diagnosis history | Garage'],
-    ['settings', 'Project settings', 'Project settings | Garage'],
+    ['settings', 'General', 'General settings | Garage'],
   ])(
     'renders the project child page %s with the project sidebar',
     async (child, heading, title) => {
@@ -235,6 +235,27 @@ describe('application routes', () => {
       expect(TestBed.inject(ProjectService).getProjectById).toHaveBeenCalledWith(projectId);
     },
   );
+
+  it('renders the Integrations settings child with the project sidebar and settings navigation', async () => {
+    const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(`/projects/${projectId}/settings/integrations`);
+
+    const shell = harness.routeNativeElement!;
+    expect(shell.tagName).toBe('APP-SHELL');
+    expect(shell.querySelector('.shell-content h1')?.textContent).toBe('Integrations');
+    expect(shell.querySelector('app-project-sidebar nav')).not.toBeNull();
+    // The sidebar's Settings entry stays active for nested settings pages.
+    expect(shell.querySelector('app-project-sidebar a.active')?.getAttribute('href')).toBe(
+      `/projects/${projectId}/settings`,
+    );
+    expect(shell.querySelector('.settings-nav a.active')?.getAttribute('href')).toBe(
+      `/projects/${projectId}/settings/integrations`,
+    );
+    expect(TestBed.inject(Title).getTitle()).toBe('Integrations | Garage');
+    expect(TestBed.inject(ProjectService).getProjectById).toHaveBeenCalledWith(projectId);
+  });
 
   it('shows the project sidebar only inside a selected project', async () => {
     const harness = await RouterTestingHarness.create();

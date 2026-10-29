@@ -1,6 +1,25 @@
-<app-page-header title="Project settings" description="Configure this project." />
+<div class="settings-layout">
+  <nav class="settings-nav" aria-label="Project settings">
+    <p class="settings-nav-heading">Project settings</p>
+    <ul>
+      <li>
+        <a
+          routerLink="./"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          ariaCurrentWhenActive="page"
+          >General</a
+        >
+      </li>
+      <li>
+        <a routerLink="integrations" routerLinkActive="active" ariaCurrentWhenActive="page"
+          >Integrations</a
+        >
+      </li>
+    </ul>
+  </nav>
 
-<section class="placeholder" aria-labelledby="settings-coming-soon">
-  <h2 id="settings-coming-soon">Coming soon</h2>
-  <p>Project configuration isn’t available yet. Nothing on this page changes your project.</p>
-</section>
+  <main class="settings-content">
+    <router-outlet />
+  </main>
+</div>
