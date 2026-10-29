@@ -500,11 +500,80 @@ python -c "import json; d='tests/fixtures/scoring/'; print(json.dumps({'lockedSp
 10. All runs share one `source`; with no runs it is `simulated`.
 
 **Not done**
-- Nothing calls this from a job yet (SCRUM-88), and real sandboxes do not exist yet, so the only runs are
-  simulated. `source` is always `simulated` until the contract gains another value.
+- Real sandboxes do not exist yet, so the only runs are simulated (the diagnosis job below uses
+  `SimulatedBenchmarkRunner`). `source` is always `simulated` until the contract gains another value.
 - Nothing records a pre-run gate failure; `failedBeforeRun` is passed in by the caller.
-- The result is returned, not stored; saving it is `complete_diagnosis` (SCRUM-31).
+- The endpoint returns the result without storing it; the diagnosis job below stores it with `complete_diagnosis`.
 - The endpoint has no authentication of its own; it relies on the gateway like the rest of the service.
+
+## Diagnosis jobs (SCRUM-88)
+
+`app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. **The benchmark numbers are
+simulated** (see below); everything else is real: the model calls, the spec, the recommendations, the variant
+plan, the scoring and the saved result.
+
+**Two jobs, because the user confirms the spec in between:**
+
+```text
+create diagnosis (SPEC_DRAFT) --enqueue--> draftSpec job: goal -> draft spec in draft_spec_payload
+user confirms --confirm_spec--> spec locked (SPEC_LOCKED) --> runExperiment job (diagnosis RUNNING):
+    recommendations -> variant plan -> benchmark -> score -> saved with complete_diagnosis (COMPLETED)
+a final job failure --> job FAILED, diagnosis FAILED
+```
+
+The job's kind follows the diagnosis: `draftSpec` while it is `SPEC_DRAFT` with no draft yet, `runExperiment` once
+it is `SPEC_LOCKED`. The message a queue carries is `contracts/diagnosis-job.schema.json`
+(`{jobId, diagnosisId, kind}`), so a Service Bus worker (SCRUM-91) can carry the same message later.
+
+**How SCRUM-33's endpoints call it.** Inside the endpoint's transaction, then start the job after commit:
+
+```python
+from app.jobs import InProcessJobRunner, JobRefused, SimulatedBenchmarkRunner
+
+runner = InProcessJobRunner(session_factory, llm_client, SimulatedBenchmarkRunner())
+
+with session_factory.begin() as session:
+    message = runner.enqueue(session, diagnosis_id)       # after creating the diagnosis
+    # or: message = runner.confirm_spec(session, diagnosis_id)   when the user confirms the draft
+background_tasks.add_task(runner.run_until_settled, message.job_id)
+```
+
+`JobRefused` (no diagnosis, an active job already, a finished diagnosis, or a confirm without a waiting draft)
+should be returned as `409`. Call `runner.resume_jobs()` on startup to settle queued and retrying jobs.
+
+**What the job reads**, written by SCRUM-32/33: the goal is `request_payload["goal"]` (a non-empty string), and
+`analysis_context` is `{"repoSummary": str, "files": [{"path", "content"}], "components": [{"id", "name"}]}`
+(`files` may be empty, extra fields are ignored, component ids come from the project service's `/context`).
+
+**Job rules (our choice where the data model left it open; the team must confirm):**
+
+1. `attempt_count` goes up each time an attempt starts; `started_at` is the first start only; `retry_limit`
+   is the number of extra attempts (default 2, so 3 in total).
+2. Only an LLM outage (`llm_unavailable`) or a database connection error (`database_unavailable`) is retried,
+   after 30 s and then 120 s. Every other error fails the job at once with a short `error_code`:
+   `spec_failed`, `recommendations_failed`, `no_variant_plan`, `scoring_input_invalid`, `storage_rejected`,
+   `bad_context` or `internal`. `error_message` is our own sentence, never the error's text.
+3. A failed job stays failed and fails the diagnosis; running again means a new job, only when nothing is
+   active and the diagnosis is not `COMPLETED`.
+4. A worker claims a job with `SELECT ... FOR UPDATE SKIP LOCKED`, from `QUEUED`, or from `RETRYING` once
+   `next_retry_at` has passed. Each database step is its own short transaction in a worker thread; the model
+   calls happen between them. Starting an attempt is committed first, so it always counts.
+5. The whole result of `runExperiment` (recommendations, variants, every run and the final result) is saved in
+   one transaction, so a failure saves none of it and a retry never saves twice.
+
+**The benchmark step** goes through the `BenchmarkRunner` interface. The only backend today is
+`SimulatedBenchmarkRunner`: each variant starts from a fixed baseline, moves by the gains its recommendations
+claim on that metric (at most 60% in total) with small seeded noise, and every gate check passes. Every run
+says `source: "simulated"`. A real sandbox runner (SCRUM-103+) replaces it without changing the job.
+
+**Tests.** The status rules, the message, the simulated runner, the pipeline and the context reader run in the
+normal suite. The runner tests (`tests/test_jobs_runner.py`) need PostgreSQL and skip without
+`DIAGNOSIS_TEST_DATABASE_URL`, like the other storage tests, so CI does not run them yet.
+
+**Not done**
+- No endpoint calls the runner yet (SCRUM-33), and nothing writes `analysis_context` yet (SCRUM-32).
+- A job left `RUNNING` by a stopped process is not recovered; it needs a timeout or a heartbeat.
+- No Service Bus (SCRUM-91) and no real sandboxes (SCRUM-103+); jobs run inside the service process.
 
 ## Diagnosis storage design (SCRUM-31)
 

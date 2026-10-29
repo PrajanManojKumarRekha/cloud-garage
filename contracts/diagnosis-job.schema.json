@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/diagnosis-job.schema.json",
+  "title": "DiagnosisJobMessage",
+  "description": "What a queue carries to start one attempt of a diagnosis job: the job, its diagnosis, and its kind. Runs in-process for now; the same message can travel on Service Bus later. The job's status and counters live in storage, not in the message. The kind must agree with the diagnosis: draftSpec while it is SPEC_DRAFT with no draft spec yet, runExperiment once it is SPEC_LOCKED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["jobId", "diagnosisId", "kind"],
+  "properties": {
+    "jobId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "diagnosisId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "kind": {
+      "enum": ["draftSpec", "runExperiment"],
+      "description": "draftSpec: compile a draft benchmark spec from the goal. runExperiment: recommendations, variant plan, benchmark, scoring and the final result, from the locked spec."
+    }
+  }
+}

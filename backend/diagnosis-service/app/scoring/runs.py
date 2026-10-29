@@ -5,6 +5,7 @@ are unique per variant, metrics and correctness checks match the spec, and the
 seed is the spec's seed + run number - 1 (the formula storage also enforces).
 """
 
+import math
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
@@ -84,7 +85,16 @@ def _record_problems(index: int, run: dict, spec: dict, seen: set) -> list[SpecP
     if run["outcome"] == "ok":
         problems += _metric_problems(f"{path}.metrics", run["metrics"], spec)
         problems += _check_problems(f"{path}.correctness", run["correctness"], spec)
+        problems += _finite_problems(path, run)
     return problems
+
+
+def _finite_problems(path: str, run: dict) -> list[SpecProblem]:
+    """JSON parsers accept NaN and Infinity and the schema's minimum lets them through; scoring cannot use them."""
+    numbers = [(f"{path}.metrics.{name}", value) for name, value in run["metrics"].items()]
+    numbers += [(f"{path}.correctness[{index}].observed", check["observed"])
+                for index, check in enumerate(run["correctness"]) if "observed" in check]
+    return [SpecProblem(where, "must be a finite number") for where, value in numbers if not math.isfinite(value)]
 
 
 def check_runs(spec: dict, runs: Sequence[dict], contracts_dir: Path | None = None) -> list[SpecProblem]:

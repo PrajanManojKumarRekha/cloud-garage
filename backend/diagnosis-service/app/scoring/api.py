@@ -32,8 +32,13 @@ class ScoreRequest(BaseModel):
         default_factory=dict, description="Variant id -> gate checks it failed before any benchmark ran.")
 
 
+def _request_path(path: str) -> str:
+    """score_variants names the spec `spec`; in the request body it sits under `lockedSpec`."""
+    return f"lockedSpec.{path}" if path == "spec" or path.startswith(("spec.", "spec[")) else path
+
+
 def _problem_list(problems: list[SpecProblem]) -> list[dict]:
-    return [{"path": problem.path, "message": problem.message} for problem in problems]
+    return [{"path": _request_path(problem.path), "message": problem.message} for problem in problems]
 
 
 def _locked_spec_problems(data: dict) -> list[SpecProblem]:

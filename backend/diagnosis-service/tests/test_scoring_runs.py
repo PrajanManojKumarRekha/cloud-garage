@@ -1,5 +1,7 @@
 """Checks on BenchmarkResult runs that the contract leaves to the scoring step."""
 
+import math
+
 import pytest
 
 from app.scoring.runs import ScoringInputInvalid, check_runs
@@ -77,6 +79,21 @@ def test_a_missing_required_field_is_reported():
     del runs[6]["finishedAt"]
 
     assert problems_for(runs) == [("runs[6].finishedAt", "'finishedAt' is a required property")]
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf])
+def test_a_metric_that_is_not_finite_is_reported(value):
+    runs = all_runs()
+    runs[2]["metrics"]["latencyP95"] = value
+
+    assert problems_for(runs) == [("runs[2].metrics.latencyP95", "must be a finite number")]
+
+
+def test_an_observed_value_that_is_not_finite_is_reported():
+    runs = all_runs()
+    runs[3]["correctness"][1]["observed"] = math.nan
+
+    assert problems_for(runs) == [("runs[3].correctness[1].observed", "must be a finite number")]
 
 
 def test_an_errored_run_needs_no_metrics():

@@ -2,6 +2,7 @@
 
 import copy
 import json
+import math
 import subprocess
 import sys
 from collections import Counter
@@ -11,7 +12,8 @@ import pytest
 
 from app.scoring.runs import ScoringInputInvalid
 from app.scoring.scoring import score_variants
-from app.spec import SpecHashMismatch
+from app.spec import LockedSpec, SpecHashMismatch
+from app.spec.locking import hash_spec
 from app.spec.contracts import load_validator
 from scoring_fixtures import make_locked, make_run, make_spec
 
@@ -119,6 +121,50 @@ def test_bad_pre_run_failures_are_reported():
         ("failed_before_run.sandboxA", "sandboxA has benchmark runs, so it cannot have failed before any run"),
         ("failed_before_run.solo", "check 'speed' is not in the spec's gate"),
     ]
+
+
+def locked_without_checks(spec: dict) -> LockedSpec:
+    """A lock anyone could build: a correct hash over a spec that breaks the rules the schema cannot express."""
+    return LockedSpec(spec=spec, spec_hash=hash_spec(spec), locked_at="2026-10-29T10:00:00Z")
+
+
+@pytest.mark.parametrize("override, path", [
+    ({"weights": {"latencyP50": 1}}, "spec.weights.latencyP50"),
+    ({"primaryMetric": {"metric": "latencyP50", "direction": "min"}}, "spec.primaryMetric.metric"),
+    ({"constraints": [{"metric": "latencyP50", "operator": "lt", "threshold": 1}]}, "spec.constraints[0].metric"),
+])
+def test_a_spec_breaking_its_cross_field_rules_is_an_input_problem(override, path):
+    with pytest.raises(ScoringInputInvalid) as caught:
+        score_variants(locked_without_checks(make_spec(**override)), runs_for())
+
+    assert [(p.path, p.message) for p in caught.value.problems] == [
+        (path, "'latencyP50' is not one of the measured metrics (latencyP95, throughput, errorRate)")]
+
+
+@pytest.mark.parametrize("override", [
+    {"constraints": [{"metric": "errorRate", "operator": "lt", "threshold": math.nan}]},
+    {"weights": {"latencyP95": math.inf, "throughput": 2, "errorRate": 1}},
+    {"seed": 2**60},
+])
+def test_spec_numbers_that_cannot_be_hashed_are_an_input_problem(override):
+    locked = LockedSpec(spec=make_spec(**override), spec_hash="sha256:" + "0" * 64, locked_at="2026-10-29T10:00:00Z")
+
+    with pytest.raises(ScoringInputInvalid) as caught:
+        score_variants(locked, runs_for())
+
+    assert [(p.path, p.message) for p in caught.value.problems] == [
+        ("spec", "has a number that cannot be hashed: not finite, or an integer above 2^53")]
+
+
+def test_numbers_too_large_to_score_are_an_input_problem():
+    runs = runs_for()
+    for run in runs:
+        run["metrics"]["throughput"] = 1e308 if run["runNumber"] % 2 else 0.0
+
+    with pytest.raises(ScoringInputInvalid) as caught:
+        score_variants(make_locked(), runs)
+
+    assert [(p.path, p.message) for p in caught.value.problems] == [("runs", "numbers are too large to score")]
 
 
 def test_same_input_gives_the_same_result():

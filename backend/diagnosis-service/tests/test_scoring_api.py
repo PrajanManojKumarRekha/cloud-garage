@@ -2,6 +2,7 @@
 
 import copy
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.config import Settings
 from app.spec.contracts import load_validator
+from app.spec.locking import hash_spec
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "scoring"
 
@@ -28,7 +30,9 @@ async def post(payload, environment: str = "dev"):
 
     application = create_app(Settings(environment=environment))
     async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
-        return await client.post("/scoring/score", json=payload)
+        # json.dumps writes NaN and Infinity as a real client can; httpx's json= would refuse them.
+        return await client.post("/scoring/score", content=json.dumps(payload),
+                                 headers={"Content-Type": "application/json"})
 
 
 def contract_problems(result: dict) -> list[str]:
@@ -108,6 +112,45 @@ async def test_a_spec_changed_after_locking_is_409():
     assert response.status_code == 409
     assert response.json() == {"detail": {
         "message": "The locked spec does not match its specHash; it was changed after it was locked."}}
+
+
+@pytest.mark.asyncio
+async def test_a_spec_breaking_its_cross_field_rules_is_422_not_500():
+    locked = fixture("locked-spec.json")
+    locked["spec"]["weights"] = {"latencyP50": 1}
+    locked["specHash"] = hash_spec(locked["spec"])
+
+    response = await post(body(lockedSpec=locked))
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["problems"] == [{
+        "path": "lockedSpec.spec.weights.latencyP50",
+        "message": "'latencyP50' is not one of the measured metrics (latencyP95, throughput, errorRate)"}]
+
+
+@pytest.mark.asyncio
+async def test_a_metric_that_is_not_finite_is_422_not_a_broken_result():
+    runs = fixture("runs-winner.json")
+    for run in runs:
+        run["metrics"]["latencyP95"] = math.nan
+
+    response = await post(body(runs=runs))
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["problems"][0] == {"path": "runs[0].metrics.latencyP95",
+                                                        "message": "must be a finite number"}
+
+
+@pytest.mark.asyncio
+async def test_a_seed_too_large_to_hash_is_422_not_500():
+    locked = fixture("locked-spec.json")
+    locked["spec"]["seed"] = 2**60
+
+    response = await post(body(lockedSpec=locked))
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["problems"] == [{
+        "path": "lockedSpec.spec", "message": "has a number that cannot be hashed: not finite, or an integer above 2^53"}]
 
 
 @pytest.mark.asyncio
