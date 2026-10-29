@@ -1,18 +1,78 @@
 """HTTP endpoints for diagnosis operations."""
 
 import asyncio
-from uuid import UUID
+from datetime import datetime, timezone
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db, get_project_service
 from app.api.identity import current_owner
-from app.api.schemas import DiagnosisResponse
+from app.api.schemas import CreateDiagnosisRequest, DiagnosisResponse
 from app.api.project_service import ServiceUnavailableException
 from app.storage.models import Diagnosis
 
 router = APIRouter(prefix="/api/v1/projects", tags=["diagnoses"])
+
+
+@router.post("/{project_id}/diagnoses", response_model=DiagnosisResponse, status_code=201)
+async def create_diagnosis(
+    project_id: str,
+    request: CreateDiagnosisRequest,
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+):
+    """Create a new diagnosis in SPEC_DRAFT status.
+
+    Verifies the user owns the project before creating the diagnosis.
+
+    Args:
+        project_id: Project UUID
+        request: CreateDiagnosisRequest with request_payload
+        owner_id: Garage UUID (from X-User-Id header, validated by dependency)
+        db: SQLAlchemy session
+        project_service: Project Service HTTP client
+
+    Returns:
+        DiagnosisResponse with new diagnosis data (status SPEC_DRAFT)
+
+    Raises:
+        HTTPException: 400 if validation fails, 404 if not owned, 503 if Project Service unavailable
+    """
+    # 1. Verify project ownership via internal Project Service call
+    try:
+        project = await project_service.get_project(project_id, owner_id)
+    except ServiceUnavailableException:
+        raise HTTPException(status_code=503, detail="Project Service unavailable")
+
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    # 2. Create and insert diagnosis in thread (db is sync)
+    def _create_diagnosis():
+        now = datetime.now(timezone.utc)
+        diagnosis = Diagnosis(
+            id=uuid4(),
+            project_id=UUID(project_id),
+            owner_id=UUID(owner_id),
+            status="SPEC_DRAFT",
+            request_payload=request.request_payload,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(diagnosis)
+        db.commit()
+        db.refresh(diagnosis)
+        return diagnosis
+
+    try:
+        diagnosis = await asyncio.to_thread(_create_diagnosis)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    return DiagnosisResponse.model_validate(diagnosis)
 
 
 @router.get("/{project_id}/diagnoses/{diagnosis_id}", response_model=DiagnosisResponse)
@@ -66,4 +126,4 @@ async def get_diagnosis(
     if not diagnosis:
         raise HTTPException(status_code=404, detail="Diagnosis not found")
 
-    return DiagnosisResponse.from_orm(diagnosis)
+    return DiagnosisResponse.model_validate(diagnosis)

@@ -3,7 +3,19 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
+
+
+class CreateDiagnosisRequest(BaseModel):
+    """Request body for creating a new diagnosis."""
+    request_payload: dict
+
+    @field_validator("request_payload")
+    @classmethod
+    def request_payload_not_empty(cls, v: dict) -> dict:
+        if not v:
+            raise ValueError("request_payload must not be empty")
+        return v
 
 
 class DiagnosisResponse(BaseModel):
