@@ -63,6 +63,46 @@ h2 {
   border-color: currentColor;
 }
 
+.identity-panel {
+  margin-top: 1.5rem;
+}
+
+.identity-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(0, 1.6fr);
+  gap: 2rem;
+  padding: 1.25rem 1.5rem;
+  border-top: 1px solid var(--form-border);
+  align-items: center;
+}
+
+.identity-label {
+  font-weight: 500;
+}
+
+.identity-help {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  margin: 0.3rem 0 0;
+}
+
+.project-id {
+  background: var(--color-background);
+  border: 1px solid var(--form-border);
+  border-radius: 0.5rem;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  padding: 0.6rem 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .identity-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+}
+
 .feedback p {
   margin: 0.35rem 0 0;
 }

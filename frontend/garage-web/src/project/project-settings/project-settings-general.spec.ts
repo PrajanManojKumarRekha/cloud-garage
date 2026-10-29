@@ -49,6 +49,19 @@ describe('ProjectSettingsGeneralPage', () => {
     });
   });
 
+  it('uses the settings form presentation and shows the read-only project ID', async () => {
+    const fixture = TestBed.createComponent(ProjectSettingsGeneralPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const form = fixture.debugElement.query(By.directive(ProjectForm))
+      .componentInstance as ProjectForm;
+    const element = fixture.nativeElement as HTMLElement;
+    expect(form.variant()).toBe('settings');
+    expect(element.querySelector('.project-id')?.textContent?.trim()).toBe(project.id);
+  });
+
   it('dispatches validated form values for the selected project', async () => {
     const fixture = TestBed.createComponent(ProjectSettingsGeneralPage);
     fixture.detectChanges();

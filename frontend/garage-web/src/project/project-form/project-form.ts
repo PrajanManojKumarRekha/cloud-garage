@@ -9,6 +9,7 @@ import { ArchitectureType, ProjectDraft } from '../../shared/data-access/project
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './project-form.html',
   styleUrl: './project-form.scss',
+  host: { '[class.settings]': "variant() === 'settings'" },
 })
 export class ProjectForm {
   private readonly formBuilder = inject(FormBuilder);
@@ -20,6 +21,7 @@ export class ProjectForm {
   readonly submittingLabel = input('Creating project…');
   readonly cancelLink = input('/projects');
   readonly showCancel = input(true);
+  readonly variant = input<'default' | 'settings'>('default');
   readonly projectForm = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)]],
     description: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(500)]],

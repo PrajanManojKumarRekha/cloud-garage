@@ -68,6 +68,17 @@ describe('ProjectForm', () => {
       architectureType: 'hybrid',
     });
   });
+  it('shows field help only in the settings variant', () => {
+    const { fixture } = setup();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('.help').length).toBe(0);
+
+    fixture.componentRef.setInput('variant', 'settings');
+    fixture.detectChanges();
+    expect(element.classList.contains('settings')).toBe(true);
+    expect(element.querySelectorAll('.help').length).toBe(3);
+  });
   it('accepts text at the maximum allowed lengths', () => {
     const { form, emit } = setup();
 

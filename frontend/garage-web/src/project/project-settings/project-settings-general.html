@@ -37,6 +37,7 @@
       <app-project-form
         [initialValues]="projectDraft()"
         [submitting]="isUpdating()"
+        variant="settings"
         submitLabel="Save changes"
         submittingLabel="Saving…"
         [cancelLink]="'/projects/' + current.id"
@@ -45,3 +46,18 @@
     }
   }
 </section>
+
+@if (status() === 'success' && project(); as current) {
+  <section class="settings-panel identity-panel" aria-labelledby="project-identity-heading">
+    <div class="panel-header">
+      <h2 id="project-identity-heading">Project identity</h2>
+    </div>
+    <div class="identity-row">
+      <div>
+        <span class="identity-label" id="project-id-label">Project ID</span>
+        <p class="identity-help">Uniquely identifies this project in Garage.</p>
+      </div>
+      <code class="project-id" aria-labelledby="project-id-label">{{ current.id }}</code>
+    </div>
+  </section>
+}
