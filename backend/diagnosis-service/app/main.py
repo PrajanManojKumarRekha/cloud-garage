@@ -1,10 +1,12 @@
 """FastAPI application entry point for the Diagnosis Service."""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 
 from app.config import Settings
 from app.health import router as health_router
 from app.llm.factory import create_llm_client
+from app.api import problems
 from app.scoring.api import router as scoring_router
 
 
@@ -23,6 +25,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(health_router)
     application.include_router(scoring_router)
     application.state.llm_client = create_llm_client(settings)
+
+    # Register error handlers for RFC 9457 problem details
+    @application.exception_handler(ValueError)
+    async def handle_validation_error(request, exc):
+        """400 Bad Request for validation errors."""
+        problem = problems.bad_request(str(exc))
+        return JSONResponse(
+            status_code=400,
+            content=problem.to_dict(),
+            media_type="application/problem+json"
+        )
+
+    @application.exception_handler(HTTPException)
+    async def handle_http_exception(request, exc):
+        """Pass through FastAPI HTTP exceptions."""
+        if hasattr(exc, "detail") and isinstance(exc.detail, dict):
+            # Structured details (e.g. the scoring endpoint) keep FastAPI's {"detail": {...}} shape
+            # until all error responses are standardized together.
+            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        else:
+            # Format simple HTTPException messages as problem detail
+            if exc.status_code == 404:
+                problem = problems.not_found(str(exc.detail))
+            elif exc.status_code == 409:
+                problem = problems.conflict(str(exc.detail))
+            else:
+                problem = problems.internal_error(str(exc.detail))
+
+            return JSONResponse(
+                status_code=exc.status_code,
+                content=problem.to_dict(),
+                media_type="application/problem+json"
+            )
+
+    @application.exception_handler(Exception)
+    async def handle_unexpected_error(request, exc):
+        """500 Internal Server Error for unexpected exceptions."""
+        # Log the error (not shown here)
+        # Never expose internal details to client
+        problem = problems.internal_error()
+        return JSONResponse(
+            status_code=500,
+            content=problem.to_dict(),
+            media_type="application/problem+json"
+        )
+
     return application
 
 

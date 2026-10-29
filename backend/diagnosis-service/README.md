@@ -127,6 +127,90 @@ setting accepts `dev-local` or `prod`; `dev` remains a compatibility alias for
 local development. `dev-cloud` is not currently a supported Diagnosis setting.
 
 Stop the local stack with `docker compose -f infrastructure/docker/compose.yml down`.
+
+## API Foundation
+
+All API endpoints follow RFC 9457 Problem Details for error responses and require the gateway-supplied `X-User-Id` header.
+
+### Identity & Ownership
+
+The gateway (ResolveUserIdentity filter) validates the JWT and maps Auth0's `sub` claim to a Garage UUID, then forwards all requests with the `X-User-Id` header.
+
+**Request flow:**
+1. Client sends JWT in Authorization header
+2. Gateway validates JWT with Auth0 public keys
+3. Gateway resolves Auth0 sub → Garage UUID
+4. Gateway adds `X-User-Id: {uuid}` header
+5. Gateway calls Project Service internally to verify ownership
+6. Request forwarded to Diagnosis Service with trusted header
+
+**Diagnosis Service perspective:**
+- Read `X-User-Id` header (required; 401 if missing)
+- Validate it's a UUID (401 if invalid format)
+- Call Project Service with that header to verify project ownership
+- All diagnosis operations filter by owner UUID
+
+### Error Responses
+
+All errors follow RFC 9457 Problem Details format with content-type `application/problem+json`.
+
+**Example 401 (missing identity):**
+```json
+{
+  "type": "https://garage-api.example.com/errors/missing-identity",
+  "title": "Missing Identity",
+  "status": 401,
+  "detail": "Missing X-User-Id header"
+}
+```
+
+**Example 404 (project not found or not owned):**
+```json
+{
+  "type": "https://garage-api.example.com/errors/not-found",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "Project not found"
+}
+```
+
+**Example 503 (Project Service unavailable):**
+```json
+{
+  "type": "https://garage-api.example.com/errors/service-unavailable",
+  "title": "Service Unavailable",
+  "status": 503,
+  "detail": "A required service is temporarily unavailable"
+}
+```
+
+**Error responses never expose:**
+- Stack traces
+- Database URLs or connection strings
+- Raw provider error messages
+- Credentials or tokens
+
+### Project Service Verification
+
+Before processing any diagnosis request, the service calls Project Service to verify the user owns the project:
+
+```
+GET /api/v1/projects/{projectId}
+Header: X-User-Id: {owner_id}
+Timeout: 5 seconds
+Retry: once on connection error, then 503
+```
+
+Project Service responses:
+- **200**: Project exists and user owns it; proceed
+- **404**: User doesn't own project or project doesn't exist; return 404 to client
+- **503**: Project Service unavailable; return 503 to client
+
+The ownership check happens for every diagnosis operation (create, read, delete, etc.).
+
+### HTTP Client Performance
+
+The service uses async HTTP (`httpx.AsyncClient`) to call Project Service, keeping the event loop responsive during network I/O. Database operations (`SQLAlchemy`) run in worker threads to avoid blocking the event loop with synchronous I/O.
 Do not add `--volumes` unless you intend to delete local database data.
 
 ### Verified integration

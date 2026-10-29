@@ -1,0 +1,53 @@
+"""FastAPI dependency injection for HTTP handlers."""
+
+import asyncio
+import os
+from typing import Generator
+
+from sqlalchemy.orm import Session
+
+from app.api.identity import current_owner
+from app.api.project_service import ProjectServiceClient
+from app.storage.database import SessionLocal
+
+
+async def get_db() -> Generator[Session, None, None]:
+    """
+    Provide a SQLAlchemy session for the request.
+
+    SQLAlchemy sessions are synchronous and can block the event loop.
+    This dependency runs the session creation in a worker thread and
+    ensures cleanup after the handler returns.
+
+    Yields:
+        SQLAlchemy Session bound to the current request
+    """
+    def _create_session():
+        """Create session in thread."""
+        return SessionLocal()
+
+    # Create session in worker thread (don't block event loop)
+    session = await asyncio.to_thread(_create_session)
+
+    try:
+        yield session
+    finally:
+        # Ensure session is closed after handler
+        await asyncio.to_thread(session.close)
+
+
+async def get_project_service() -> ProjectServiceClient:
+    """
+    Provide a Project Service HTTP client for the request.
+
+    Returns a new client instance for each request with configured timeout.
+    The client uses async HTTP (httpx.AsyncClient) internally.
+
+    Returns:
+        ProjectServiceClient configured with base URL and timeout
+    """
+    base_url = os.getenv(
+        "PROJECT_SERVICE_URI",
+        "http://project-service:8080"
+    )
+    return ProjectServiceClient(base_url=base_url, timeout=5.0)
