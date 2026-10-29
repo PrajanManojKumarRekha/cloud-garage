@@ -23,10 +23,24 @@ class CreateDiagnosisRequest(BaseModel):
         return v
 
 
+class JobStatusResponse(BaseModel):
+    """The latest background job of a diagnosis: progress and, if it failed, why.
+
+    status is a job state (QUEUED, RUNNING, RETRYING, COMPLETED, FAILED), not a diagnosis state.
+    error_message is our own sentence, never provider text.
+    """
+    model_config = ConfigDict(from_attributes=True)
+
+    status: str
+    error_code: str | None = None
+    error_message: str | None = None
+    next_retry_at: datetime | None = None
+
+
 class DiagnosisResponse(BaseModel):
     """A single diagnosis with its current state and metadata.
 
-    Exposes diagnosis lifecycle only (not job internals).
+    Exposes the diagnosis lifecycle plus a small `job` block with the latest job's status and error.
     Status values: SPEC_DRAFT, SPEC_LOCKED, RUNNING, COMPLETED, FAILED.
     """
     model_config = ConfigDict(from_attributes=True)
@@ -41,3 +55,4 @@ class DiagnosisResponse(BaseModel):
     completed_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    job: JobStatusResponse | None = None

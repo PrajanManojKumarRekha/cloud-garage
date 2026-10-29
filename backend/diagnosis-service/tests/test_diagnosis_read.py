@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.api.project_service import ServiceUnavailableException
 from app.api.dependencies import get_project_service, get_db
-from app.storage.models import Diagnosis
+from app.storage.models import Diagnosis, DiagnosisJob
 from app.config import Settings
 
 
@@ -83,6 +83,70 @@ def sample_diagnosis(owner_id, project_id, diagnosis_id):
     )
 
 
+def make_db(diagnosis, job=None):
+    """A fake session: Diagnosis lookups return the diagnosis, DiagnosisJob lookups return the latest job."""
+    diagnosis_query = MagicMock()
+    diagnosis_query.filter.return_value.first.return_value = diagnosis
+    job_query = MagicMock()
+    job_query.filter.return_value.order_by.return_value.first.return_value = job
+    db = MagicMock()
+    db.query.side_effect = lambda model: job_query if model is DiagnosisJob else diagnosis_query
+    return db
+
+
+def wire(app, project_id, db):
+    service = AsyncMock()
+    service.get_project = AsyncMock(return_value={"id": project_id})
+    app.dependency_overrides[get_project_service] = lambda: service
+
+    async def fake_get_db():
+        yield db
+
+    app.dependency_overrides[get_db] = fake_get_db
+
+
+def test_get_diagnosis_without_a_job_has_no_job_block(client, app, owner_id, project_id, diagnosis_id, sample_diagnosis):
+    wire(app, project_id, make_db(sample_diagnosis, job=None))
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
+    assert response.status_code == 200
+    assert response.json()["job"] is None
+
+
+@pytest.mark.parametrize("job_fields, expected", [
+    ({"status": "QUEUED"},
+     {"status": "QUEUED", "error_code": None, "error_message": None, "next_retry_at": None}),
+    ({"status": "RETRYING", "error_code": "llm_unavailable",
+      "error_message": "The language model providers were unavailable.",
+      "next_retry_at": datetime(2026, 10, 29, 12, 0, tzinfo=timezone.utc)},
+     {"status": "RETRYING", "error_code": "llm_unavailable",
+      "error_message": "The language model providers were unavailable.",
+      "next_retry_at": "2026-10-29T12:00:00Z"}),
+    ({"status": "FAILED", "error_code": "bad_context",
+      "error_message": "The diagnosis is missing its goal or project context, or they are malformed."},
+     {"status": "FAILED", "error_code": "bad_context",
+      "error_message": "The diagnosis is missing its goal or project context, or they are malformed.",
+      "next_retry_at": None}),
+])
+def test_get_diagnosis_shows_the_latest_job(
+    client, app, owner_id, project_id, diagnosis_id, sample_diagnosis, job_fields, expected
+):
+    job = DiagnosisJob(diagnosis_id=UUID(diagnosis_id), project_id=UUID(project_id), retry_limit=2, **job_fields)
+    wire(app, project_id, make_db(sample_diagnosis, job))
+
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
+
+    assert response.status_code == 200
+    assert response.json()["job"] == expected
+
+
+def test_job_block_never_exposes_job_internals(client, app, owner_id, project_id, diagnosis_id, sample_diagnosis):
+    job = DiagnosisJob(diagnosis_id=UUID(diagnosis_id), project_id=UUID(project_id), retry_limit=2, status="RUNNING",
+                       attempt_count=1)
+    wire(app, project_id, make_db(sample_diagnosis, job))
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
+    assert set(response.json()["job"]) == {"status", "error_code", "error_message", "next_retry_at"}
+
+
 def test_get_diagnosis_success(client, app, owner_id, project_id, diagnosis_id, sample_diagnosis):
     """Successful diagnosis retrieval returns 200 with diagnosis data."""
     # Setup: Mock Project Service to return valid project
@@ -90,14 +154,9 @@ def test_get_diagnosis_success(client, app, owner_id, project_id, diagnosis_id, 
     mock_service.get_project = AsyncMock(return_value={"id": project_id})
     app.dependency_overrides[get_project_service] = lambda: mock_service
 
-    # Mock database session
-    mock_db = MagicMock()
-    mock_query = MagicMock()
-    mock_query.filter.return_value.first.return_value = sample_diagnosis
-    mock_db.query.return_value = mock_query
-
+    wire_db = make_db(sample_diagnosis)
     async def mock_get_db():
-        yield mock_db
+        yield wire_db
 
     app.dependency_overrides[get_db] = mock_get_db
 

@@ -262,9 +262,23 @@ X-User-Id: owner-uuid
   "draft_spec_payload": null,
   "completed_at": null,
   "created_at": "2026-10-29T12:34:56+00:00",
-  "updated_at": "2026-10-29T12:34:56+00:00"
+  "updated_at": "2026-10-29T12:34:56+00:00",
+  "job": {
+    "status": "QUEUED",
+    "error_code": null,
+    "error_message": null,
+    "next_retry_at": null
+  }
 }
 ```
+
+**`job`** is the diagnosis's latest background job, or `null` if it has none. `job.status` is a job
+state (`QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, `FAILED`), separate from the diagnosis `status`.
+Show the diagnosis `status` as the main state and `job` as secondary progress ("Queued", "Retrying
+automatically..."). When a job fails, `error_code` is a short category (for example `llm_unavailable`,
+`spec_failed`, `bad_context`) and `error_message` is our own plain sentence, never provider text.
+`next_retry_at` is set only while `RETRYING`. The same `job` block is returned by `POST` (status
+`QUEUED`). Attempt counts and retry limits are not exposed.
 
 **Status values:**
 - `SPEC_DRAFT`: User is reviewing the candidate spec

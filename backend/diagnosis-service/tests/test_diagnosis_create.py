@@ -91,6 +91,7 @@ def test_create_diagnosis_success(client, wired, owner_id, project_id):
     assert data["analysis_context"] is None
     assert data["draft_spec_payload"] is None
     assert data["completed_at"] is None
+    assert data["job"] == {"status": "QUEUED", "error_code": None, "error_message": None, "next_retry_at": None}
 
 
 def test_create_queues_a_job_then_starts_it_after_commit(client, wired, db, runner, owner_id, project_id):

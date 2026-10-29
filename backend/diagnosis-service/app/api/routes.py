@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db, get_job_runner, get_project_service
 from app.api.identity import current_owner
-from app.api.schemas import CreateDiagnosisRequest, DiagnosisResponse
+from app.api.schemas import CreateDiagnosisRequest, DiagnosisResponse, JobStatusResponse
 from app.api.project_service import ServiceUnavailableException
 from app.jobs import JobRefused
-from app.storage.models import Diagnosis
+from app.storage.models import Diagnosis, DiagnosisJob
 from app.storage.results import ResultStorageError, get_diagnosis_result
 
 router = APIRouter(prefix="/api/v1/projects", tags=["diagnoses"])
@@ -86,7 +86,9 @@ async def create_diagnosis(
         raise HTTPException(status_code=400, detail=str(e))
 
     background_tasks.add_task(runner.run_until_settled, message.job_id)
-    return DiagnosisResponse.model_validate(diagnosis)
+    response = DiagnosisResponse.model_validate(diagnosis)
+    response.job = JobStatusResponse(status="QUEUED")
+    return response
 
 
 @router.get("/{project_id}/diagnoses/{diagnosis_id}", response_model=DiagnosisResponse)
@@ -125,14 +127,20 @@ async def get_diagnosis(
 
     # 2. Query diagnosis with ownership filters (in thread, since db is sync)
     def _get_diagnosis():
-        return db.query(Diagnosis).filter(
+        diagnosis = db.query(Diagnosis).filter(
             Diagnosis.id == UUID(diagnosis_id),
             Diagnosis.project_id == UUID(project_id),
             Diagnosis.owner_id == UUID(owner_id),
         ).first()
+        if diagnosis is None:
+            return None, None
+        latest_job = db.query(DiagnosisJob).filter(
+            DiagnosisJob.diagnosis_id == diagnosis.id
+        ).order_by(DiagnosisJob.queued_at.desc()).first()
+        return diagnosis, latest_job
 
     try:
-        diagnosis = await asyncio.to_thread(_get_diagnosis)
+        diagnosis, latest_job = await asyncio.to_thread(_get_diagnosis)
     except (ValueError, TypeError):
         # Invalid UUID format
         raise HTTPException(status_code=404, detail="Diagnosis not found")
@@ -140,7 +148,10 @@ async def get_diagnosis(
     if not diagnosis:
         raise HTTPException(status_code=404, detail="Diagnosis not found")
 
-    return DiagnosisResponse.model_validate(diagnosis)
+    response = DiagnosisResponse.model_validate(diagnosis)
+    if latest_job is not None:
+        response.job = JobStatusResponse.model_validate(latest_job)
+    return response
 
 
 @router.get("/{project_id}/diagnoses/{diagnosis_id}/result")
