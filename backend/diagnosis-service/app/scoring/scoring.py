@@ -13,10 +13,19 @@ from app.scoring.decision import VARIANT_ORDER, decide
 from app.scoring.ranking import score_and_rank
 from app.scoring.runs import ScoringInputInvalid, check_runs
 from app.scoring.summary import summarize_variant
+from rfc8785 import CanonicalizationError
+
 from app.spec.locking import LockedSpec, verify_lock
-from app.spec.validation import SpecProblem
+from app.spec.validation import SpecProblem, validate_spec
 
 DEFAULT_SOURCE = "simulated"
+UNHASHABLE = "has a number that cannot be hashed: not finite, or an integer above 2^53"
+TOO_LARGE = "numbers are too large to score"
+
+
+def _spec_path(path: str) -> str:
+    """validate_spec reports paths inside the spec; place them under `spec`."""
+    return "spec" if path == "(root)" else f"spec.{path}"
 WORKLOAD_KIND = "synthetic"
 
 
@@ -45,23 +54,33 @@ def score_variants(
     """Score every variant and decide the outcome; raise rather than return a partial result.
 
     Raises SpecHashMismatch if the locked spec was changed after locking, and
-    ScoringInputInvalid listing every problem with the runs or `failed_before_run`.
+    ScoringInputInvalid listing every problem with the spec, the runs or `failed_before_run`.
     """
-    verify_lock(locked)
+    try:
+        verify_lock(locked)
+    except CanonicalizationError as error:
+        raise ScoringInputInvalid([SpecProblem("spec", UNHASHABLE)]) from error
     spec = locked.spec
+    spec_problems = [SpecProblem(_spec_path(problem.path), problem.message)
+                     for problem in validate_spec(spec, contracts_dir)]
+    if spec_problems:
+        raise ScoringInputInvalid(spec_problems)
     failed_before_run = failed_before_run or {}
     problems = check_runs(spec, runs, contracts_dir)
     if not problems:
         problems = _pre_run_problems(spec, runs, failed_before_run)
     if problems:
         raise ScoringInputInvalid(sorted(problems, key=lambda problem: (problem.path, problem.message)))
-    summaries = [
-        summarize_variant(spec, variant_id, [run for run in runs if run["variantId"] == variant_id],
-                          failed_before_run.get(variant_id, ()))
-        for variant_id in VARIANT_ORDER
-    ]
-    ranked = score_and_rank(spec, summaries)
-    decision, explanation = decide(spec, ranked)
+    try:
+        summaries = [
+            summarize_variant(spec, variant_id, [run for run in runs if run["variantId"] == variant_id],
+                              failed_before_run.get(variant_id, ()))
+            for variant_id in VARIANT_ORDER
+        ]
+        ranked = score_and_rank(spec, summaries)
+        decision, explanation = decide(spec, ranked)
+    except OverflowError as error:
+        raise ScoringInputInvalid([SpecProblem("runs", TOO_LARGE)]) from error
     return {
         "specHash": locked.spec_hash,
         "source": runs[0]["source"] if runs else DEFAULT_SOURCE,
