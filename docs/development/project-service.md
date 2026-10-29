@@ -115,6 +115,86 @@ kubectl create secret generic project-service-secrets `
 
 Do not place real values in shell history in production; use the platform's secret manager.
 
+## Repository OAuth integrations
+
+A project can connect to GitHub and Bitbucket through OAuth and link one repository per provider.
+Access tokens are never stored in PostgreSQL: they live in the configured `CredentialStore`
+(in-memory locally, Azure Key Vault with the `dev-cloud` profile).
+
+### Endpoints
+
+All endpoints require the `X-User-Id` header (set by the gateway from the JWT). `{provider}` is
+`github` or `bitbucket`. Paths are under `/api/v1/projects/{projectId}/integrations`.
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| `GET` | (base path) | none | `200`: every integration with its `status` |
+| `POST` | `/{provider}/authorize` | none | `200`: `{ "authorizationUrl": "..." }` |
+| `POST` | `/{provider}/callback` | `{ "code": "...", "state": "..." }` | `200`: the integration, `status: active` |
+| `PUT` | `/{provider}/repository` | `{ "fullName": "owner/repo" }` | `200`: the linked repository |
+| `DELETE` | `/{provider}` | none | `204`: token deleted, `status: inactive` |
+
+### Flow
+
+1. The frontend calls `authorize` and sends the browser to `authorizationUrl`.
+2. The provider redirects the browser to the frontend at
+   `/integrations/callback/{provider}?code=...&state=...`. The redirect goes to the frontend, not
+   the backend, because a browser redirect cannot carry the JWT that the gateway requires.
+3. The frontend posts `code` and `state` to `callback`. The `state` is single-use, expires after
+   10 minutes, and must match the project, user, and provider that requested it.
+4. The frontend calls `PUT .../repository`. The service fetches the repository from the provider
+   with the stored token, which proves the user can access it.
+
+The token belongs to whoever approves the consent screen, so a user can only link repositories
+their own GitHub or Bitbucket account can access.
+
+Errors use the standard problem responses: `400` for invalid input or a repository the token
+cannot see, `404` for an unknown project or a missing or disconnected integration, and `502` when
+the provider cannot be reached.
+
+### Local setup
+
+Each developer registers their own OAuth apps for local development. Never share a client secret
+in chat, tickets, or pull requests.
+
+1. Create a GitHub OAuth App (Settings > Developer settings > OAuth Apps) with the callback URL
+   `http://localhost:4200/integrations/callback/github`.
+2. Create a Bitbucket OAuth client (workspace Settings > OAuth clients) with the callback URL
+   `http://localhost:4200/integrations/callback/bitbucket`, the Authorization code and Refresh
+   token grants, and the Repositories: Read permission. A client in the team workspace
+   `cs3398-jawa-f26` can be managed by any workspace admin.
+3. Copy `.env.example` to `.env` at the repository root and fill in `GITHUB_OAUTH_CLIENT_ID`,
+   `GITHUB_OAUTH_CLIENT_SECRET`, `BITBUCKET_OAUTH_CLIENT_ID`, and `BITBUCKET_OAUTH_CLIENT_SECRET`.
+   `.env` is gitignored; confirm with `git check-ignore .env`.
+4. Pass the file explicitly, because the Compose file lives in another directory:
+
+```powershell
+docker compose --env-file .env -f infrastructure/docker/compose.yml up --build -d project-service
+```
+
+Override the callback URLs with `GITHUB_OAUTH_REDIRECT_URI` and `BITBUCKET_OAUTH_REDIRECT_URI`.
+They must match the URLs registered with each provider.
+
+### Provider notes
+
+- The in-memory credential store is cleared when the service restarts. After a restart,
+  integrations still show `active` but must be reconnected before linking a repository.
+- GitHub tokens do not expire.
+- Bitbucket access tokens last two hours and are refreshed automatically shortly before expiry.
+  Bitbucket rotates refresh tokens: each refresh returns a new one, which is saved. A refresh
+  token unused for three months expires, and the user must reconnect.
+- Bitbucket authorization codes are signed JWTs of about 1,100 characters. The callback accepts
+  codes up to 4,096 characters.
+
+### Deployment
+
+GitHub OAuth Apps and Bitbucket OAuth clients each allow one callback URL, so every environment
+needs its own app. For deployed environments, register team-owned apps (a team GitHub
+organization and the `cs3398-jawa-f26` Bitbucket workspace) with the deployed frontend's callback
+URLs. The Azure `dev-cloud` deployment does not provision the OAuth client ID and secret yet; they
+must be stored in Key Vault and passed to the Container App before the integration is used in
+the cloud.
+
 ## Health behavior
 
 - Startup and liveness use `/actuator/health/liveness`, which does not depend on PostgreSQL.
