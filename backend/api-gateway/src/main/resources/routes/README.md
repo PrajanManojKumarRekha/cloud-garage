@@ -21,8 +21,11 @@ See [Spring Boot: Merging Complex Types](https://docs.spring.io/spring-boot/refe
    sensible Compose default, following `PROJECT_SERVICE_URI` and
    `DIAGNOSIS_SERVICE_URI`. Cloud deployments can override these addresses.
 3. Keep specific routes ahead of general routes using explicit order where
-   necessary. Diagnosis health maps GET `/api/v1/diagnoses/health` to `/health`;
-   other diagnosis paths pass through unchanged.
+   necessary. Routes are evaluated in order: lower order numbers execute first.
+   Diagnosis health (order: -1) maps GET `/api/v1/diagnoses/health` to `/health`
+   without identity checks. Project-nested diagnosis routes must come before the
+   general project-service route to ensure `/api/v1/projects/{id}/diagnoses/**`
+   reaches Diagnosis Service instead of Project Service.
 4. Run the gateway tests, including Project Service routing, before merging.
 
 Do not add another imported file defining the same route list. Adding a service
