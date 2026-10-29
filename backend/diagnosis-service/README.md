@@ -442,6 +442,70 @@ estimated gain, and nothing here tests which is best, only that the plan is vali
   `validate_recommendation_list`. Ranks that name a rank outside the list are ignored here.
 - It needs exactly five recommendations.
 
+## Scoring the variants (SCRUM-101)
+
+`app/scoring` takes a locked spec and the `BenchmarkResult` runs of the four variants and returns a
+`DiagnosisResult` (`contracts/diagnosis-result.schema.json`): a disposition per variant, medians and variance,
+a weighted score, the Pareto set, and the decision (`winner`, `tie` or `noValidVariant`) with a plain-language
+explanation. **There is no model, key, network or database in it**, and the same input always gives the same
+result.
+
+```python
+from app.scoring import ScoringInputInvalid, check_runs, score_variants
+
+result = score_variants(locked, runs)                          # locked: LockedSpec; runs: BenchmarkResult dicts
+result = score_variants(locked, runs, failed_before_run={"solo": ["testsPass"]})
+check_runs(locked.spec, runs)                                  # [] when valid, else SpecProblem(path, message)
+```
+
+`score_variants` raises `SpecHashMismatch` if the spec was changed after it was locked, and
+`ScoringInputInvalid` (with `.problems`) listing everything wrong with the runs: a schema error, the same run
+twice, a run number above the spec's `runs`, a missing or extra metric, correctness checks that do not match
+the spec's gate, or a seed other than `spec seed + run number - 1` (the formula storage enforces). It never
+returns a partial result. Runs read with `get_benchmark_runs` can be passed straight in, and the result is
+shaped to pass `complete_diagnosis`; nothing here imports storage, and a test checks that.
+
+### HTTP endpoint
+
+`POST /scoring/score` (in `/docs` when `DIAGNOSIS_ENVIRONMENT` is `dev` or `dev-local`) is stateless: the
+body is `{"lockedSpec": ..., "runs": [...], "failedBeforeRun": {...}}` (the last is optional) and the response
+is the `DiagnosisResult`. `422` lists every input problem as `{"path", "message"}`, `409` means the spec was
+changed after locking, and `503` means the service cannot find the `contracts/` folder (set
+`DIAGNOSIS_CONTRACTS_DIR`; the Docker image does not include it yet).
+
+Sample inputs live in `tests/fixtures/scoring/`: a locked spec and three sets of **simulated** runs for a toy
+checkout service (`runs-winner.json`, `runs-tie.json`, `runs-broken.json`). With the service running locally:
+
+```sh
+python -c "import json; d='tests/fixtures/scoring/'; print(json.dumps({'lockedSpec': json.load(open(d+'locked-spec.json')), 'runs': json.load(open(d+'runs-winner.json'))}))" \
+  | curl -s -X POST http://localhost:8000/scoring/score -H 'Content-Type: application/json' -d @-
+```
+
+**The scoring rules are our own choice where the contract is silent, and the team has to confirm them.**
+
+1. A variant fails the gate if any ok run failed any check.
+2. Disposition order: `notBenchmarked`, `insufficientRuns` (fewer than 3 ok runs), `failedCorrectness`,
+   `violatedConstraint`, `scored`.
+3. Median, and sample variance (n - 1), across the ok runs only.
+4. Lower is better for latency and `errorRate`; higher is better for `throughput`.
+5. Score: each weighted metric's median is scaled across the scored variants (best 1, worst 0, all equal 1)
+   and combined with the weights divided by their sum.
+6. Pareto set: a scored variant is in it unless another is at least as good on every spec metric and strictly
+   better on one.
+7. **The decision uses the primary metric only.** A variant's noise is the standard deviation of that metric
+   across its ok runs. Variants within the larger of the two noises of the best (difference <= noise) tie with
+   it; otherwise the best wins. The weighted score never changes the decision.
+8. The baseline is an ordinary variant; if it wins, the explanation says no change beat it.
+9. Every ok run must carry every metric in the spec (storage accepts a subset; this is stricter).
+10. All runs share one `source`; with no runs it is `simulated`.
+
+**Not done**
+- Nothing calls this from a job yet (SCRUM-88), and real sandboxes do not exist yet, so the only runs are
+  simulated. `source` is always `simulated` until the contract gains another value.
+- Nothing records a pre-run gate failure; `failedBeforeRun` is passed in by the caller.
+- The result is returned, not stored; saving it is `complete_diagnosis` (SCRUM-31).
+- The endpoint has no authentication of its own; it relies on the gateway like the rest of the service.
+
 ## Diagnosis storage design (SCRUM-31)
 
 The [storage design](docs/data-model.md) maps diagnosis inputs, findings, results,
@@ -811,5 +875,5 @@ integration with fallback (Gemini primary, OpenAI secondary), and comprehensive 
 API keys are required at startup (DIAGNOSIS_GEMINI_API_KEY, DIAGNOSIS_OPENAI_API_KEY);
 service fails with clear error if missing. Fallback flow handles eligible errors (timeout,
 connection, rate limit, 50x) and propagates non-eligible errors (bad request, invalid
-credentials, model not found, safety refusal). There are no diagnosis endpoints yet;
-requesting `/` returns 404. Docker and gateway integration belong to SCRUM-104.
+credentials, model not found, safety refusal). The only diagnosis endpoint is the stateless
+`POST /scoring/score` (SCRUM-101); requesting `/` returns 404. Docker and gateway integration belong to SCRUM-104.
