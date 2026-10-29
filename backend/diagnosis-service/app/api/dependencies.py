@@ -67,11 +67,15 @@ async def get_project_service() -> ProjectServiceClient:
     return ProjectServiceClient(base_url=base_url, timeout=5.0)
 
 
-def get_job_runner(request: Request) -> InProcessJobRunner:
-    """The one in-process job runner for this app, built on first use (needs the database)."""
-    state = request.app.state
+def build_job_runner(application) -> InProcessJobRunner:
+    """The one in-process job runner for an app, built on first use (needs the database)."""
+    state = application.state
     if getattr(state, "job_runner", None) is None:
         state.job_runner = InProcessJobRunner(
             _get_session_factory(), state.llm_client, SimulatedBenchmarkRunner()
         )
     return state.job_runner
+
+
+def get_job_runner(request: Request) -> InProcessJobRunner:
+    return build_job_runner(request.app)

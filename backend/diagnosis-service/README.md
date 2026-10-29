@@ -232,9 +232,13 @@ is written to `draft_spec_payload`.
 - **404**: project not found or not owned. **409**: the runner refused the job; nothing is saved.
 - **401 / 503**: missing or invalid `X-User-Id` / Project Service unavailable.
 
-Not done yet: jobs left queued or retrying by a restart are not resumed at startup, the confirm
-endpoint does not exist, and nothing writes `analysis_context`. The job runner needs a configured
-database (`DIAGNOSIS_DATABASE_URL`).
+**Startup:** when `DIAGNOSIS_DATABASE_URL` is set, the service settles jobs left queued or retrying
+by a restart (`resume_jobs`) in the background, without delaying startup. A failure there is logged and
+never stops the service. Without a database setting this step is skipped, so a health-only
+deployment still starts. A job left `RUNNING` by a stopped process is not recovered (SCRUM-88 limit).
+
+Not done yet: the confirm endpoint does not exist and nothing writes `analysis_context`. The job
+runner needs a configured database (`DIAGNOSIS_DATABASE_URL`).
 
 ### GET /api/v1/projects/{projectId}/diagnoses/{diagnosisId}
 

@@ -1,5 +1,10 @@
 """FastAPI application entry point for the Diagnosis Service."""
 
+import asyncio
+import logging
+import os
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
@@ -8,7 +13,27 @@ from app.health import router as health_router
 from app.llm.factory import create_llm_client
 from app.api import problems
 from app.scoring.api import router as scoring_router
+from app.api.dependencies import build_job_runner
 from app.api.routes import router as diagnoses_router
+
+logger = logging.getLogger(__name__)
+
+
+async def _resume_jobs(application: FastAPI) -> None:
+    try:
+        await build_job_runner(application).resume_jobs()
+    except Exception:
+        logger.exception("Could not resume queued or retrying diagnosis jobs at startup")
+
+
+@asynccontextmanager
+async def _lifespan(application: FastAPI):
+    # Settle jobs left queued or retrying by a restart, without delaying startup.
+    # Skipped when no database is configured, so a health-only deployment still starts.
+    task = asyncio.create_task(_resume_jobs(application)) if os.getenv("DIAGNOSIS_DATABASE_URL") else None
+    yield
+    if task is not None and not task.done():
+        task.cancel()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -22,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
+        lifespan=_lifespan,
     )
     application.include_router(health_router)
     application.include_router(scoring_router)
