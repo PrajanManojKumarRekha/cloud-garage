@@ -79,6 +79,68 @@ describe('ProjectForm', () => {
     expect(element.classList.contains('settings')).toBe(true);
     expect(element.querySelectorAll('.help').length).toBe(3);
   });
+  it('hides Cancel in settings and keeps it in the default variant', () => {
+    const { fixture } = setup();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.cancel')).not.toBeNull();
+
+    fixture.componentRef.setInput('variant', 'settings');
+    fixture.detectChanges();
+    expect(element.querySelector('.cancel')).toBeNull();
+  });
+  it('tracks dirty state against the saved values in settings', () => {
+    const { fixture, form } = setup();
+    const saved = {
+      name: 'Existing project',
+      description: 'Existing description',
+      architectureType: 'hybrid' as const,
+    };
+    fixture.componentRef.setInput('variant', 'settings');
+    fixture.componentRef.setInput('initialValues', saved);
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    )!;
+    expect(button.disabled).toBe(true);
+
+    form.projectForm.controls.name.setValue('Changed');
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+
+    form.projectForm.controls.name.setValue('Existing project');
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+
+    form.projectForm.controls.description.setValue('Newer description');
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+
+    const updated = { ...saved, description: 'Newer description' };
+    fixture.componentRef.setInput('initialValues', updated);
+    fixture.detectChanges();
+    expect(form.projectForm.getRawValue()).toEqual(updated);
+    expect(button.disabled).toBe(true);
+  });
+  it('keeps Save disabled while saving in settings', () => {
+    const { fixture, form } = setup();
+    fixture.componentRef.setInput('variant', 'settings');
+    fixture.componentRef.setInput('initialValues', {
+      name: 'A',
+      description: 'B',
+      architectureType: 'hybrid',
+    });
+    fixture.detectChanges();
+    form.projectForm.controls.name.setValue('Changed');
+    fixture.componentRef.setInput('submitting', true);
+    fixture.componentRef.setInput('submittingLabel', 'Saving…');
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    )!;
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toContain('Saving…');
+  });
   it('accepts text at the maximum allowed lengths', () => {
     const { form, emit } = setup();
 

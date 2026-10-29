@@ -1,5 +1,6 @@
 import { RouterLink } from '@angular/router';
-import { Component, effect, inject, input, output } from '@angular/core';
+import { Component, computed, effect, inject, input, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { ArchitectureType, ProjectDraft } from '../../shared/data-access/project/project.types';
@@ -38,8 +39,28 @@ export class ProjectForm {
     });
   }
 
+  private readonly currentValue = toSignal(this.projectForm.valueChanges, {
+    initialValue: this.projectForm.getRawValue(),
+  });
+
+  // Compares trimmed current values with the saved baseline, so reverting an edit is clean again.
+  readonly unchanged = computed(() => {
+    const initial = this.initialValues();
+    const value = this.currentValue();
+    return (
+      !!initial &&
+      value.name?.trim() === initial.name.trim() &&
+      value.description?.trim() === initial.description.trim() &&
+      value.architectureType === initial.architectureType
+    );
+  });
+
+  readonly saveDisabled = computed(
+    () => this.submitting() || (this.variant() === 'settings' && this.unchanged()),
+  );
+
   submit(): void {
-    if (this.submitting()) return;
+    if (this.saveDisabled()) return;
 
     if (this.projectForm.invalid) {
       this.projectForm.markAllAsTouched();

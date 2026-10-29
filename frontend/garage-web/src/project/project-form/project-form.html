@@ -98,10 +98,10 @@
   </fieldset>
 
   <div class="form-actions">
-    @if (showCancel()) {
+    @if (showCancel() && variant() !== 'settings') {
       <a [routerLink]="cancelLink()" class="cancel">Cancel</a>
     }
-    <button type="submit" [disabled]="submitting()">
+    <button type="submit" [disabled]="saveDisabled()">
       {{ submitting() ? submittingLabel() : submitLabel() }}
     </button>
   </div>
