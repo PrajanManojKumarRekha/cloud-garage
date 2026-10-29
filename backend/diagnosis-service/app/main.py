@@ -8,6 +8,7 @@ from app.health import router as health_router
 from app.llm.factory import create_llm_client
 from app.api import problems
 from app.scoring.api import router as scoring_router
+from app.api.routes import router as diagnoses_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -24,6 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.include_router(health_router)
     application.include_router(scoring_router)
+    application.include_router(diagnoses_router)
     application.state.llm_client = create_llm_client(settings)
 
     # Register error handlers for RFC 9457 problem details
@@ -50,6 +52,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 problem = problems.not_found(str(exc.detail))
             elif exc.status_code == 409:
                 problem = problems.conflict(str(exc.detail))
+            elif exc.status_code == 503:
+                problem = problems.service_unavailable(str(exc.detail))
             else:
                 problem = problems.internal_error(str(exc.detail))
 

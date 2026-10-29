@@ -211,6 +211,49 @@ The ownership check happens for every diagnosis operation (create, read, delete,
 ### HTTP Client Performance
 
 The service uses async HTTP (`httpx.AsyncClient`) to call Project Service, keeping the event loop responsive during network I/O. Database operations (`SQLAlchemy`) run in worker threads to avoid blocking the event loop with synchronous I/O.
+
+## Diagnosis Endpoints
+
+### GET /api/v1/projects/{projectId}/diagnoses/{diagnosisId}
+
+Retrieve a single diagnosis by ID.
+
+**Request:**
+```http
+GET /api/v1/projects/proj-uuid/diagnoses/diag-uuid
+X-User-Id: owner-uuid
+```
+
+**Response (200 OK):**
+```json
+{
+  "id": "diag-uuid",
+  "project_id": "proj-uuid",
+  "owner_id": "owner-uuid",
+  "status": "SPEC_DRAFT",
+  "request_payload": {"prompt": "Make my API faster"},
+  "analysis_context": null,
+  "draft_spec_payload": null,
+  "completed_at": null,
+  "created_at": "2026-10-29T12:34:56+00:00",
+  "updated_at": "2026-10-29T12:34:56+00:00"
+}
+```
+
+**Status values:**
+- `SPEC_DRAFT`: User is reviewing the candidate spec
+- `SPEC_LOCKED`: User confirmed the spec; diagnosis is queued or running
+- `RUNNING`: Diagnosis execution is in progress
+- `COMPLETED`: Diagnosis finished successfully; result is available
+- `FAILED`: Diagnosis failed; check error details
+
+**Error responses:**
+- **401**: Missing or invalid `X-User-Id` header
+- **404**: Diagnosis not found or user doesn't own the project
+- **503**: Project Service unavailable
+
+**Ownership verification:**
+The endpoint calls Project Service to verify the user owns the project before returning the diagnosis. Both the project and diagnosis must be owned by the request user.
 Do not add `--volumes` unless you intend to delete local database data.
 
 ### Verified integration

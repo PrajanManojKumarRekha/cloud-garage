@@ -8,7 +8,18 @@ from sqlalchemy.orm import Session
 
 from app.api.identity import current_owner
 from app.api.project_service import ProjectServiceClient
-from app.storage.database import SessionLocal
+from app.storage.database import create_database_engine, create_session_factory
+
+_session_factory = None
+
+
+def _get_session_factory():
+    """Lazily initialize the session factory on first use."""
+    global _session_factory
+    if _session_factory is None:
+        engine = create_database_engine()
+        _session_factory = create_session_factory(engine)
+    return _session_factory
 
 
 async def get_db() -> Generator[Session, None, None]:
@@ -24,7 +35,8 @@ async def get_db() -> Generator[Session, None, None]:
     """
     def _create_session():
         """Create session in thread."""
-        return SessionLocal()
+        factory = _get_session_factory()
+        return factory()
 
     # Create session in worker thread (don't block event loop)
     session = await asyncio.to_thread(_create_session)
