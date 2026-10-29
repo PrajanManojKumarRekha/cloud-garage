@@ -1,0 +1,188 @@
+"""POST /scoring/score: a locked spec and its benchmark runs in, a DiagnosisResult out."""
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.config import Settings
+from app.spec.contracts import load_validator
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "scoring"
+
+
+def fixture(name: str):
+    return json.loads((FIXTURES / name).read_text())
+
+
+def body(scenario: str = "winner", **overrides) -> dict:
+    data = {"lockedSpec": fixture("locked-spec.json"), "runs": fixture(f"runs-{scenario}.json")}
+    data.update(overrides)
+    return data
+
+
+async def post(payload, environment: str = "dev"):
+    from app.main import create_app
+
+    application = create_app(Settings(environment=environment))
+    async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
+        return await client.post("/scoring/score", json=payload)
+
+
+def contract_problems(result: dict) -> list[str]:
+    return [error.message for error in load_validator("diagnosis-result.schema.json").iter_errors(result)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scenario, decision", [
+    ("winner", {"result": "winner", "variantIds": ["sandboxA"]}),
+    ("tie", {"result": "tie", "variantIds": ["sandboxA", "solo"]}),
+    ("broken", {"result": "winner", "variantIds": ["sandboxA"]}),
+])
+async def test_scores_each_sample_scenario(scenario, decision):
+    response = await post(body(scenario))
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["decision"] == decision
+    assert contract_problems(result) == []
+    assert result["specHash"] == fixture("locked-spec.json")["specHash"]
+
+
+@pytest.mark.asyncio
+async def test_broken_sample_fails_sandbox_b_on_its_tests():
+    result = (await post(body("broken"))).json()
+
+    sandbox_b = next(s for s in result["variants"] if s["variantId"] == "sandboxB")
+    assert sandbox_b == {"variantId": "sandboxB", "disposition": "failedCorrectness", "runCount": 3,
+                         "failedChecks": ["testsPass"]}
+
+
+@pytest.mark.asyncio
+async def test_pre_run_gate_failures_are_accepted():
+    runs = [run for run in fixture("runs-winner.json") if run["variantId"] != "solo"]
+
+    response = await post(body(runs=runs, failedBeforeRun={"solo": ["testsPass"]}))
+
+    assert response.status_code == 200
+    solo = next(s for s in response.json()["variants"] if s["variantId"] == "solo")
+    assert solo["disposition"] == "notBenchmarked"
+
+
+@pytest.mark.asyncio
+async def test_invalid_runs_list_every_problem():
+    runs = fixture("runs-winner.json")
+    runs.append(copy.deepcopy(runs[4]))
+    del runs[0]["metrics"]["throughput"]
+
+    response = await post(body(runs=runs))
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": {
+        "message": "The benchmark runs cannot be scored.",
+        "problems": [
+            {"path": "runs[0].metrics", "message": "metric 'throughput' is missing"},
+            {"path": "runs[12]", "message": "run 2 of sandboxA appears more than once"},
+        ],
+    }}
+
+
+@pytest.mark.asyncio
+async def test_bad_pre_run_failures_are_422():
+    response = await post(body(failedBeforeRun={"nightly": ["testsPass"]}))
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["problems"] == [
+        {"path": "failed_before_run.nightly", "message": "'nightly' is not a variant"}]
+
+
+@pytest.mark.asyncio
+async def test_a_spec_changed_after_locking_is_409():
+    locked = fixture("locked-spec.json")
+    locked["spec"]["runs"] = 5
+
+    response = await post(body(lockedSpec=locked))
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": {
+        "message": "The locked spec does not match its specHash; it was changed after it was locked."}}
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_locked_spec_is_422_with_its_problems():
+    locked = fixture("locked-spec.json")
+    del locked["specHash"]
+    locked["spec"]["runs"] = 9
+
+    response = await post(body(lockedSpec=locked))
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": {
+        "message": "The locked spec is not valid.",
+        "problems": [
+            {"path": "lockedSpec.spec.runs", "message": "must be at most 5 (got 9)"},
+            {"path": "lockedSpec.specHash", "message": "'specHash' is a required property"},
+        ],
+    }}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("payload", [
+    {"runs": []},
+    {"lockedSpec": {}, "runs": "none"},
+    [],
+])
+async def test_a_malformed_body_is_422(payload):
+    response = await post(payload)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_field_in_an_otherwise_valid_body_is_422():
+    response = await post(body(winner="sandboxA"))
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "winner"]
+
+
+@pytest.mark.asyncio
+async def test_missing_contracts_folder_is_503(monkeypatch, tmp_path):
+    monkeypatch.setenv("DIAGNOSIS_CONTRACTS_DIR", str(tmp_path / "nowhere"))
+
+    response = await post(body())
+
+    assert response.status_code == 503
+    assert "contracts" in response.json()["detail"]["message"].lower()
+
+
+@pytest.mark.asyncio
+async def test_the_endpoint_is_in_the_dev_api_docs():
+    from app.main import create_app
+
+    application = create_app(Settings(environment="dev"))
+    async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
+        spec = (await client.get("/openapi.json")).json()
+
+    assert "post" in spec["paths"]["/scoring/score"]
+
+
+@pytest.mark.asyncio
+async def test_the_endpoint_works_in_prod_too():
+    assert (await post(body(), environment="prod")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_same_request_gives_the_same_result():
+    assert (await post(body())).json() == (await post(body())).json()
+
+
+def test_sample_fixtures_are_valid_inputs():
+    from app.scoring.runs import check_runs
+
+    locked = fixture("locked-spec.json")
+    assert list(load_validator("locked-benchmark-spec.schema.json").iter_errors(locked)) == []
+    for scenario in ("winner", "tie", "broken"):
+        assert check_runs(locked["spec"], fixture(f"runs-{scenario}.json")) == []

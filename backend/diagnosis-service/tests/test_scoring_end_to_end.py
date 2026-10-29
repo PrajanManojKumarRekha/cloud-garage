@@ -183,20 +183,43 @@ def test_tie_case_is_a_tie():
     assert result["decision"] == {"result": "tie", "variantIds": ["sandboxA", "solo"]}
 
 
-FORBIDDEN = ("app.storage", "app.llm.providers", "app.llm.factory", "app.llm.fallback",
-             "fastapi", "sqlalchemy", "alembic", "google.generativeai", "openai")
+NO_STORAGE_OR_PROVIDERS = ("app.storage", "app.llm.providers", "app.llm.factory", "app.llm.fallback",
+                           "sqlalchemy", "alembic", "google.generativeai", "openai")
+HTTP_ADAPTER = "api"
 
 
-def test_scoring_does_not_pull_in_storage_providers_or_fastapi():
-    """CI boundary check: the scoring folder only leans on app.spec, app.variants and the standard library."""
+def loaded_after_importing(modules: list[str]) -> list[str]:
+    """Import the given app.scoring modules in a fresh process and return every module it loaded."""
     code = (
-        "import importlib, pkgutil, sys, app.scoring\n"
-        "for module in pkgutil.iter_modules(app.scoring.__path__):\n"
-        "    importlib.import_module('app.scoring.' + module.name)\n"
-        f"bad = sorted(m for m in sys.modules if m.startswith({FORBIDDEN!r}))\n"
-        "print(','.join(bad))\n"
+        "import importlib, sys\n"
+        f"for name in {modules!r}:\n"
+        "    importlib.import_module('app.scoring.' + name)\n"
+        "print('\\n'.join(sys.modules))\n"
     )
     done = subprocess.run([sys.executable, "-c", code], cwd=SERVICE_DIR, capture_output=True, text=True, timeout=60)
-
     assert done.returncode == 0, done.stderr
-    assert done.stdout.strip() == ""
+    return done.stdout.split()
+
+
+def scoring_modules() -> list[str]:
+    import pkgutil
+
+    import app.scoring
+
+    return [module.name for module in pkgutil.iter_modules(app.scoring.__path__)]
+
+
+def test_scoring_logic_does_not_pull_in_web_storage_or_providers():
+    """CI boundary check: everything except the HTTP adapter is plain Python on top of app.spec."""
+    core = [name for name in scoring_modules() if name != HTTP_ADAPTER]
+
+    loaded = loaded_after_importing(core)
+
+    assert core and HTTP_ADAPTER not in core
+    assert [m for m in loaded if m.startswith((*NO_STORAGE_OR_PROVIDERS, "fastapi", "app.scoring.api"))] == []
+
+
+def test_the_http_adapter_does_not_pull_in_storage_or_providers():
+    loaded = loaded_after_importing([HTTP_ADAPTER])
+
+    assert [m for m in loaded if m.startswith(NO_STORAGE_OR_PROVIDERS)] == []
