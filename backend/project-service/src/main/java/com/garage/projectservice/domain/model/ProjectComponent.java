@@ -72,9 +72,11 @@ public class ProjectComponent {
     updatedAt = Instant.now();
   }
 
-  public void update(String name, String description, String technology, String sourcePath) {
+  public void update(
+      String name, String description, String componentType, String technology, String sourcePath) {
     this.name = name;
     this.description = description;
+    this.componentType = componentType;
     this.technology = technology;
     this.sourcePath = sourcePath;
   }
