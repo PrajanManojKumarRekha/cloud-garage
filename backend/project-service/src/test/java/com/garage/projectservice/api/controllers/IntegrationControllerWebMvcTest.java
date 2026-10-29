@@ -126,6 +126,21 @@ class IntegrationControllerWebMvcTest {
   }
 
   @Test
+  void acceptsALongBitbucketStyleCode() {
+    given(completeIntegrationService.complete(any(), any(), any(), any()))
+        .willReturn(
+            new IntegrationResponse(INTEGRATION_ID, "source_control", "bitbucket", null, "active"));
+
+    assertThat(
+            mvc.post()
+                .uri(BASE + "/{provider}/callback", PROJECT_ID, "bitbucket")
+                .header("X-User-Id", OWNER_ID.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"%s\",\"state\":\"xyz\"}".formatted("a".repeat(1100))))
+        .hasStatusOk();
+  }
+
+  @Test
   void linksARepository() {
     given(linkRepositoryService.link(eq(PROJECT_ID), eq(OWNER_ID), eq("github"), any()))
         .willReturn(
