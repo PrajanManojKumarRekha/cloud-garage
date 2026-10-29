@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError, OperationalError
 
+from app.jobs.context import InvalidContext
 from app.llm.fallback import LlmServiceUnavailable
 from app.recommendations import RecommendationsFailed
 from app.scoring import ScoringInputInvalid
@@ -133,6 +134,8 @@ _FAILURES: list[tuple[tuple[type[BaseException], ...], Failure]] = [
     ((VariantPlanFailed,),
      Failure("no_variant_plan", "The recommendations could not be split into sandbox variants.", False)),
     ((ScoringInputInvalid,), Failure("scoring_input_invalid", "The benchmark results could not be scored.", False)),
+    ((InvalidContext,),
+     Failure("bad_context", "The diagnosis is missing its goal or project context, or they are malformed.", False)),
     ((SpecHashMismatch, BenchmarkStorageError, RecommendationStorageError, InvalidRecommendations,
       VariantStorageError, ResultStorageError, IntegrityError),
      Failure("storage_rejected", "Storage refused part of the diagnosis.", False)),
