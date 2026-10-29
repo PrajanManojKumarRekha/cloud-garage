@@ -254,6 +254,19 @@ X-User-Id: owner-uuid
 
 **Ownership verification:**
 The endpoint calls Project Service to verify the user owns the project before returning the diagnosis. Both the project and diagnosis must be owned by the request user.
+
+### GET /api/v1/projects/{projectId}/diagnoses/{diagnosisId}/result
+
+Return the saved final result (the existing DiagnosisResult contract, including its
+simulated/synthetic-workload labels) of a `COMPLETED` diagnosis.
+
+- **200**: the stored result, re-checked against its contract on every read.
+- **404**: project or diagnosis not found, or not owned by the caller.
+- **409**: the diagnosis exists but is not `COMPLETED`; `detail` names its current status.
+- **500**: the diagnosis is `COMPLETED` but its stored result is missing or fails its checks. The message is generic; stored details are not returned.
+- **401 / 503**: missing or invalid `X-User-Id` / Project Service unavailable.
+
+The read validates against the schemas in `contracts/`, which the Docker image does not copy yet (see the spec compiler notes), so this endpoint would return 500 in the container until that is fixed.
 Do not add `--volumes` unless you intend to delete local database data.
 
 ### Verified integration

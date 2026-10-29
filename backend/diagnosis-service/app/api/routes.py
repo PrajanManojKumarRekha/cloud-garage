@@ -12,6 +12,7 @@ from app.api.identity import current_owner
 from app.api.schemas import CreateDiagnosisRequest, DiagnosisResponse
 from app.api.project_service import ServiceUnavailableException
 from app.storage.models import Diagnosis
+from app.storage.results import ResultStorageError, get_diagnosis_result
 
 router = APIRouter(prefix="/api/v1/projects", tags=["diagnoses"])
 
@@ -127,3 +128,58 @@ async def get_diagnosis(
         raise HTTPException(status_code=404, detail="Diagnosis not found")
 
     return DiagnosisResponse.model_validate(diagnosis)
+
+
+@router.get("/{project_id}/diagnoses/{diagnosis_id}/result")
+async def get_diagnosis_result_endpoint(
+    project_id: str,
+    diagnosis_id: str,
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+):
+    """Return the saved final result of a COMPLETED diagnosis.
+
+    404 if the project or diagnosis is not found or not owned, 409 (with the
+    current status) if the diagnosis is not COMPLETED yet, 503 if Project Service
+    is unavailable.
+    """
+    try:
+        project = await project_service.get_project(project_id, owner_id)
+    except ServiceUnavailableException:
+        raise HTTPException(status_code=503, detail="Project Service unavailable")
+
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    def _load_result():
+        diagnosis = db.query(Diagnosis).filter(
+            Diagnosis.id == UUID(diagnosis_id),
+            Diagnosis.project_id == UUID(project_id),
+            Diagnosis.owner_id == UUID(owner_id),
+        ).first()
+        if diagnosis is None:
+            return None, None
+        if diagnosis.status != "COMPLETED":
+            return diagnosis.status, None
+        return diagnosis.status, get_diagnosis_result(db, diagnosis.id)
+
+    try:
+        status, result = await asyncio.to_thread(_load_result)
+    except ResultStorageError:
+        # Stored data disagrees with its own rules: a server problem, not a bad request.
+        raise HTTPException(status_code=500, detail="Stored result could not be read")
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+
+    if status is None:
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+    if status != "COMPLETED":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Result not available: diagnosis status is {status}",
+        )
+    if result is None:
+        raise HTTPException(status_code=500, detail="Stored result could not be read")
+
+    return result
