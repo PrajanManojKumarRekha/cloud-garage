@@ -1,0 +1,41 @@
+:host {
+  display: block;
+}
+
+.settings-header {
+  margin-bottom: 1.5rem;
+}
+
+h1 {
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.settings-header p {
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin: 0.45rem 0 0;
+}
+
+.placeholder {
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: 0.65rem;
+  max-width: 40rem;
+  padding: 1.25rem;
+}
+
+h2 {
+  font-size: 0.95rem;
+  margin: 0 0 0.45rem;
+}
+
+.placeholder p {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  margin: 0;
+}

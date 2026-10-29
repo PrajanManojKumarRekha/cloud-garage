@@ -54,6 +54,25 @@ export const PROJECT_WORKSPACE_ROUTES: Routes = [
           import('./project-settings/project-settings').then(
             (component) => component.ProjectSettingsPage,
           ),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            title: 'General settings | Garage',
+            loadComponent: () =>
+              import('./project-settings/project-settings-general').then(
+                (component) => component.ProjectSettingsGeneralPage,
+              ),
+          },
+          {
+            path: 'integrations',
+            title: 'Integrations | Garage',
+            loadComponent: () =>
+              import('./project-settings/repository-integrations').then(
+                (component) => component.RepositoryIntegrationsPage,
+              ),
+          },
+        ],
       },
       {
         path: '',

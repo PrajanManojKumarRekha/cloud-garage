@@ -1,10 +1,9 @@
 import { Component } from '@angular/core';
-
-import { PageHeader } from '../../shared/components/ui/page-header/page-header';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-project-settings-page',
-  imports: [PageHeader],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './project-settings.html',
   styleUrl: './project-settings.scss',
 })
