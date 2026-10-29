@@ -3,8 +3,10 @@ package com.garage.projectservice.api;
 import com.garage.projectservice.shared.exceptions.ComponentInUseException;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.DatabaseTableNotFoundException;
+import com.garage.projectservice.shared.exceptions.IntegrationNotFoundException;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
+import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
 import com.garage.projectservice.shared.exceptions.RepositoryInUseException;
 import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
 import java.net.URI;
@@ -61,6 +63,20 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(InvalidRequestException.class)
   ResponseEntity<ProblemDetail> handleInvalidRequest(InvalidRequestException exception) {
     return response(HttpStatus.BAD_REQUEST, "Invalid request", exception.getMessage());
+  }
+
+  @ExceptionHandler(IntegrationNotFoundException.class)
+  ResponseEntity<ProblemDetail> handleIntegrationNotFound(IntegrationNotFoundException exception) {
+    return response(HttpStatus.NOT_FOUND, "Integration not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(ProviderCommunicationException.class)
+  ResponseEntity<ProblemDetail> handleProviderFailure(ProviderCommunicationException exception) {
+    log.warn("Repository provider call failed: {}", exception.getMessage());
+    return response(
+        HttpStatus.BAD_GATEWAY,
+        "Provider unavailable",
+        "The repository provider could not be reached");
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
