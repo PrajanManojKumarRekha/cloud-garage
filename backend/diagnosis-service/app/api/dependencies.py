@@ -4,10 +4,12 @@ import asyncio
 import os
 from typing import Generator
 
+from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.api.identity import current_owner
 from app.api.project_service import ProjectServiceClient
+from app.jobs import InProcessJobRunner, SimulatedBenchmarkRunner
 from app.storage.database import create_database_engine, create_session_factory
 
 _session_factory = None
@@ -63,3 +65,13 @@ async def get_project_service() -> ProjectServiceClient:
         "http://project-service:8080"
     )
     return ProjectServiceClient(base_url=base_url, timeout=5.0)
+
+
+def get_job_runner(request: Request) -> InProcessJobRunner:
+    """The one in-process job runner for this app, built on first use (needs the database)."""
+    state = request.app.state
+    if getattr(state, "job_runner", None) is None:
+        state.job_runner = InProcessJobRunner(
+            _get_session_factory(), state.llm_client, SimulatedBenchmarkRunner()
+        )
+    return state.job_runner

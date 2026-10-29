@@ -4,13 +4,14 @@ import asyncio
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db, get_project_service
+from app.api.dependencies import get_db, get_job_runner, get_project_service
 from app.api.identity import current_owner
 from app.api.schemas import CreateDiagnosisRequest, DiagnosisResponse
 from app.api.project_service import ServiceUnavailableException
+from app.jobs import JobRefused
 from app.storage.models import Diagnosis
 from app.storage.results import ResultStorageError, get_diagnosis_result
 
@@ -21,13 +22,16 @@ router = APIRouter(prefix="/api/v1/projects", tags=["diagnoses"])
 async def create_diagnosis(
     project_id: str,
     request: CreateDiagnosisRequest,
+    background_tasks: BackgroundTasks,
     owner_id: str = Depends(current_owner),
     db: Session = Depends(get_db),
     project_service=Depends(get_project_service),
+    runner=Depends(get_job_runner),
 ):
-    """Create a new diagnosis in SPEC_DRAFT status.
+    """Create a new diagnosis in SPEC_DRAFT status and start the job that drafts its spec.
 
-    Verifies the user owns the project before creating the diagnosis.
+    Verifies the user owns the project first. The diagnosis and its queued job are saved in
+    one transaction; the job starts in the background only after that commit succeeds.
 
     Args:
         project_id: Project UUID
@@ -40,7 +44,7 @@ async def create_diagnosis(
         DiagnosisResponse with new diagnosis data (status SPEC_DRAFT)
 
     Raises:
-        HTTPException: 400 if validation fails, 404 if not owned, 503 if Project Service unavailable
+        HTTPException: 404 if not owned, 409 if the runner refuses a job, 503 if Project Service unavailable
     """
     # 1. Verify project ownership via internal Project Service call
     try:
@@ -64,15 +68,24 @@ async def create_diagnosis(
             updated_at=now,
         )
         db.add(diagnosis)
+        db.flush()
+        try:
+            message = runner.enqueue(db, diagnosis.id)
+        except JobRefused:
+            db.rollback()
+            raise
         db.commit()
         db.refresh(diagnosis)
-        return diagnosis
+        return diagnosis, message
 
     try:
-        diagnosis = await asyncio.to_thread(_create_diagnosis)
+        diagnosis, message = await asyncio.to_thread(_create_diagnosis)
+    except JobRefused as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except (ValueError, TypeError) as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+    background_tasks.add_task(runner.run_until_settled, message.job_id)
     return DiagnosisResponse.model_validate(diagnosis)
 
 

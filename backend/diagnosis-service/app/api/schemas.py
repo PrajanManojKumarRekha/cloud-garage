@@ -5,16 +5,21 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from app.spec.prompting import MAX_GOAL_CHARS
+
 
 class CreateDiagnosisRequest(BaseModel):
-    """Request body for creating a new diagnosis."""
+    """Request body for creating a new diagnosis; the job reads request_payload["goal"]."""
     request_payload: dict
 
     @field_validator("request_payload")
     @classmethod
     def request_payload_not_empty(cls, v: dict) -> dict:
-        if not v:
-            raise ValueError("request_payload must not be empty")
+        goal = v.get("goal")
+        if not isinstance(goal, str) or not goal.strip():
+            raise ValueError("request_payload.goal must be a non-empty string")
+        if len(goal) > MAX_GOAL_CHARS:
+            raise ValueError(f"request_payload.goal must be at most {MAX_GOAL_CHARS} characters")
         return v
 
 

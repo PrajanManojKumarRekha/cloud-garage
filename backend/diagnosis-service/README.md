@@ -214,6 +214,28 @@ The service uses async HTTP (`httpx.AsyncClient`) to call Project Service, keepi
 
 ## Diagnosis Endpoints
 
+### POST /api/v1/projects/{projectId}/diagnoses
+
+Create a diagnosis in `SPEC_DRAFT` and queue the job that drafts its benchmark spec.
+
+**Request body:** `{"request_payload": {"goal": "Make my checkout API faster"}}`.
+`goal` is required: a non-empty string of at most 2000 characters (the spec compiler's limit).
+Other `request_payload` fields are stored unchanged.
+
+**What happens:** after the ownership check, the diagnosis and its queued job are saved in one
+transaction (`InProcessJobRunner.enqueue`). Only after that commit succeeds does the draft job
+start in the background (`run_until_settled`). The diagnosis stays `SPEC_DRAFT` while the draft
+is written to `draft_spec_payload`.
+
+- **201**: the new diagnosis (`status` `SPEC_DRAFT`, `draft_spec_payload` empty until the job finishes).
+- **422**: `request_payload.goal` is missing, blank, not a string, or too long. Nothing is saved.
+- **404**: project not found or not owned. **409**: the runner refused the job; nothing is saved.
+- **401 / 503**: missing or invalid `X-User-Id` / Project Service unavailable.
+
+Not done yet: jobs left queued or retrying by a restart are not resumed at startup, the confirm
+endpoint does not exist, and nothing writes `analysis_context`. The job runner needs a configured
+database (`DIAGNOSIS_DATABASE_URL`).
+
 ### GET /api/v1/projects/{projectId}/diagnoses/{diagnosisId}
 
 Retrieve a single diagnosis by ID.
