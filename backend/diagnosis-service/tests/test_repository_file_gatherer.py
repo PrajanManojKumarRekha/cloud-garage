@@ -541,3 +541,46 @@ async def test_repository_names_in_warnings_are_made_safe():
 
     assert "<" not in result.warnings[0] and '""' not in result.warnings[0]
     assert "script x /script" in result.warnings[0]
+
+
+# --- which files were read (paths only, kept after the code is removed) ---
+
+
+@pytest.mark.asyncio
+async def test_it_reports_the_paths_of_the_files_it_returns_per_repository():
+    source = FakeSource({"r1": src("a.py", "b.py")})
+
+    result = await gather(context([repo("r1")]), source)
+
+    assert result.files_read == [{"repositoryId": "r1", "paths": ["src/a.py", "src/b.py"]}]
+
+
+@pytest.mark.asyncio
+async def test_paths_are_the_repository_paths_even_when_the_returned_ones_carry_a_prefix():
+    source = FakeSource({"id-a": src("a.py"), "id-b": src("b.py")})
+
+    result = await gather(context([repo("id-a", "web"), repo("id-b", "api")]), source)
+
+    assert paths(result) == ["id-a/src/a.py", "id-b/src/b.py"]
+    assert result.files_read == [
+        {"repositoryId": "id-a", "paths": ["src/a.py"]}, {"repositoryId": "id-b", "paths": ["src/b.py"]},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_files_that_were_dropped_are_not_reported_as_read():
+    source = FakeSource({"r1": {"src/real.py": text(), "src/blank.py": "   \n"}})
+
+    result = await gather(context([repo("r1")]), source)
+
+    assert paths(result) == ["src/real.py"]
+    assert result.files_read == [{"repositoryId": "r1", "paths": ["src/real.py"]}]
+
+
+@pytest.mark.asyncio
+async def test_nothing_read_means_nothing_reported():
+    source = FakeSource({"r1": {}}, errors={("list", "r1"): NOT_FOUND})
+
+    result = await gather(context([repo("r1")]), source)
+
+    assert result.files == [] and result.files_read == []

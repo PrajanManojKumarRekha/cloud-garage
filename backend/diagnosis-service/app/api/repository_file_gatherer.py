@@ -10,7 +10,7 @@ No HTTP here. The source is an interface; the Project Service client implements 
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from time import monotonic
 from typing import Awaitable, Callable, Protocol, TypeVar
 
@@ -79,6 +79,7 @@ class FetchBudget:
 class GatheredFiles:
     files: list[dict]  # [{"path", "content"}], ready for analysis_context.files
     warnings: list[str]
+    files_read: list[dict] = field(default_factory=list)  # [{"repositoryId", "paths"}], paths only, kept for good
 
 
 class _OutOfTime(Exception):
@@ -193,15 +194,21 @@ async def gather_repository_files(
 ) -> GatheredFiles:
     candidates: list[dict] = []
     warnings: list[str] = []
+    origins: dict[str, tuple[str, str]] = {}  # path as returned -> (repository id, path in the repository)
     try:
-        await _gather(context, source, project_id, owner_id, budget, candidates, warnings)
+        await _gather(context, source, project_id, owner_id, budget, candidates, warnings, origins)
     except Exception:  # file reading must never break a diagnosis
         logger.exception("Reading repository files failed unexpectedly")
         warnings.append("Repository files could not be read, so the analysis uses project details only.")
     files = select_files(candidates, [])
     if not files and not warnings:
         warnings.append("No readable source files were found, so the analysis uses project details only.")
-    return GatheredFiles(files=files, warnings=list(dict.fromkeys(warnings)))
+    read: dict[str, list[str]] = {}
+    for item in files:
+        repository_id, path = origins[item["path"]]
+        read.setdefault(repository_id, []).append(path)
+    files_read = [{"repositoryId": repository_id, "paths": paths} for repository_id, paths in read.items()]
+    return GatheredFiles(files=files, warnings=list(dict.fromkeys(warnings)), files_read=files_read)
 
 
 async def _gather(
@@ -212,6 +219,7 @@ async def _gather(
     budget: FetchBudget,
     candidates: list[dict],
     warnings: list[str],
+    origins: dict[str, tuple[str, str]],
 ) -> None:
     context = context if isinstance(context, dict) else {}
     repositories = _repositories_to_read(context, budget, warnings)
@@ -263,6 +271,7 @@ async def _gather(
                         redacted_files += 1 if redactions else 0
                         prefix = f"{_clean(repository['id'], 64)}/" if prefix_with_id else ""
                         candidates.append({"path": prefix + path, "content": text})
+                        origins.setdefault(prefix + path, (repository["id"], path))
             except FileSourceError as error:
                 warnings.append(_WARNINGS.get(error.kind, _WARNINGS[UNAVAILABLE]).format(name=name))
                 if error.kind in _STOP_ALL:

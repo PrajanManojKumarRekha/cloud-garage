@@ -308,19 +308,25 @@ Confirm the drafted spec: save the project context, lock the spec and start the 
    (`draft_spec_payload` not null). Otherwise **404** or **409**, before any call to Project Service.
 2. The project context comes from Project Service `GET /api/v1/projects/{id}/context`, which also checks
    that the caller owns the project (**404** if not, **503** if Project Service is unavailable).
-3. The answer is stored as `analysis_context` = `{"files": [], "project": <the Project Service answer, unchanged>}`,
+3. The answer is packaged as `analysis_context` = `{"files": [], "project": <the Project Service answer, unchanged>}`,
    the shape the job reads. A project with no components, or more than 50, or an answer in an unexpected form,
    gets **422** with a message saying what to fix; nothing is locked.
-4. In one transaction the diagnosis row is locked and checked again, `analysis_context` is saved and
+4. The repository code the analysis needs is read through Project Service (see *Repository files* below,
+   at most 40 files and 20 seconds, so this step can make the call slower). It never fails the confirm: what
+   cannot be read becomes a `warnings` entry. `files`, `filesRead` (repository id and paths) and `warnings`
+   are added to `analysis_context`.
+5. In one transaction the diagnosis row is locked and checked again, `analysis_context` is saved and
    `confirm_spec` locks the spec (`SPEC_LOCKED`) and queues the run job. A refused job (for example an
    active one) is **409** and nothing is saved.
-5. Only after the commit succeeds, the experiment starts in the background.
+6. Only after the commit succeeds, the experiment starts in the background, and when it ends (or fails)
+   the stored file contents are removed.
 
-**200**: the diagnosis with `status` `SPEC_LOCKED` and `job.status` `QUEUED`. Poll the single-diagnosis
-`GET` for progress. `analysis_context` is stored for the job to read and is **not** part of any response.
+**200**: the diagnosis with `status` `SPEC_LOCKED`, `job.status` `QUEUED` and `warnings`. Poll the
+single-diagnosis `GET` for progress. `analysis_context` is stored for the job to read and is **not** part of
+any response.
 
-Confirming twice returns 409. The database connection is released before the Project Service call.
-Not done: `analysis_context.files` is always empty, and an invalid stored draft (not expected, since the
+Confirming twice returns 409. The database connection is released before the Project Service calls.
+Not done: an invalid stored draft (not expected, since the
 compiler checks it) would surface as a server error.
 
 ### GET /api/v1/projects/{projectId}/diagnoses/{diagnosisId}
@@ -350,9 +356,16 @@ X-User-Id: owner-uuid
     "error_code": null,
     "error_message": null,
     "next_retry_at": null
-  }
+  },
+  "warnings": []
 }
 ```
+
+**`warnings`** is a list of plain sentences about repository files that could not be used, saved when the
+spec was confirmed (for example a repository that needs reconnecting, a hit file or time limit, or "Only the
+project setup files of "app" were read because none of its components has a source folder"). It is `[]`
+before confirm-spec and when everything was read. It is returned by the single-diagnosis `GET` and by
+`confirm-spec`, not by the list. Show it next to the diagnosis; the diagnosis itself still runs.
 
 **`job`** is the diagnosis's latest background job, or `null` if it has none. `job.status` is a job
 state (`QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, `FAILED`), separate from the diagnosis `status`.
@@ -409,8 +422,8 @@ run were not verified.
 
 ## Repository files (SCRUM-32)
 
-`app/api/repository_file_gatherer.py` collects the source files a diagnosis can read. It is not wired
-into `confirm-spec` yet: nothing calls it, and `analysis_context.files` stays empty until it is.
+`app/api/repository_file_gatherer.py` collects the source files a diagnosis can read. `confirm-spec` calls
+it once, before the diagnosis is locked, and stores the result in `analysis_context`.
 
 `gather_repository_files(context, source, project_id, owner_id, budget)` takes the Project Service
 `/context` answer and a *file source* (an object with `list_files` and `read_files`; the Project

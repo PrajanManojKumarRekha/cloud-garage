@@ -302,3 +302,48 @@ def test_get_diagnosis_wrong_project_ownership(client, app, owner_id, project_id
 
     assert response.status_code == 404
     assert "Diagnosis not found" in response.json()["detail"]
+
+
+def test_get_diagnosis_returns_the_stored_warnings_but_never_the_stored_code(
+    client, app, owner_id, project_id, diagnosis_id, sample_diagnosis
+):
+    sample_diagnosis.analysis_context = {
+        "files": [{"path": "src/app.py", "content": "SECRET BODY OF THE CODE"}],
+        "filesRead": [{"repositoryId": "r1", "paths": ["src/app.py"]}],
+        "warnings": ["First warning.", "Second warning."],
+        "project": {"project": {"name": "shop"}},
+    }
+    mock_service = AsyncMock()
+    mock_service.get_project = AsyncMock(return_value={"id": project_id})
+    app.dependency_overrides[get_project_service] = lambda: mock_service
+    wire_db = make_db(sample_diagnosis)
+
+    async def mock_get_db():
+        yield wire_db
+
+    app.dependency_overrides[get_db] = mock_get_db
+
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
+
+    assert response.status_code == 200
+    assert response.json()["warnings"] == ["First warning.", "Second warning."]
+    assert "SECRET BODY" not in response.text
+    assert "analysis_context" not in response.json() and "filesRead" not in response.json()
+
+
+def test_get_diagnosis_without_stored_warnings_returns_an_empty_list(
+    client, app, owner_id, project_id, diagnosis_id, sample_diagnosis
+):
+    mock_service = AsyncMock()
+    mock_service.get_project = AsyncMock(return_value={"id": project_id})
+    app.dependency_overrides[get_project_service] = lambda: mock_service
+    wire_db = make_db(sample_diagnosis)
+
+    async def mock_get_db():
+        yield wire_db
+
+    app.dependency_overrides[get_db] = mock_get_db
+
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
+
+    assert response.json()["warnings"] == []
