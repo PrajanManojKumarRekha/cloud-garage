@@ -424,6 +424,21 @@ Service client will implement it) and returns `files` (`[{path, content}]`) plus
   never requested. Reads go in batches of at most 20 paths.
 - **Budgets (`FetchBudget`):** at most 40 files, 20 seconds and 3 repositories per diagnosis, shared
   across all requests. A call that hangs is cut off when the time runs out.
+- **The real source:** `ProjectServiceClient.list_files` and `read_files` call Project Service
+  `/internal/v1/projects/{p}/repositories/{r}/files` and `.../files/content?path=...` with the caller's
+  `X-User-Id` and the shared `X-Internal-Secret`. File calls are not retried (the shared time budget
+  already bounds them) and wait at most 25 seconds. Their answers become these outcomes:
+
+  | Project Service answers | Outcome |
+  |---|---|
+  | 200 | the files (a malformed body counts as *unavailable*) |
+  | 401, or 503 titled "Internal access refused" | not configured (secret missing or wrong) |
+  | 404 | repository not found |
+  | 409 | no working credential: reconnect the repository |
+  | 502 | the hosting provider failed |
+  | other 4xx, including 400 | could not be read, said neutrally (a 400 can mean a rejected token) |
+  | other 5xx, timeout, connection error | unavailable |
+
 - **Several repositories:** paths are prefixed with the repository id (not its name, which can repeat)
   so they cannot clash.
 - **Failures:** a repository with no working credential, a missing repository, a provider (GitHub or
@@ -463,6 +478,15 @@ In `dev-local` (or legacy `dev`), FastAPI exposes `/docs`, `/redoc`, and `/opena
 three routes are disabled. This setting does not add authentication or change
 diagnosis behavior. Invalid settings cause a validation error and prevent startup.
 Unrecognized environment variable names do not override these settings.
+
+### Project Service settings
+
+These two are plain names, without the `DIAGNOSIS_` prefix, and are read when a request needs them.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PROJECT_SERVICE_URI` | `http://project-service:8080` | Where Project Service is reached inside the network |
+| `INTERNAL_API_SECRET` | unset | Shared secret sent as `X-Internal-Secret` on Project Service `/internal` calls (repository files). Set the **same** value on Project Service. Generate one with `openssl rand -hex 32`; never commit it. Unset means repository files are not read and the diagnosis gets a warning. |
 
 ### LLM provider settings (required)
 

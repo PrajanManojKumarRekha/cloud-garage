@@ -64,7 +64,9 @@ async def get_project_service() -> ProjectServiceClient:
         "PROJECT_SERVICE_URI",
         "http://project-service:8080"
     )
-    return ProjectServiceClient(base_url=base_url, timeout=5.0)
+    return ProjectServiceClient(
+        base_url=base_url, timeout=5.0, internal_secret=os.getenv("INTERNAL_API_SECRET")
+    )
 
 
 def build_job_runner(application) -> InProcessJobRunner:
