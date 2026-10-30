@@ -34,7 +34,7 @@ def recommendation_list():
         "bottleneck": {"type": "database", "componentId": COMPONENT},
         "rationale": "Queries are slow", "proposedChange": "Add an index",
         "strategy": "indexing", "expectedGain": {"metric": "latencyP95", "estimatedImprovementPercent": 10},
-        "synergiesWith": [], "conflictsWith": [],
+        "synergiesWith": [], "conflictsWith": [], "evidence": [],
     } for rank in range(1, 6)]}
 
 

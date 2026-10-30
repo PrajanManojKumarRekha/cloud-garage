@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://garage.local/contracts/recommendation.schema.json",
   "title": "Recommendation",
-  "description": "One fix for one bottleneck, as returned by the LLM. Identified by `rank` (1 to 5), which is unique within a list; there are no ids. Rules that need other data are enforced by the parser, not this schema: componentId must exist in the project, and synergiesWith/conflictsWith must not contain the recommendation's own rank or overlap each other.",
+  "description": "One fix for one bottleneck, as returned by the LLM. Identified by `rank` (1 to 5), which is unique within a list; there are no ids. Rules that need other data are enforced by the parser, not this schema: componentId must exist in the project, synergiesWith/conflictsWith must not contain the recommendation's own rank or overlap each other, and every evidence key must be a finding for the project.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,7 +14,8 @@
     "strategy",
     "expectedGain",
     "synergiesWith",
-    "conflictsWith"
+    "conflictsWith",
+    "evidence"
   ],
   "properties": {
     "rank": {
@@ -89,6 +90,15 @@
       "items": { "$ref": "#/$defs/rank" },
       "description": "Ranks of recommendations that work well applied together with this one. May be empty."
     },
+    "evidence": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 5,
+      "items": {
+        "$ref": "#/$defs/evidenceKey"
+      },
+      "description": "Keys of the deterministic findings (shown to the model as its evidence block) that back this fix, copied exactly, such as public.orders(customer_id) or services/checkout/totals.py:4. Checked by the parser: each must be a finding for this project, in the bottleneck's component when the finding has one. Empty when no finding applies, which means the fix rests on the model's judgement alone."
+    },
     "conflictsWith": {
       "type": "array",
       "uniqueItems": true,
@@ -97,6 +107,11 @@
     }
   },
   "$defs": {
+    "evidenceKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
     "rank": {
       "type": "integer",
       "minimum": 1,

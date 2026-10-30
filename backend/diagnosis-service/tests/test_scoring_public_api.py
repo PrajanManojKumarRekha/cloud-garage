@@ -8,6 +8,8 @@ PUBLIC_NAMES = [
     "score_variants",
     "check_runs",
     "ScoringInputInvalid",
+    "not_measured_result",
+    "NOT_MEASURED",
 ]
 
 

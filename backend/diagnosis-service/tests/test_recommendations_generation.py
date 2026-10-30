@@ -67,6 +67,7 @@ def good_recommendations() -> list[dict]:
             "expectedGain": {"metric": "latencyP95", "estimatedImprovementPercent": 25},
             "synergiesWith": [],
             "conflictsWith": [],
+            "evidence": [],
         }
         for rank in range(1, 6)
     ]

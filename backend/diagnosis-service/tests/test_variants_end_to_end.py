@@ -55,6 +55,7 @@ def reply(conflicts=None, synergies=None) -> str:
                     "expectedGain": {"metric": "latencyP95", "estimatedImprovementPercent": 30 - 4 * rank},
                     "synergiesWith": synergies.get(rank, []),
                     "conflictsWith": conflicts.get(rank, []),
+                    "evidence": [],
                 }
                 for rank in range(1, 6)
             ]

@@ -43,6 +43,8 @@ def _validate_result(session, diagnosis_id, raw, contracts_dir):
     if variants is None or {v["variantId"] for v in raw["variants"]} != {v["id"] for v in variants}:
         raise ResultStorageError("Result requires the complete saved variant plan")
     runs = get_benchmark_runs(session, diagnosis_id, contracts_dir)
+    if raw["source"] == "none" and runs:
+        raise ResultStorageError("A result that was not measured cannot have saved runs")
     counts = Counter(run["variantId"] for run in runs if run["outcome"] == "ok")
     gate_types = {check["type"] for check in locked.spec["correctnessGate"]}
     scored = set()
@@ -61,8 +63,8 @@ def _validate_result(session, diagnosis_id, raw, contracts_dir):
     selected = set(raw["decision"]["variantIds"])
     if not selected <= scored:
         raise ResultStorageError("Decision can select only scored variants")
-    if (raw["decision"]["result"] == "noValidVariant") != (not scored):
-        raise ResultStorageError("noValidVariant requires no scored variants")
+    if (raw["decision"]["result"] in ("noValidVariant", "notMeasured")) != (not scored):
+        raise ResultStorageError("noValidVariant and notMeasured require no scored variants")
     # Median/variance, correctness/constraint decisions, Pareto membership, scores
     # and winner selection are supplied by SCRUM-101, not recomputed here.
 

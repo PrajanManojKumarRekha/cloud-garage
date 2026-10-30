@@ -7,6 +7,7 @@ from pathlib import Path
 from jsonschema import ValidationError
 
 from app.recommendations.context import ProjectContext
+from app.recommendations.findings import Finding, find_evidence
 from app.spec.contracts import check_contracts_dir, load_metric_names, load_validator
 from app.spec.validation import SpecProblem, _format_path, _got, _plain_message
 
@@ -59,6 +60,27 @@ def _rank_problems(items: list) -> list[SpecProblem]:
     return problems
 
 
+def _evidence_problems(path: str, item: dict, findings: dict[str, Finding]) -> list[SpecProblem]:
+    """Every cited key is a finding, in the bottleneck's component unless the finding has none."""
+    evidence = item.get("evidence")
+    if not isinstance(evidence, list):
+        return []
+    bottleneck = item.get("bottleneck")
+    component_id = bottleneck.get("componentId") if isinstance(bottleneck, dict) else None
+    problems = []
+    for index, key in enumerate(evidence):
+        if not isinstance(key, str):
+            continue
+        finding = findings.get(key)
+        if finding is None:
+            problems.append(SpecProblem(f"{path}.evidence[{index}]", f"'{key}' is not a finding for this project"))
+        elif (finding.component_id is not None and isinstance(component_id, str)
+              and finding.component_id.lower() != component_id.lower()):
+            problems.append(SpecProblem(f"{path}.evidence[{index}]",
+                                        f"'{key}' is a finding in another component, not the bottleneck's"))
+    return problems
+
+
 def _item_problems(
     path: str, item: dict, known_components: set[str], measured: Sequence[str], metric_names: list[str]
 ) -> list[SpecProblem]:
@@ -104,10 +126,13 @@ def _cross_field_problems(
         return []
     items = raw["recommendations"]
     known_components = {component.id.lower() for component in project.components}
+    findings = {finding.key: finding for finding in find_evidence(project)}
     problems = _rank_problems(items)
     for index, item in enumerate(items):
         if isinstance(item, dict):
-            problems += _item_problems(f"recommendations[{index}]", item, known_components, measured, metric_names)
+            path = f"recommendations[{index}]"
+            problems += _item_problems(path, item, known_components, measured, metric_names)
+            problems += _evidence_problems(path, item, findings)
     return problems
 
 

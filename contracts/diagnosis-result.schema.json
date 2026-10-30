@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://garage.local/contracts/diagnosis-result.schema.json",
   "title": "DiagnosisResult",
-  "description": "The outcome of a diagnosis. A result only exists once the diagnosis is COMPLETED; a FAILED diagnosis has none. Job state (QUEUED, RUNNING, RETRYING, COMPLETED, FAILED) is owned by the diagnosis job contract and is not repeated here. Everything in this record is computed from the locked spec and the BenchmarkResult runs; the runs themselves stay free of computed values. Variants are referenced by id and recommendations by rank, not embedded. Rules across records are enforced by the scoring step, not this schema: a decision's variants must be scored, violatedConstraints must match the spec's constraints and the variant's medians, and the stored specHash must match the locked spec.",
+  "description": "The outcome of a diagnosis. A result only exists once the diagnosis is COMPLETED; a FAILED diagnosis has none. Job state (QUEUED, RUNNING, RETRYING, COMPLETED, FAILED) is owned by the diagnosis job contract and is not repeated here. Everything in this record is computed from the locked spec and the BenchmarkResult runs; the runs themselves stay free of computed values. When nothing could benchmark the variants, source is none, every variant is notMeasured and the decision is notMeasured: no numbers are reported, and the recommendations' expected gains stay estimates. Variants are referenced by id and recommendations by rank, not embedded. Rules across records are enforced by the scoring step, not this schema: a decision's variants must be scored, violatedConstraints must match the spec's constraints and the variant's medians, and the stored specHash must match the locked spec.",
   "type": "object",
   "additionalProperties": false,
   "required": ["specHash", "source", "workloadKind", "runsPerVariant", "variants", "decision", "explanation"],
@@ -12,7 +12,8 @@
       "description": "Hash of the locked spec this result was scored against. Diagnoses are only comparable when this is equal."
     },
     "source": {
-      "$ref": "benchmark-result.schema.json#/properties/source"
+      "enum": ["simulated", "none"],
+      "description": "Where the numbers came from: a BenchmarkResult source, or none when nothing was benchmarked."
     },
     "workloadKind": {
       "enum": ["synthetic"],
@@ -41,9 +42,9 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["result", "variantIds"],
-      "description": "winner: one variant is clearly best. tie: the difference is inside the noise band. noValidVariant: nothing was scored.",
+      "description": "winner: one variant is clearly best. tie: the difference is inside the noise band. noValidVariant: variants were benchmarked but none could be scored. notMeasured: nothing was benchmarked, so there is no decision.",
       "properties": {
-        "result": { "enum": ["winner", "tie", "noValidVariant"] },
+        "result": { "enum": ["winner", "tie", "noValidVariant", "notMeasured"] },
         "variantIds": {
           "type": "array",
           "uniqueItems": true,
@@ -62,6 +63,10 @@
         {
           "if": { "required": ["result"], "properties": { "result": { "const": "noValidVariant" } } },
           "then": { "properties": { "variantIds": { "maxItems": 0 } } }
+        },
+        {
+          "if": { "required": ["result"], "properties": { "result": { "const": "notMeasured" } } },
+          "then": { "properties": { "variantIds": { "maxItems": 0 } } }
         }
       ]
     },
@@ -72,6 +77,23 @@
       "description": "Short plain-language reason for the decision."
     }
   },
+  "allOf": [
+    {
+      "if": { "required": ["source"], "properties": { "source": { "const": "none" } } },
+      "then": {
+        "properties": {
+          "decision": { "properties": { "result": { "const": "notMeasured" } } },
+          "variants": { "items": { "properties": { "disposition": { "const": "notMeasured" } } } }
+        }
+      },
+      "else": {
+        "properties": {
+          "decision": { "properties": { "result": { "not": { "const": "notMeasured" } } } },
+          "variants": { "items": { "properties": { "disposition": { "not": { "const": "notMeasured" } } } } }
+        }
+      }
+    }
+  ],
   "$defs": {
     "variantSummary": {
       "type": "object",
@@ -80,8 +102,8 @@
       "properties": {
         "variantId": { "$ref": "variant.schema.json#/properties/id" },
         "disposition": {
-          "enum": ["scored", "insufficientRuns", "violatedConstraint", "failedCorrectness", "notBenchmarked"],
-          "description": "scored: enough good runs, the gate passed and every constraint is met. insufficientRuns: fewer than 3 good runs (checked first, since constraints cannot be judged). violatedConstraint: enough good runs and the gate passed, but a median breaks a spec constraint, so it cannot win; its numbers are kept as evidence. failedCorrectness: benchmarked, then failed a gate check. notBenchmarked: failed the gate before any benchmark run, so no BenchmarkResult records exist for it."
+          "enum": ["scored", "insufficientRuns", "violatedConstraint", "failedCorrectness", "notBenchmarked", "notMeasured"],
+          "description": "scored: enough good runs, the gate passed and every constraint is met. insufficientRuns: fewer than 3 good runs (checked first, since constraints cannot be judged). violatedConstraint: enough good runs and the gate passed, but a median breaks a spec constraint, so it cannot win; its numbers are kept as evidence. failedCorrectness: benchmarked, then failed a gate check. notBenchmarked: failed the gate before any benchmark run, so no BenchmarkResult records exist for it. notMeasured: nothing benchmarked any variant (source none)."
         },
         "runCount": {
           "type": "integer",
@@ -161,6 +183,12 @@
           "then": {
             "required": ["failedChecks"],
             "properties": { "runCount": { "minimum": 1 }, "violatedConstraints": false, "metrics": false, "score": false, "inParetoSet": false }
+          }
+        },
+        {
+          "if": { "required": ["disposition"], "properties": { "disposition": { "const": "notMeasured" } } },
+          "then": {
+            "properties": { "runCount": { "const": 0 }, "failedChecks": false, "violatedConstraints": false, "metrics": false, "score": false, "inParetoSet": false }
           }
         },
         {

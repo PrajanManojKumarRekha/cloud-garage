@@ -325,8 +325,36 @@ off for size; the prompt tells the model it has not seen them, and a caller can 
 user. Goals over 2000 characters raise `GoalTooLong`; a project with no components, or too many, raises
 `BadComponents`, because the model must cite a component.
 
+The project itself is shown too, each in its own data block: the project's name and architecture
+(`project`), every component with its type, technology, source path and description (`components`), which
+component talks to which (`relationships`, up to 100), and the database tables with their columns, indexes and
+foreign keys (`database_tables`, up to 40 tables or 20,000 characters, in the order given; tables that do not
+fit are named in `context_not_shown`). All of this text is reduced to plain single lines, so it cannot form a
+tag. A table with no column, index or foreign-key details says `column details: not provided`, and the model is
+told not to assume an index or key is missing; only `indexes: none` means there is none. A relationship or table
+pointing at a component that is not in the list shows `unknown component` instead of its id, so the only ids in
+the prompt are ones the model may cite.
+
+**Evidence.** Before asking the model, `find_evidence(project)` (`app/recommendations/findings.py`) makes
+deterministic findings from what the prompt shows, and the prompt lists them in an `evidence` block, one per line:
+
+| Kind | Found when | Key the model cites |
+|---|---|---|
+| `unindexedForeignKey` | a foreign key's columns are not the start of any index or of the primary key | `public.orders(customer_id)` |
+| `missingPrimaryKey` | a table with column details has no primary-key column | `public.audit` |
+| `queryInLoop` | a Python file calls `execute`, `query`, `fetchone`, `filter` and similar inside a loop body or a comprehension (once per item); a call in the loop's header runs once and is not counted | `services/checkout/totals.py:4` |
+
+Every recommendation has a required `evidence` list (at most five keys). The parser checks that each key is one
+of these findings and, when the finding belongs to a component, that it is the recommendation's bottleneck
+component; a file's component is the one whose source path is the longest whole-folder prefix of the file path.
+An empty list is allowed and means the fix rests on the model's judgement alone, so the UI should say so. Tables
+without column details give no findings (Project Service does not store them yet), only Python files are read,
+files that do not parse are skipped, and at most 50 findings are shown. The checks are simple patterns: they can
+miss real problems and flag harmless code, which is why a finding backs a recommendation rather than being one.
+
 **The size limits are placeholders.** `app/recommendations/prompting.py` limits the summary, each file, all
-files together and the number of components, counted in characters, not tokens. The team has to confirm
+files together, the number of components, relationships and tables, and the size of the tables block, counted
+in characters, not tokens. The team has to confirm
 the numbers. Files are shown in the order given, so whoever supplies them must put the most relevant first.
 
 **Secrets in code are not handled yet.** Source files are sent to the model providers (Gemini and OpenAI)
@@ -392,11 +420,10 @@ not a spec. Only a bad reply counts as a failed attempt; errors from the model c
   until the image copies it in. It works in local runs and tests.
 - There is no endpoint for this yet.
 
-**The project context has no contract yet.** `ProjectContext` (the goal, a repo summary, `SourceFile`
-entries with a path and content, and `Component` entries with a UUID `id` and a `name`) is plain
-Python in `app/recommendations/context.py`. Nothing produces one yet, so there is no JSON schema for
-it. Add one under `contracts/` once we know what the sender can provide, and check what arrives
-against it before building a `ProjectContext`.
+**The project context has no contract of its own.** `ProjectContext` (the goal, a repo summary, the files,
+the components, the project, relationships and database tables) is plain Python in
+`app/recommendations/context.py`. The job builds it from the stored `analysis_context`, whose `project` part is
+Project Service's `/context` response unchanged, and `app/jobs/context.py` checks every field it reads.
 
 ## Sandbox variants (SCRUM-100)
 
@@ -508,9 +535,10 @@ python -c "import json; d='tests/fixtures/scoring/'; print(json.dumps({'lockedSp
 
 ## Diagnosis jobs (SCRUM-88)
 
-`app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. **The benchmark numbers are
-simulated** (see below); everything else is real: the model calls, the spec, the recommendations, the variant
-plan, the scoring and the saved result.
+`app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. The model calls, the spec, the
+recommendations, the variant plan and the saved result are real. **Nothing measures the variants yet**: pass
+`None` as the benchmark runner and the diagnosis completes as "not measured" (see below), with no numbers.
+`SimulatedBenchmarkRunner` still exists for tests, and its numbers are made up.
 
 **Two jobs, because the user confirms the spec in between:**
 
@@ -539,11 +567,16 @@ background_tasks.add_task(runner.run_until_settled, message.job_id)
 ```
 
 `JobRefused` (no diagnosis, an active job already, a finished diagnosis, or a confirm without a waiting draft)
-should be returned as `409`. Call `runner.resume_jobs()` on startup to settle queued and retrying jobs.
+should be returned as `409`. On startup, start `asyncio.create_task(runner.resume_jobs())` to settle queued and
+retrying jobs; do not await it there, because it waits out retry delays.
 
-**What the job reads**, written by SCRUM-32/33: the goal is `request_payload["goal"]` (a non-empty string), and
-`analysis_context` is `{"repoSummary": str, "files": [{"path", "content"}], "components": [{"id", "name"}]}`
-(`files` may be empty, extra fields are ignored, component ids come from the project service's `/context`).
+**What the job reads**, written when the diagnosis is created: the goal is `request_payload["goal"]` (a non-empty
+string), and `analysis_context` is `{"files": [{"path", "content"}], "project": <context>}`, where `<context>` is
+Project Service's `GET /api/v1/projects/{id}/context` response stored unchanged. `files` may be empty; the project
+must have at least one component (otherwise the job fails as `bad_context`); relationships, tables and a table's
+columns, indexes and foreign keys may be missing or empty; unknown fields are ignored. The project description is
+used as the repo summary. Project Service stores only a table's name, schema and description today, so column,
+index and foreign-key lists arrive empty until it stores them.
 
 **Job rules (our choice where the data model left it open; the team must confirm):**
 
@@ -553,18 +586,25 @@ should be returned as `409`. Call `runner.resume_jobs()` on startup to settle qu
    after 30 s and then 120 s. Every other error fails the job at once with a short `error_code`:
    `spec_failed`, `recommendations_failed`, `no_variant_plan`, `scoring_input_invalid`, `storage_rejected`,
    `bad_context` or `internal`. `error_message` is our own sentence, never the error's text.
-3. A failed job stays failed and fails the diagnosis; running again means a new job, only when nothing is
-   active and the diagnosis is not `COMPLETED`.
+3. A failed job stays failed and fails the diagnosis, which is then final: to try again, create a new
+   diagnosis. A job whose diagnosis can no longer run it fails as `internal` without changing the diagnosis.
 4. A worker claims a job with `SELECT ... FOR UPDATE SKIP LOCKED`, from `QUEUED`, or from `RETRYING` once
-   `next_retry_at` has passed. Each database step is its own short transaction in a worker thread; the model
-   calls happen between them. Starting an attempt is committed first, so it always counts.
+   `next_retry_at` has passed; a due job held by another worker is left to it. Each database step is its own
+   short transaction in a worker thread; the model calls happen between them. Starting an attempt is
+   committed first, so it always counts. An error while claiming counts as a failed attempt (a database
+   outage is retried like any other).
 5. The whole result of `runExperiment` (recommendations, variants, every run and the final result) is saved in
    one transaction, so a failure saves none of it and a retry never saves twice.
 
-**The benchmark step** goes through the `BenchmarkRunner` interface. The only backend today is
-`SimulatedBenchmarkRunner`: each variant starts from a fixed baseline, moves by the gains its recommendations
-claim on that metric (at most 60% in total) with small seeded noise, and every gate check passes. Every run
-says `source: "simulated"`. A real sandbox runner (SCRUM-103+) replaces it without changing the job.
+**The benchmark step** goes through the `BenchmarkRunner` interface, and is skipped when the runner is `None`.
+Then the job stops after the variant plan and saves `not_measured_result(locked)`: `source: "none"`, every
+variant `notMeasured` with no runs, decision `notMeasured` with no variant, and an explanation that the
+recommendations' expected gains are the model's estimates. The contract allows `notMeasured` only together with
+`source: "none"`, and storage refuses such a result if any run was saved, so a measured result can never be
+mistaken for an unmeasured one or the other way round. `SimulatedBenchmarkRunner` (tests only: each variant
+starts from a fixed baseline, moves by the gains its recommendations claim, at most 60% in total, with small
+seeded noise; every run says `source: "simulated"`) and a real sandbox runner (see the real-benchmarking plan)
+plug into the same interface.
 
 **Tests.** The status rules, the message, the simulated runner, the pipeline and the context reader run in the
 normal suite. The runner tests (`tests/test_jobs_runner.py`) need PostgreSQL and skip without
@@ -806,7 +846,8 @@ with that job belonging to the diagnosis and having a start time and attempt.
 It validates the existing result schema, finite numbers, saved spec hash,
 requested run count, complete variant plan, actual ok-run counts, metric/gate
 membership, and selection of scored variants. A notBenchmarked variant cannot
-have any stored runs; noValidVariant requires no scored variants. The scoring
+have any stored runs; noValidVariant and notMeasured require no scored variants, and a result with source
+none (notMeasured) cannot have any stored runs. The scoring
 engine (SCRUM-101) remains responsible for medians, variances, correctness and
 constraint decisions, Pareto membership, scores, and winner/tie calculations.
 Storage does not independently prove those computed values are correct.

@@ -292,3 +292,42 @@ def test_failed_result_insert_rolls_back_completion(session):
     assert get_diagnosis_result(session, diagnosis.id) is None
     assert diagnosis.status == job.status == "RUNNING"
     assert diagnosis.completed_at is job.completed_at is None
+
+
+def not_measured(session):
+    diagnosis = with_plan(session)
+    diagnosis.status = "RUNNING"
+    job = new_job(session, diagnosis, status="RUNNING", attempt_count=1,
+                  started_at=datetime(2026, 10, 26, 11, tzinfo=timezone.utc))
+    result = {
+        "specHash": get_locked_spec(session, diagnosis.id).spec_hash,
+        "source": "none", "workloadKind": "synthetic", "runsPerVariant": 3,
+        "variants": [{"variantId": variant, "disposition": "notMeasured", "runCount": 0} for variant in VARIANTS],
+        "decision": {"result": "notMeasured", "variantIds": []},
+        "explanation": "Nothing benchmarked these variants.",
+    }
+    return diagnosis, job, result
+
+
+def test_a_not_measured_result_completes_the_diagnosis(session):
+    diagnosis, job, raw = not_measured(session)
+
+    complete_diagnosis(session, diagnosis.id, job.id, raw)
+
+    assert diagnosis.status == job.status == "COMPLETED"
+    assert get_diagnosis_result(session, diagnosis.id) == raw
+
+
+@pytest.mark.parametrize("outcome", ["ok", "errored"])
+def test_a_not_measured_result_with_saved_runs_is_refused(session, outcome):
+    diagnosis, job, raw = not_measured(session)
+    saved = run()
+    if outcome == "errored":
+        saved.update(outcome="errored", errorMessage="Timeout")
+        del saved["metrics"], saved["correctness"]
+    save_benchmark_run(session, diagnosis.id, saved)
+
+    with pytest.raises(ResultStorageError):
+        complete_diagnosis(session, diagnosis.id, job.id, raw)
+    assert get_diagnosis_result(session, diagnosis.id) is None
+    assert diagnosis.status == job.status == "RUNNING"

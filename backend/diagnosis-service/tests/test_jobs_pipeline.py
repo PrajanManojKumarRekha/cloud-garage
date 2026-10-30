@@ -64,6 +64,7 @@ def recommendations(conflicts: dict[int, list[int]] | None = None) -> list[dict]
         "expectedGain": {"metric": "latencyP95", "estimatedImprovementPercent": 10 * rank},
         "synergiesWith": [],
         "conflictsWith": (conflicts or {}).get(rank, []),
+        "evidence": [],
     } for rank in range(1, 6)]
 
 
@@ -167,3 +168,15 @@ async def test_the_benchmark_is_not_run_when_planning_fails():
                              runner)
 
     assert runner.seen is None
+
+
+@pytest.mark.asyncio
+async def test_with_no_benchmark_runner_the_experiment_stops_after_the_plan_and_says_not_measured():
+    from app.scoring import not_measured_result
+
+    outcome = await run_experiment(LOCKED, CONTEXT, ScriptedClient(reply()), None)
+
+    assert outcome.runs == []
+    assert outcome.result == not_measured_result(LOCKED)
+    assert [r["rank"] for r in outcome.recommendations.recommendations] == [1, 2, 3, 4, 5]
+    assert outcome.variants == plan_variants(outcome.recommendations.recommendations).variants
