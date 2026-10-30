@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.identity import current_owner
 from app.api.project_service import ProjectServiceClient
-from app.jobs import InProcessJobRunner, SimulatedBenchmarkRunner
+from app.jobs import InProcessJobRunner
 from app.storage.database import create_database_engine, create_session_factory
 
 _session_factory = None
@@ -72,7 +72,7 @@ def build_job_runner(application) -> InProcessJobRunner:
     state = application.state
     if getattr(state, "job_runner", None) is None:
         state.job_runner = InProcessJobRunner(
-            _get_session_factory(), state.llm_client, SimulatedBenchmarkRunner()
+            _get_session_factory(), state.llm_client, None
         )
     return state.job_runner
 

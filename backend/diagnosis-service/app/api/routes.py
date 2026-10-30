@@ -11,6 +11,7 @@ from app.api.dependencies import get_db, get_job_runner, get_project_service
 from app.api.identity import current_owner
 from app.api.schemas import CreateDiagnosisRequest, DiagnosisResponse, JobStatusResponse
 from app.api.project_service import ServiceUnavailableException
+from app.api.job_context import ProjectContextUnusable, package_job_context
 from app.jobs import JobRefused
 from app.storage.models import Diagnosis, DiagnosisJob
 from app.storage.results import ResultStorageError, get_diagnosis_result
@@ -207,3 +208,93 @@ async def get_diagnosis_result_endpoint(
         raise HTTPException(status_code=500, detail="Stored result could not be read")
 
     return result
+
+
+@router.post("/{project_id}/diagnoses/{diagnosis_id}/confirm-spec", response_model=DiagnosisResponse)
+async def confirm_spec(
+    project_id: str,
+    diagnosis_id: str,
+    background_tasks: BackgroundTasks,
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+    runner=Depends(get_job_runner),
+):
+    """Confirm the drafted spec: save the project context, lock the spec and start the experiment.
+
+    404 if the diagnosis or project is not found or not owned, 409 if the diagnosis is not a
+    SPEC_DRAFT with a finished draft (or a job is already active), 422 if the project cannot be
+    diagnosed as it is (for example it has no components), 503 if Project Service is unavailable.
+    Nothing is locked unless every check passes.
+    """
+    def _lookup(lock: bool):
+        query = db.query(Diagnosis).filter(
+            Diagnosis.id == UUID(diagnosis_id),
+            Diagnosis.project_id == UUID(project_id),
+            Diagnosis.owner_id == UUID(owner_id),
+        )
+        return (query.with_for_update() if lock else query).first()
+
+    def _confirmable(diagnosis) -> str | None:
+        if diagnosis.status != "SPEC_DRAFT":
+            return f"Only a diagnosis waiting for confirmation can be confirmed; this one is {diagnosis.status}"
+        if diagnosis.draft_spec_payload is None:
+            return "The spec draft is not ready yet"
+        return None
+
+    # 1. Cheap early check, then release the database connection before any network call.
+    def _peek():
+        diagnosis = _lookup(lock=False)
+        problem = _confirmable(diagnosis) if diagnosis is not None else None
+        db.rollback()
+        return diagnosis is not None, problem
+
+    try:
+        found, problem = await asyncio.to_thread(_peek)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+    if not found:
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+    if problem:
+        raise HTTPException(status_code=409, detail=problem)
+
+    # 2. Project context (Project Service also checks that this user owns the project).
+    try:
+        context = await project_service.get_project_context(project_id, owner_id)
+    except ServiceUnavailableException:
+        raise HTTPException(status_code=503, detail="Project Service unavailable")
+    if context is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    try:
+        analysis_context = package_job_context(context)
+    except ProjectContextUnusable as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+    # 3. Lock the diagnosis row, check again, then save the context and lock the spec in one transaction.
+    def _confirm():
+        diagnosis = _lookup(lock=True)
+        if diagnosis is None:
+            db.rollback()
+            return None, None, "Diagnosis not found"
+        problem = _confirmable(diagnosis)
+        if problem:
+            db.rollback()
+            return None, None, problem
+        diagnosis.analysis_context = analysis_context
+        try:
+            message = runner.confirm_spec(db, diagnosis.id)
+        except JobRefused as refusal:
+            db.rollback()
+            return None, None, str(refusal)
+        db.commit()
+        db.refresh(diagnosis)
+        return diagnosis, message, None
+
+    diagnosis, message, problem = await asyncio.to_thread(_confirm)
+    if problem:
+        raise HTTPException(status_code=404 if problem == "Diagnosis not found" else 409, detail=problem)
+
+    background_tasks.add_task(runner.run_until_settled, message.job_id)
+    response = DiagnosisResponse.model_validate(diagnosis)
+    response.job = JobStatusResponse(status="QUEUED")
+    return response

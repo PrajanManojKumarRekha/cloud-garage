@@ -44,7 +44,24 @@ class ProjectServiceClient:
         Raises:
             ServiceUnavailableException: On timeout, 503, or other 5xx errors
         """
-        url = f"{self.base_url}/api/v1/projects/{project_id}"
+        return await self._get(f"/api/v1/projects/{project_id}", owner_id)
+
+    async def get_project_context(self, project_id: str, owner_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Get the project's aggregate context (project, repositories, components, relationships,
+        database tables) with the same ownership rules and error behaviour as get_project.
+
+        Returns:
+            Context dict if found and user owns it
+            None if 404 (user doesn't own it or project doesn't exist)
+
+        Raises:
+            ServiceUnavailableException: On timeout, 503, or other 5xx errors
+        """
+        return await self._get(f"/api/v1/projects/{project_id}/context", owner_id)
+
+    async def _get(self, path: str, owner_id: str) -> Optional[Dict[str, Any]]:
+        url = f"{self.base_url}{path}"
         headers = {"X-User-Id": owner_id}
 
         # Retry once on connection error, then raise

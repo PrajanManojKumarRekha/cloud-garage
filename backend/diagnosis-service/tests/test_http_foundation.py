@@ -244,3 +244,55 @@ def test_string_error_detail_still_uses_the_problem_body(app):
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["detail"] == "already running"
     assert response.json()["title"] == "Conflict"
+
+
+# Project context lookup shares the project lookup's rules
+@pytest.mark.asyncio
+async def test_project_service_get_project_context_uses_the_context_url_and_identity():
+    client = ProjectServiceClient(base_url="http://project-service:8080")
+    response = MagicMock()
+    response.status_code = 200
+    response.json.return_value = {"project": {"id": "p"}, "components": []}
+
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+        mock_get.return_value = response
+        result = await client.get_project_context("proj-123", "f1e2d3c4-b5a6-4978-8765-432109876543")
+
+    assert result == {"project": {"id": "p"}, "components": []}
+    assert mock_get.call_args.args[0] == "http://project-service:8080/api/v1/projects/proj-123/context"
+    assert mock_get.call_args.kwargs["headers"] == {"X-User-Id": "f1e2d3c4-b5a6-4978-8765-432109876543"}
+
+
+@pytest.mark.asyncio
+async def test_project_service_get_project_context_not_owned_returns_none():
+    client = ProjectServiceClient(base_url="http://project-service:8080")
+    response = MagicMock()
+    response.status_code = 404
+
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+        mock_get.return_value = response
+        assert await client.get_project_context("proj-123", "f1e2d3c4-b5a6-4978-8765-432109876543") is None
+
+
+@pytest.mark.asyncio
+async def test_project_service_get_project_context_unavailable_is_retried_then_raised():
+    client = ProjectServiceClient(base_url="http://project-service:8080")
+
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+        mock_get.side_effect = httpx.ConnectError("Connection refused")
+        with pytest.raises(ServiceUnavailableException):
+            await client.get_project_context("proj-123", "f1e2d3c4-b5a6-4978-8765-432109876543")
+        assert mock_get.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_project_service_get_project_context_503_is_not_retried():
+    client = ProjectServiceClient(base_url="http://project-service:8080")
+    response = MagicMock()
+    response.status_code = 503
+
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+        mock_get.return_value = response
+        with pytest.raises(ServiceUnavailableException):
+            await client.get_project_context("proj-123", "f1e2d3c4-b5a6-4978-8765-432109876543")
+        mock_get.assert_called_once()

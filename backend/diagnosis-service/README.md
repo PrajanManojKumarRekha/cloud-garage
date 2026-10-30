@@ -237,8 +237,32 @@ by a restart (`resume_jobs`) in the background, without delaying startup. A fail
 never stops the service. Without a database setting this step is skipped, so a health-only
 deployment still starts. A job left `RUNNING` by a stopped process is not recovered (SCRUM-88 limit).
 
-Not done yet: the confirm endpoint does not exist and nothing writes `analysis_context`. The job
-runner needs a configured database (`DIAGNOSIS_DATABASE_URL`).
+The job runner needs a configured database (`DIAGNOSIS_DATABASE_URL`). The service builds the runner with no
+benchmark runner, so a finished diagnosis ends as "not measured" (no benchmark runs). That needs the job runner
+change from SCRUM-112; with the SCRUM-88 runner alone, the run job would fail at the benchmark step.
+
+### POST /api/v1/projects/{projectId}/diagnoses/{diagnosisId}/confirm-spec
+
+Confirm the drafted spec: save the project context, lock the spec and start the experiment. No request body.
+
+1. The diagnosis must exist, belong to the caller, be `SPEC_DRAFT` and have a finished draft
+   (`draft_spec_payload` not null). Otherwise **404** or **409**, before any call to Project Service.
+2. The project context comes from Project Service `GET /api/v1/projects/{id}/context`, which also checks
+   that the caller owns the project (**404** if not, **503** if Project Service is unavailable).
+3. The answer is stored as `analysis_context` = `{"files": [], "project": <the Project Service answer, unchanged>}`,
+   the shape the job reads. A project with no components, or more than 50, or an answer in an unexpected form,
+   gets **422** with a message saying what to fix; nothing is locked.
+4. In one transaction the diagnosis row is locked and checked again, `analysis_context` is saved and
+   `confirm_spec` locks the spec (`SPEC_LOCKED`) and queues the run job. A refused job (for example an
+   active one) is **409** and nothing is saved.
+5. Only after the commit succeeds, the experiment starts in the background.
+
+**200**: the diagnosis with `status` `SPEC_LOCKED` and `job.status` `QUEUED`. Poll the single-diagnosis
+`GET` for progress. `analysis_context` is stored for the job to read and is **not** part of any response.
+
+Confirming twice returns 409. The database connection is released before the Project Service call.
+Not done: `analysis_context.files` is always empty, and an invalid stored draft (not expected, since the
+compiler checks it) would surface as a server error.
 
 ### GET /api/v1/projects/{projectId}/diagnoses/{diagnosisId}
 
@@ -258,7 +282,6 @@ X-User-Id: owner-uuid
   "owner_id": "owner-uuid",
   "status": "SPEC_DRAFT",
   "request_payload": {"prompt": "Make my API faster"},
-  "analysis_context": null,
   "draft_spec_payload": null,
   "completed_at": null,
   "created_at": "2026-10-29T12:34:56+00:00",

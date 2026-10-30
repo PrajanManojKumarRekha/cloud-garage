@@ -173,6 +173,7 @@ def test_get_diagnosis_success(client, app, owner_id, project_id, diagnosis_id, 
     assert data["owner_id"] == owner_id
     assert data["status"] == "SPEC_DRAFT"
     assert data["request_payload"] == {"prompt": "Make my API faster"}
+    assert "analysis_context" not in data
 
 
 def test_get_diagnosis_not_found(client, app, owner_id, project_id, diagnosis_id):

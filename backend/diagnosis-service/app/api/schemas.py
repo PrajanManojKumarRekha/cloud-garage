@@ -50,7 +50,6 @@ class DiagnosisResponse(BaseModel):
     owner_id: UUID
     status: str
     request_payload: dict
-    analysis_context: dict | None
     draft_spec_payload: dict | None
     completed_at: datetime | None
     created_at: datetime

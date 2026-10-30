@@ -88,7 +88,7 @@ def test_create_diagnosis_success(client, wired, owner_id, project_id):
     assert data["request_payload"] == payload
     assert data["project_id"] == project_id
     assert data["owner_id"] == owner_id
-    assert data["analysis_context"] is None
+    assert "analysis_context" not in data
     assert data["draft_spec_payload"] is None
     assert data["completed_at"] is None
     assert data["job"] == {"status": "QUEUED", "error_code": None, "error_message": None, "next_retry_at": None}
