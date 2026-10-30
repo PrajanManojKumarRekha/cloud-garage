@@ -407,6 +407,30 @@ request completed with HTTP 200; this verification does not establish that the
 frontend timeout is resolved. Azure deployment and a production-mode container
 run were not verified.
 
+## Repository files (SCRUM-32)
+
+`app/api/repository_file_gatherer.py` collects the source files a diagnosis can read. It is not wired
+into `confirm-spec` yet: nothing calls it, and `analysis_context.files` stays empty until it is.
+
+`gather_repository_files(context, source, project_id, owner_id, budget)` takes the Project Service
+`/context` answer and a *file source* (an object with `list_files` and `read_files`; the Project
+Service client will implement it) and returns `files` (`[{path, content}]`) plus plain-language
+`warnings`. It never raises.
+
+- **Which repositories:** the ones components point at first, then the rest. Only GitHub and
+  Bitbucket are read; any other provider becomes a warning.
+- **Which files:** inside a component's `sourcePath` first, then shallower paths before deeper ones.
+  Junk folders (`node_modules`, `.git`, ...), binary extensions, empty files and files over 100 KB are
+  never requested. Reads go in batches of at most 20 paths.
+- **Budgets (`FetchBudget`):** at most 40 files, 20 seconds and 3 repositories per diagnosis, shared
+  across all requests. A call that hangs is cut off when the time runs out.
+- **Several repositories:** paths are prefixed with the repository id (not its name, which can repeat)
+  so they cannot clash.
+- **Failures:** a repository with no working credential, a missing repository, an unavailable
+  service, a missing server setting, a hit budget or skipped files each produce one warning, and the
+  diagnosis carries on with what was read. Repository names in warnings are cleaned of quotes and
+  angle brackets.
+
 ## Health endpoint
 
 With the server running locally:
