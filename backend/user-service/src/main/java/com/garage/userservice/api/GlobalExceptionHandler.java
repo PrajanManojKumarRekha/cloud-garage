@@ -23,8 +23,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(AccountDeletionInProgressException.class)
   ResponseEntity<ApiErrorResponse> handleAccountDeletionInProgress(
       AccountDeletionInProgressException exception) {
-    return response(
-        HttpStatus.CONFLICT, "ACCOUNT_DELETION_IN_PROGRESS", exception.getMessage());
+    return response(HttpStatus.CONFLICT, "ACCOUNT_DELETION_IN_PROGRESS", exception.getMessage());
   }
 
   @ExceptionHandler(ProfileClaimsRequiredException.class)

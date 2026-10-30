@@ -12,8 +12,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 class AuthenticatedProfileResolverTest {
 
-  private static final String NAMESPACED_EMAIL =
-      "https://garage-project-service/claims/email";
+  private static final String NAMESPACED_EMAIL = "https://garage-project-service/claims/email";
   private static final String NAMESPACED_EMAIL_VERIFIED =
       "https://garage-project-service/claims/email_verified";
   private static final String NAMESPACED_DISPLAY_NAME =
@@ -92,21 +91,13 @@ class AuthenticatedProfileResolverTest {
             () ->
                 resolver.resolve(
                     authentication(
-                        Map.of(
-                            NAMESPACED_EMAIL,
-                            "alice@example.com",
-                            "email_verified",
-                            true))))
+                        Map.of(NAMESPACED_EMAIL, "alice@example.com", "email_verified", true))))
         .isInstanceOf(ProfileClaimsRequiredException.class);
     assertThatThrownBy(
             () ->
                 resolver.resolve(
                     authentication(
-                        Map.of(
-                            NAMESPACED_EMAIL_VERIFIED,
-                            true,
-                            "email",
-                            "alice@example.com"))))
+                        Map.of(NAMESPACED_EMAIL_VERIFIED, true, "email", "alice@example.com"))))
         .isInstanceOf(ProfileClaimsRequiredException.class);
   }
 
@@ -120,8 +111,7 @@ class AuthenticatedProfileResolverTest {
     assertThatThrownBy(
             () ->
                 resolver.resolve(
-                    authentication(
-                        Map.of("email", "alice@example.com", "email_verified", "true"))))
+                    authentication(Map.of("email", "alice@example.com", "email_verified", "true"))))
         .isInstanceOf(ProfileClaimsRequiredException.class);
   }
 

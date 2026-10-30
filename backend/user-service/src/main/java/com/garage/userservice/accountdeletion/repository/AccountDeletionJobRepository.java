@@ -11,5 +11,4 @@ public interface AccountDeletionJobRepository extends JpaRepository<AccountDelet
 
   Optional<AccountDeletionJob> findFirstByUserIdAndStatusInOrderByRequestedAtDesc(
       UUID userId, Collection<AccountDeletionJobStatus> statuses);
-
 }
