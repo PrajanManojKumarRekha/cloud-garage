@@ -32,8 +32,9 @@ pytestmark = pytest.mark.storage
 
 DB = "11111111-1111-4111-8111-111111111111"
 API = "22222222-2222-4222-8222-222222222222"
-CONTEXT = {"repoSummary": "Flask shop on Postgres.", "files": [{"path": "app/checkout.py", "content": "def checkout(): ..."}],
-           "components": [{"id": DB, "name": "orders-db"}, {"id": API, "name": "checkout-api"}]}
+CONTEXT = {"files": [{"path": "app/checkout.py", "content": "def checkout(): ..."}],
+           "project": {"project": {"name": "shop", "description": "Flask shop on Postgres.", "architectureType": None},
+                       "components": [{"id": DB, "name": "orders-db"}, {"id": API, "name": "checkout-api"}]}}
 SPEC = {
     "schemaVersion": "1.0", "name": "Checkout latency", "metrics": ["latencyP95", "throughput", "errorRate"],
     "primaryMetric": {"metric": "latencyP95", "direction": "min"}, "weights": {"latencyP95": 3, "throughput": 1},

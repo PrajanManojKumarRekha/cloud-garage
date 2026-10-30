@@ -542,9 +542,13 @@ background_tasks.add_task(runner.run_until_settled, message.job_id)
 should be returned as `409`. On startup, start `asyncio.create_task(runner.resume_jobs())` to settle queued and
 retrying jobs; do not await it there, because it waits out retry delays.
 
-**What the job reads**, written by SCRUM-32/33: the goal is `request_payload["goal"]` (a non-empty string), and
-`analysis_context` is `{"repoSummary": str, "files": [{"path", "content"}], "components": [{"id", "name"}]}`
-(`files` may be empty, extra fields are ignored, component ids come from the project service's `/context`).
+**What the job reads**, written when the diagnosis is created: the goal is `request_payload["goal"]` (a non-empty
+string), and `analysis_context` is `{"files": [{"path", "content"}], "project": <context>}`, where `<context>` is
+Project Service's `GET /api/v1/projects/{id}/context` response stored unchanged. `files` may be empty; the project
+must have at least one component (otherwise the job fails as `bad_context`); relationships, tables and a table's
+columns, indexes and foreign keys may be missing or empty; unknown fields are ignored. The project description is
+used as the repo summary. Project Service stores only a table's name, schema and description today, so column,
+index and foreign-key lists arrive empty until it stores them.
 
 **Job rules (our choice where the data model left it open; the team must confirm):**
 
