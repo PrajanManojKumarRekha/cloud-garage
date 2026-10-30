@@ -4,6 +4,7 @@ import com.garage.projectservice.shared.exceptions.ComponentInUseException;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.DatabaseTableNotFoundException;
 import com.garage.projectservice.shared.exceptions.IntegrationNotFoundException;
+import com.garage.projectservice.shared.exceptions.InternalAccessException;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
@@ -69,6 +70,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(IntegrationNotFoundException.class)
   ResponseEntity<ProblemDetail> handleIntegrationNotFound(IntegrationNotFoundException exception) {
     return response(HttpStatus.NOT_FOUND, "Integration not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(InternalAccessException.class)
+  ResponseEntity<ProblemDetail> handleInternalAccess(InternalAccessException exception) {
+    return response(exception.status(), "Internal access refused", exception.getMessage());
   }
 
   @ExceptionHandler(RepositoryCredentialUnavailableException.class)

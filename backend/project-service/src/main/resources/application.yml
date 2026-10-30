@@ -44,6 +44,9 @@ management:
           include: readinessState,db
 
 garage:
+  internal:
+    # Shared secret other Garage services send as X-Internal-Secret; empty switches /internal off.
+    secret: ${INTERNAL_API_SECRET:}
   credentials:
     store: in-memory
   integrations:

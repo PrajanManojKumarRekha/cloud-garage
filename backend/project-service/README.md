@@ -72,6 +72,12 @@ GitHub or Bitbucket repository, using the project's stored credential. They live
 `/internal/v1/...`, which the API gateway has no route for, so they are reachable from inside the
 cluster but not by users. They still require `X-User-Id` and check that the caller owns the project.
 
+Every `/internal/**` request must also send the shared secret in the `X-Internal-Secret` header.
+Set the same value as `INTERNAL_API_SECRET` on Project Service and on the services that call it
+(generate one with `openssl rand -hex 32`; never commit it). The secret is compared in constant
+time and never logged. With no secret configured, `/internal` answers `503` to everyone; a missing
+or wrong secret answers `401`.
+
 | Call | Returns |
 |---|---|
 | `GET /internal/v1/projects/{projectId}/repositories/{repositoryId}/files` | `{ref, truncated, files: [{path, size}]}` for the default branch (paths only, at most 2,000) |

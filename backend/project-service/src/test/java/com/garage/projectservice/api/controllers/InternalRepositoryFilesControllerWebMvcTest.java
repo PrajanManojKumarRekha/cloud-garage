@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.garage.projectservice.repositoryfiles.dto.RepositoryFileContentResponse;
@@ -22,7 +23,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(InternalRepositoryFilesController.class)
+@WebMvcTest(
+    value = InternalRepositoryFilesController.class,
+    properties = "garage.internal.secret=test-secret")
 class InternalRepositoryFilesControllerWebMvcTest {
 
   private static final UUID PROJECT_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
@@ -36,7 +39,10 @@ class InternalRepositoryFilesControllerWebMvcTest {
   @MockitoBean private RepositoryFilesService service;
 
   private MockMvcTester.MockMvcRequestBuilder get(String uri) {
-    return mvc.get().uri(uri).header("X-User-Id", OWNER_ID.toString());
+    return mvc.get()
+        .uri(uri)
+        .header("X-User-Id", OWNER_ID.toString())
+        .header("X-Internal-Secret", "test-secret");
   }
 
   @Test
@@ -82,7 +88,8 @@ class InternalRepositoryFilesControllerWebMvcTest {
 
   @Test
   void requiresTheIdentityHeader() {
-    assertThat(mvc.get().uri(BASE)).hasStatus(HttpStatus.BAD_REQUEST);
+    assertThat(mvc.get().uri(BASE).header("X-Internal-Secret", "test-secret"))
+        .hasStatus(HttpStatus.BAD_REQUEST);
   }
 
   @Test
@@ -123,5 +130,43 @@ class InternalRepositoryFilesControllerWebMvcTest {
         "/api/v1/projects/" + PROJECT_ID + "/repositories/" + REPOSITORY_ID + "/files";
 
     assertThat(get(publicPath)).hasStatus(HttpStatus.NOT_FOUND);
+  }
+
+  // --- the shared secret ---
+
+  @Test
+  void refusesARequestWithoutTheSecret() {
+    assertThat(mvc.get().uri(BASE).header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.UNAUTHORIZED);
+    assertThat(mvc.get().uri(BASE + "/content?path=a.py").header("X-User-Id", OWNER_ID.toString()))
+        .hasStatus(HttpStatus.UNAUTHORIZED);
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  void refusesAWrongSecretIncludingOneThatOnlyStartsRight() {
+    for (String wrong :
+        new String[] {"nope", "test-secre", "test-secret-and-more", "TEST-SECRET", ""}) {
+      assertThat(
+              mvc.get()
+                  .uri(BASE)
+                  .header("X-User-Id", OWNER_ID.toString())
+                  .header("X-Internal-Secret", wrong))
+          .as(wrong)
+          .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  void refusalNeverEchoesTheSecret() {
+    assertThat(
+            mvc.get()
+                .uri(BASE)
+                .header("X-User-Id", OWNER_ID.toString())
+                .header("X-Internal-Secret", "wrong-guess"))
+        .bodyText()
+        .doesNotContain("wrong-guess")
+        .doesNotContain("test-secret");
   }
 }
