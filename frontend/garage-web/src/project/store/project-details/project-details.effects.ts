@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, exhaustMap, map, of, switchMap } from 'rxjs';
 import { ProjectService } from '../../../shared/data-access/project/project.service';
 import { projectDetailsActions as actions } from './project-details.actions';
 import { toUserMessage } from '../../../core/http/api-error-message';
@@ -28,6 +28,38 @@ export class ProjectDetailsEffects {
                 : actions.loadFailed({
                     error: toUserMessage(error, 'We couldn’t load this project. Please try again.'),
                   }),
+            ),
+          ),
+        );
+      }),
+    ),
+  );
+
+  readonly updateProject$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(actions.updateRequested),
+      exhaustMap(({ id, draft }) => {
+        if (!isProjectId(id)) {
+          return of(actions.updateFailed({ id, error: 'This project link isn’t valid.' }));
+        }
+        return this.projectService.updateProject(id, draft).pipe(
+          map((project) =>
+            project.id === id
+              ? actions.updateSucceeded({ id, project })
+              : actions.updateFailed({
+                  id,
+                  error: 'The server returned a different project than the one being updated.',
+                }),
+          ),
+          catchError((error: unknown) =>
+            of(
+              actions.updateFailed({
+                id,
+                error: toUserMessage(
+                  error,
+                  'We couldn’t save these project changes. Please try again.',
+                ),
+              }),
             ),
           ),
         );

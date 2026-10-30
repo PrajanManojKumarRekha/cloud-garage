@@ -8,7 +8,7 @@ import {
   createProjectFeature,
   selectIsCreatingProject,
 } from '../store/create-project/create-project.reducer';
-import { ProjectForm } from './components/project-form/project-form';
+import { ProjectForm } from '../project-form/project-form';
 
 @Component({
   selector: 'app-create-project-page',

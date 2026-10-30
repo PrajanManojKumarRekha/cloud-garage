@@ -25,7 +25,13 @@ const project = {
   description: 'Processes payments',
   architectureType: 'serverless' as const,
 };
-const loaded: ProjectDetailsState = { status: 'success', error: null, project };
+const loaded: ProjectDetailsState = {
+  status: 'success',
+  error: null,
+  project,
+  updateStatus: 'idle',
+  updateError: null,
+};
 
 class NoopResizeObserver {
   observe(): void {}
@@ -82,13 +88,25 @@ describe('ProjectDetailsPage', () => {
     fixture.destroy();
   });
   it('retries the latest project ID after the route parameter changes', () => {
-    const { element, dispatch } = setup({ project: null, status: 'error', error: 'Offline' });
+    const { element, dispatch } = setup({
+      project: null,
+      status: 'error',
+      error: 'Offline',
+      updateStatus: 'idle',
+      updateError: null,
+    });
     params.next(convertToParamMap({ projectId: 'another-id' }));
     element.querySelector<HTMLButtonElement>('button')!.click();
     expect(dispatch).toHaveBeenLastCalledWith(actions.loadRequested({ id: 'another-id' }));
   });
   it('shows loading without stale project information', () => {
-    const { element } = setup({ project: null, status: 'loading', error: null });
+    const { element } = setup({
+      project: null,
+      status: 'loading',
+      error: null,
+      updateStatus: 'idle',
+      updateError: null,
+    });
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Loading project');
     expect(element.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
     expect(element.querySelector('app-overview-header')).toBeNull();
@@ -283,7 +301,13 @@ describe('ProjectDetailsPage', () => {
     expect(element.textContent).toContain('No components have been configured yet.');
   });
   it('offers navigation rather than retry for a missing project', () => {
-    const { element } = setup({ project: null, status: 'not-found', error: null });
+    const { element } = setup({
+      project: null,
+      status: 'not-found',
+      error: null,
+      updateStatus: 'idle',
+      updateError: null,
+    });
     expect(element.textContent).toContain('Project not found');
     expect(element.querySelector('button')).toBeNull();
   });
@@ -292,6 +316,8 @@ describe('ProjectDetailsPage', () => {
       project: null,
       status: 'error',
       error: 'Please try again',
+      updateStatus: 'idle',
+      updateError: null,
     });
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('Please try again');
     element.querySelector<HTMLButtonElement>('button')!.click();

@@ -153,3 +153,51 @@ describe('ProjectApiClient project creation identity', () => {
     http.verify();
   });
 });
+
+describe('ProjectApiClient project updates', () => {
+  const ownerId = '00000000-0000-4000-8000-000000000010';
+  const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
+  const draft = {
+    name: 'Garage API',
+    description: 'Updated cloud diagnostics',
+    architectureType: 'hybrid' as const,
+  };
+
+  function setup(production: boolean, mockProjectOwnerId: string | null) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PROJECT_IDENTITY_CONFIG, useValue: { production, mockProjectOwnerId } },
+      ],
+    });
+    return {
+      client: TestBed.inject(ProjectApiClient),
+      http: TestBed.inject(HttpTestingController),
+    };
+  }
+
+  it('patches the encoded project URL with the draft and configured owner header', async () => {
+    const { client, http } = setup(false, ownerId);
+    const result = firstValueFrom(client.updateProject('project/one', draft));
+    const request = http.expectOne('/api/v1/projects/project%2Fone');
+
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.headers.get('X-User-Id')).toBe(ownerId);
+    expect(request.request.body).toEqual(draft);
+
+    const updatedProject = { id: projectId, ...draft };
+    request.flush(updatedProject);
+    await expect(result).resolves.toEqual(updatedProject);
+    http.verify();
+  });
+
+  it('does not send an update without the configured non-production owner', async () => {
+    const { client, http } = setup(true, ownerId);
+    await expect(firstValueFrom(client.updateProject(projectId, draft))).rejects.toThrow(
+      'Project editing is unavailable until user identity is configured.',
+    );
+    http.expectNone(`/api/v1/projects/${projectId}`);
+    http.verify();
+  });
+});

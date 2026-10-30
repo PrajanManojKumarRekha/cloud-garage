@@ -21,13 +21,32 @@ export class ProjectApiClient {
   private readonly baseUrl = '/api/v1/projects';
 
   createProject(draft: ProjectDraft): Observable<Project> {
+    return this.withOwnerHeader(
+      'Project creation is unavailable until user identity is configured.',
+      (ownerId) =>
+        this.http.post<Project>(this.baseUrl, draft, { headers: { 'X-User-Id': ownerId } }),
+    );
+  }
+
+  updateProject(projectId: string, draft: ProjectDraft): Observable<Project> {
+    return this.withOwnerHeader(
+      'Project editing is unavailable until user identity is configured.',
+      (ownerId) =>
+        this.http.patch<Project>(`${this.baseUrl}/${encodeURIComponent(projectId)}`, draft, {
+          headers: { 'X-User-Id': ownerId },
+        }),
+    );
+  }
+
+  private withOwnerHeader<T>(
+    unavailableMessage: string,
+    request: (ownerId: string) => Observable<T>,
+  ): Observable<T> {
     const ownerId = this.identity.mockProjectOwnerId;
     if (this.identity.production || !ownerId) {
-      return throwError(
-        () => new Error('Project creation is unavailable until user identity is configured.'),
-      );
+      return throwError(() => new Error(unavailableMessage));
     }
-    return this.http.post<Project>(this.baseUrl, draft, { headers: { 'X-User-Id': ownerId } });
+    return request(ownerId);
   }
 
   listProjects(page = 0, size = 20): Observable<ProjectPage> {

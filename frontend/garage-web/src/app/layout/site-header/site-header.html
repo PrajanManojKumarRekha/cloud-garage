@@ -1,35 +1,45 @@
 <div class="announcement">
-  <div class="flock flock-left" aria-hidden="true">
-    @for (bird of birds; track $index) {
-      <svg
-        viewBox="0 0 40 24"
-        [style.animation-delay.s]="-$index * 1.7"
-        [style.top.px]="3 + ($index % 3) * 11"
-      >
-        <path
-          class="bird-wings"
-          d="M13 14C10 9 7 5 3 3C11 4 17 8 20 12C23 10 26 9 29 11L35 12L30 14C27 18 21 19 16 17L7 20L11 16L3 15Z"
-        />
-      </svg>
-    }
+  <div class="announcement-stars announcement-stars-left" aria-hidden="true">
+    <div class="announcement-star-track">
+      @for (track of starTracks; track track) {
+        <div class="announcement-star-group">
+          @for (star of stars; track $index) {
+            <i
+              class="announcement-star"
+              [class.sparkle]="star.sparkle"
+              [style.left.%]="star.x"
+              [style.top.px]="star.y"
+              [style.--star-size.px]="star.size"
+              [style.--star-opacity]="star.opacity"
+              [style.--star-color]="star.color"
+            ></i>
+          }
+        </div>
+      }
+    </div>
   </div>
   <span>
     A clearer view of your cloud <span class="announcement-dot">·</span>
     <a routerLink="/" fragment="platform">Meet Garage ↗</a>
   </span>
-  <div class="flock flock-right" aria-hidden="true">
-    @for (bird of birds; track $index) {
-      <svg
-        viewBox="0 0 40 24"
-        [style.animation-delay.s]="-$index * 1.9"
-        [style.top.px]="3 + ($index % 3) * 11"
-      >
-        <path
-          class="bird-wings"
-          d="M13 14C10 9 7 5 3 3C11 4 17 8 20 12C23 10 26 9 29 11L35 12L30 14C27 18 21 19 16 17L7 20L11 16L3 15Z"
-        />
-      </svg>
-    }
+  <div class="announcement-stars announcement-stars-right" aria-hidden="true">
+    <div class="announcement-star-track">
+      @for (track of starTracks; track track) {
+        <div class="announcement-star-group">
+          @for (star of stars; track $index) {
+            <i
+              class="announcement-star"
+              [class.sparkle]="star.sparkle"
+              [style.left.%]="star.x"
+              [style.top.px]="star.y"
+              [style.--star-size.px]="star.size"
+              [style.--star-opacity]="star.opacity"
+              [style.--star-color]="star.color"
+            ></i>
+          }
+        </div>
+      }
+    </div>
   </div>
 </div>
 

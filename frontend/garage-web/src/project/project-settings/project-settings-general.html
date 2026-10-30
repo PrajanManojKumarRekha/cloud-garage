@@ -3,7 +3,61 @@
   <p>Configure this project.</p>
 </header>
 
-<section class="placeholder" aria-labelledby="settings-coming-soon">
-  <h2 id="settings-coming-soon">Coming soon</h2>
-  <p>Project configuration isn’t available yet. Nothing on this page changes your project.</p>
+<section class="settings-panel" aria-label="General project settings">
+  @if (status() === 'idle' || status() === 'loading') {
+    <p class="feedback" role="status">Loading project settings…</p>
+  } @else if (status() === 'not-found') {
+    <div class="feedback error" role="alert">
+      <h2>Project not found</h2>
+      <p>This project may have been removed.</p>
+      <a routerLink="/projects">Browse projects</a>
+    </div>
+  } @else if (status() === 'error') {
+    <app-error-panel
+      [message]="error() ?? 'We couldn’t load this project. Please try again.'"
+      (retried)="retry()"
+    />
+  } @else {
+    @if (project(); as current) {
+      <div class="panel-header">
+        <h2>Project information</h2>
+        <p>Update the name, description, or architecture type for this project.</p>
+      </div>
+
+      @if (updateStatus() === 'loading') {
+        <p class="feedback" role="status">Saving changes…</p>
+      } @else if (updateStatus() === 'success') {
+        <p class="feedback success" role="status">Project settings saved.</p>
+      } @else if (updateStatus() === 'error') {
+        <p class="feedback error" role="alert">
+          {{ updateError() ?? 'We couldn’t save these changes. Please try again.' }}
+        </p>
+      }
+
+      <app-project-form
+        [initialValues]="projectDraft()"
+        [submitting]="isUpdating()"
+        variant="settings"
+        submitLabel="Save changes"
+        submittingLabel="Saving…"
+        [cancelLink]="'/projects/' + current.id"
+        (projectSubmitted)="saveProject($event)"
+      />
+    }
+  }
 </section>
+
+@if (status() === 'success' && project(); as current) {
+  <section class="settings-panel identity-panel" aria-labelledby="project-identity-heading">
+    <div class="panel-header">
+      <h2 id="project-identity-heading">Project identity</h2>
+    </div>
+    <div class="identity-row">
+      <div>
+        <span class="identity-label" id="project-id-label">Project ID</span>
+        <p class="identity-help">Uniquely identifies this project in Garage.</p>
+      </div>
+      <code class="project-id" aria-labelledby="project-id-label">{{ current.id }}</code>
+    </div>
+  </section>
+}
