@@ -5,11 +5,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml README.md ./
-COPY app ./app
+# The build context is the repository root, because the shared contracts/ folder lives there:
+#   docker build -f backend/diagnosis-service/Dockerfile -t garage/diagnosis-service:dev .
+COPY backend/diagnosis-service/pyproject.toml backend/diagnosis-service/README.md ./
+COPY backend/diagnosis-service/app ./app
 RUN python -m pip install --no-cache-dir . \
     && groupadd --gid 10001 diagnosis \
     && useradd --uid 10001 --gid diagnosis --no-create-home diagnosis
+
+# Schemas the service validates against, and the database migrations (run with `python -m alembic upgrade head`).
+COPY contracts ./contracts
+COPY backend/diagnosis-service/alembic.ini ./alembic.ini
+COPY backend/diagnosis-service/migrations ./migrations
+ENV DIAGNOSIS_CONTRACTS_DIR=/app/contracts
 
 USER diagnosis
 
@@ -21,4 +29,5 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
 # Credentials are passed at runtime via environment variables, never baked into the image.
 # Required: DIAGNOSIS_GEMINI_API_KEY, DIAGNOSIS_OPENAI_API_KEY (non-empty, service fails at startup if missing).
 # Optional: DIAGNOSIS_GEMINI_MODEL, DIAGNOSIS_OPENAI_MODEL, DIAGNOSIS_ENVIRONMENT, DIAGNOSIS_APP_NAME.
+# Needed for diagnoses: DIAGNOSIS_DATABASE_URL (PostgreSQL) and PROJECT_SERVICE_URI (default http://project-service:8080).
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

@@ -39,10 +39,11 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  # The build context is the repository root so the image can include the shared contracts/ folder.
   diagnosis-service:
-    build:
-      context: ../../backend/diagnosis-service
-      dockerfile: Dockerfile
+    build: &diagnosis-build
+      context: ../..
+      dockerfile: backend/diagnosis-service/Dockerfile
     image: garage/diagnosis-service:dev
     environment:
       DIAGNOSIS_ENVIRONMENT: dev-local
@@ -50,6 +51,40 @@ services:
       DIAGNOSIS_OPENAI_API_KEY: ${DIAGNOSIS_OPENAI_API_KEY}
       DIAGNOSIS_GEMINI_MODEL: ${DIAGNOSIS_GEMINI_MODEL:-gemini-3.8-flash}
       DIAGNOSIS_OPENAI_MODEL: ${DIAGNOSIS_OPENAI_MODEL:-gpt-6.1-sol}
+      DIAGNOSIS_DATABASE_URL: postgresql+psycopg://garage:garage@diagnosis-postgres:5432/garage_diagnosis
+      PROJECT_SERVICE_URI: http://project-service:8080
+    depends_on:
+      diagnosis-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Runs once and exits: brings the diagnosis database up to the latest migration.
+  diagnosis-migrate:
+    build: *diagnosis-build
+    image: garage/diagnosis-service:dev
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    environment:
+      DIAGNOSIS_DATABASE_URL: postgresql+psycopg://garage:garage@diagnosis-postgres:5432/garage_diagnosis
+    depends_on:
+      diagnosis-postgres:
+        condition: service_healthy
+    restart: "no"
+
+  diagnosis-postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: garage_diagnosis
+      POSTGRES_USER: garage
+      POSTGRES_PASSWORD: garage
+    volumes:
+      - diagnosis-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U garage -d garage_diagnosis
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   project-service:
@@ -179,4 +214,5 @@ services:
 
 volumes:
   project-postgres-data:
+  diagnosis-postgres-data:
   rabbitmq-data:

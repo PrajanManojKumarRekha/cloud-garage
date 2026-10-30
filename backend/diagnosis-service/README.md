@@ -42,7 +42,7 @@ Stop the server with Ctrl+C. Run `deactivate` to leave the virtual environment.
 From the repository root:
 
 ```sh
-docker build -t garage/diagnosis-service:dev backend/diagnosis-service
+docker build -f backend/diagnosis-service/Dockerfile -t garage/diagnosis-service:dev .
 docker run --rm -d --name garage-diagnosis-check -p 127.0.0.1:8082:8080 -e DIAGNOSIS_ENVIRONMENT=dev-local garage/diagnosis-service:dev
 curl --fail http://127.0.0.1:8082/health
 docker inspect --format '{{.State.Health.Status}}' garage-diagnosis-check
@@ -50,11 +50,22 @@ docker exec garage-diagnosis-check id
 docker stop garage-diagnosis-check
 ```
 
+**The build command changed.** It used to be `docker build -t garage/diagnosis-service:dev backend/diagnosis-service`
+(context: the service folder). That command no longer works, because the image now needs the repository-root
+`contracts/` folder; use the command above, run from the repository root. `docker compose` already does this.
+
 The container listens on port 8080; this example maps host port 8082 to avoid
 the gateway's host port 8080. The runtime user has UID/GID 10001, without root
 privileges. Application files are owned by root and readable by the runtime user.
 The image installs runtime dependencies only and excludes local environments,
-tests, caches, and Git files from its build context.
+tests, caches, and Git files from its build context. **The build context is the
+repository root** (note the final `.`), because the image includes the shared
+`contracts/` folder (schemas the service validates against; `DIAGNOSIS_CONTRACTS_DIR`
+points at it) and the database migrations (`alembic.ini`, `migrations/`). Its ignore
+rules are in `backend/diagnosis-service/Dockerfile.dockerignore`. Any deployment
+pipeline that builds this image must use the same context. Diagnoses also need
+`DIAGNOSIS_DATABASE_URL` (PostgreSQL) and `PROJECT_SERVICE_URI`; the example above sets
+neither, so it only shows `/health`.
 
 Pass `DIAGNOSIS_ENVIRONMENT=prod` instead to disable API documentation. Both
 environments retain `/health` as liveness only. The Docker health check requests
@@ -103,6 +114,13 @@ Compose starts Diagnosis Service in `dev-local` mode, matching the other service
 inherited Dockerfile health check to pass. Diagnosis has no published host port;
 other containers reach it at `http://diagnosis-service:8080`.
 
+Diagnosis has its own database. Three services start in order: `diagnosis-postgres` (its own PostgreSQL 17 with a
+`diagnosis-postgres-data` volume; development credentials only, like `project-postgres`), then
+`diagnosis-migrate` (runs once, `python -m alembic upgrade head`, then exits), then `diagnosis-service`
+(`DIAGNOSIS_DATABASE_URL`, and `PROJECT_SERVICE_URI` pointing at `http://project-service:8080`). The database is
+not published to the host. `docker compose down -v` deletes the volume and every stored diagnosis. Both model API
+keys are still required; the service refuses to start without them.
+
 With a valid access token for the configured issuer and audience in
 `ACCESS_TOKEN`, check through the gateway:
 
@@ -113,9 +131,9 @@ curl --fail --header "Authorization: Bearer ${ACCESS_TOKEN}" http://localhost:80
 The gateway maps this GET request to Diagnosis `/health`, returning
 `{"status":"UP"}`. All `/api/**` requests require authentication under existing
 gateway security rules. Direct Docker/Azure probes use `/health` without a token.
-The health route takes priority over the general diagnosis route. Other
-`/api/v1/diagnoses` requests retain their original path; diagnosis endpoints are
-not implemented yet and return 404 after successful gateway authentication.
+The health route takes priority over the general diagnosis route. Requests under
+`/api/v1/projects/{projectId}/diagnoses` are routed to Diagnosis as well (see the endpoint sections below); that
+routing is covered by the gateway's route tests and has not been tried through a running gateway with a real token.
 
 The gateway reads `DIAGNOSIS_SERVICE_URI`, defaulting to
 `http://diagnosis-service:8080`. Compose accepts an override through the same
@@ -499,11 +517,9 @@ Errors from the model client are not caught and not retried.
 - **The default spec values are placeholders.** Only the p95 latency primary metric, 3 runs and
   the `testsPass` plus max-error-rate gate were chosen. The error-rate limit, workload, weights
   and seed in `app/spec/defaults.py` still have to be confirmed by the team.
-- **The Docker image has no `contracts/` folder yet.** The compiler reads the schemas from
-  `contracts/` (or the folder in `DIAGNOSIS_CONTRACTS_DIR`), so it works in local runs and tests
-  but not in the container until the image copies that folder in. `check_contracts_dir` fails
-  clearly when the folder is missing, but it is not called at startup yet because that would
-  stop the current image from starting.
+- **Contracts in the image.** The compiler reads the schemas from `contracts/` (or the folder in
+  `DIAGNOSIS_CONTRACTS_DIR`). The Docker image now contains that folder and sets the variable. `check_contracts_dir`
+  fails clearly when the folder is missing, but it is not called at startup.
 - There is no endpoint for this yet.
 
 ## Ranked recommendations (SCRUM-99)
@@ -619,8 +635,8 @@ not a spec. Only a bad reply counts as a failed attempt; errors from the model c
   (5 requests a minute) was hit during the run and the fallback handled it. That is a single run on one
   small project, so how often real models return a valid list, whether their ranking is generally good, and
   how well the prompt resists hostile code are still unknown.
-- **The Docker image has no `contracts/` folder yet**, so the loop raises `ContractsNotFound` in the container
-  until the image copies it in. It works in local runs and tests.
+- **Contracts in the image.** The Docker image now contains `contracts/` and sets `DIAGNOSIS_CONTRACTS_DIR`, so the
+  loop no longer raises `ContractsNotFound` in the container because of a missing folder.
 - There is no endpoint for this yet.
 
 **The project context has no contract of its own.** `ProjectContext` (the goal, a repo summary, the files,
