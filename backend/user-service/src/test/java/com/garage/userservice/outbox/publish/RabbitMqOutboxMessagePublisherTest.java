@@ -20,8 +20,7 @@ class RabbitMqOutboxMessagePublisherTest {
 
   private static final String EXCHANGE = "garage.account-deletion";
   private static final String ROUTING_KEY = "account.deletion.requested";
-  private static final UUID JOB_ID =
-      UUID.fromString("87fa9df5-1d54-46c9-b403-24ad50591b42");
+  private static final UUID JOB_ID = UUID.fromString("87fa9df5-1d54-46c9-b403-24ad50591b42");
   private static final String EVENT_TYPE = "garage.account.deletion.requested.v1";
   private static final String PAYLOAD = "{\"schemaVersion\":1}";
 
@@ -52,7 +51,9 @@ class RabbitMqOutboxMessagePublisherTest {
     RabbitMqOutboxMessagePublisher publisher =
         new RabbitMqOutboxMessagePublisher(rabbitTemplate, EXCHANGE, ROUTING_KEY);
     AmqpException failure = new AmqpException("broker unavailable");
-    doThrow(failure).when(rabbitTemplate).send(Mockito.eq(EXCHANGE), Mockito.eq(ROUTING_KEY), Mockito.any());
+    doThrow(failure)
+        .when(rabbitTemplate)
+        .send(Mockito.eq(EXCHANGE), Mockito.eq(ROUTING_KEY), Mockito.any());
 
     assertThatThrownBy(() -> publisher.publish(new OutboxMessage(JOB_ID, EVENT_TYPE, PAYLOAD)))
         .isSameAs(failure);

@@ -24,7 +24,8 @@ class AzureServiceBusOutboxConfig {
       @Value("${garage.account-deletion.outbox.azure.queue-name}") String queueName) {
     if (namespace.isBlank()) {
       throw new IllegalStateException(
-          "garage.account-deletion.outbox.azure.fully-qualified-namespace is required when Azure outbox publishing is enabled");
+          "garage.account-deletion.outbox.azure.fully-qualified-namespace is required when Azure "
+              + "outbox publishing is enabled");
     }
     if (queueName.isBlank()) {
       throw new IllegalStateException(

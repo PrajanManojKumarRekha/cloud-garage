@@ -33,9 +33,7 @@ class AuthenticatedIdentityTest {
 
   @Test
   void enforcesIdentityStorageLimits() {
-    assertThat(
-            validator.validate(
-                new AuthenticatedIdentity("i".repeat(2049), "s".repeat(256))))
+    assertThat(validator.validate(new AuthenticatedIdentity("i".repeat(2049), "s".repeat(256))))
         .extracting(violation -> violation.getPropertyPath().toString())
         .containsExactlyInAnyOrder("issuer", "subject");
   }
