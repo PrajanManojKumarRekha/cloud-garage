@@ -1,4 +1,4 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.providers;
 
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import java.util.List;

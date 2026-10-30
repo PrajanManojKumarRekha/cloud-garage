@@ -9,11 +9,11 @@ import com.garage.projectservice.connectintegration.repository.ProjectIntegratio
 import com.garage.projectservice.connectintegration.repository.RepositoryLinkRepository;
 import com.garage.projectservice.domain.model.CodeRepository;
 import com.garage.projectservice.domain.model.ProjectIntegration;
+import com.garage.projectservice.integrations.credentials.CredentialRefresher;
 import com.garage.projectservice.integrations.credentials.RepositoryCredential;
-import com.garage.projectservice.integrations.oauth.CredentialRefresher;
-import com.garage.projectservice.integrations.oauth.RemoteRepository;
-import com.garage.projectservice.integrations.oauth.RepositoryProvider;
-import com.garage.projectservice.integrations.oauth.RepositoryProviders;
+import com.garage.projectservice.integrations.models.RemoteRepository;
+import com.garage.projectservice.integrations.providers.RepositoryProvider;
+import com.garage.projectservice.integrations.providers.RepositoryProviders;
 import com.garage.projectservice.shared.exceptions.IntegrationNotFoundException;
 import java.util.UUID;
 import org.springframework.stereotype.Service;

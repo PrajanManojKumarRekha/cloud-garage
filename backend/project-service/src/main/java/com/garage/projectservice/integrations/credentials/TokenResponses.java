@@ -1,16 +1,15 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.credentials;
 
-import com.garage.projectservice.integrations.credentials.RepositoryCredential;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import java.time.Instant;
 import java.util.Map;
 
 /** Turns a provider's token response into a {@link RepositoryCredential}. */
-final class TokenResponses {
+public final class TokenResponses {
 
   private TokenResponses() {}
 
-  static RepositoryCredential toCredential(
+  public static RepositoryCredential toCredential(
       String provider, Map<String, Object> body, String fallbackRefreshToken) {
     Object access = body == null ? null : body.get("access_token");
     if (!(access instanceof String token) || token.isBlank()) {

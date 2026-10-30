@@ -1,7 +1,6 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.credentials;
 
-import com.garage.projectservice.integrations.credentials.CredentialStore;
-import com.garage.projectservice.integrations.credentials.RepositoryCredential;
+import com.garage.projectservice.integrations.providers.RepositoryProvider;
 import com.garage.projectservice.shared.exceptions.IntegrationNotFoundException;
 import java.time.Clock;
 import java.time.Duration;

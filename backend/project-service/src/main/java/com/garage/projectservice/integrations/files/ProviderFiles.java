@@ -1,4 +1,4 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.files;
 
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
@@ -13,24 +13,26 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 /** Checks and download helpers shared by the providers' file reading. */
-final class ProviderFiles {
+public final class ProviderFiles {
 
   private static final Pattern NAME_PART = Pattern.compile("[A-Za-z0-9._-]+");
   private static final int MAX_PATH_CHARS = 300;
+
   /** GitHub caps a recursive tree at 7 MB; a little more room means we never cut a valid answer. */
-  static final int MAX_LIST_BYTES = 8 * 1024 * 1024;
+  public static final int MAX_LIST_BYTES = 8 * 1024 * 1024;
+
   private static final int CHUNK = 8 * 1024;
 
   private ProviderFiles() {}
 
   /** The two parts of a repository address: owner (or workspace) and repository name. */
-  record Coordinates(String owner, String name) {}
+  public record Coordinates(String owner, String name) {}
 
   /**
    * Reads owner and name from a stored repository URL such as https://github.com/team/app. Only
    * these two parts are used; the host always comes from the provider, never from the stored URL.
    */
-  static Coordinates coordinates(String repositoryUrl) {
+  public static Coordinates coordinates(String repositoryUrl) {
     String path;
     try {
       path = URI.create(repositoryUrl).getPath();
@@ -41,7 +43,8 @@ final class ProviderFiles {
     if (parts.length != 2) {
       throw new InvalidRequestException("The repository address cannot be used");
     }
-    String name = parts[1].endsWith(".git") ? parts[1].substring(0, parts[1].length() - 4) : parts[1];
+    String name =
+        parts[1].endsWith(".git") ? parts[1].substring(0, parts[1].length() - 4) : parts[1];
     for (String part : new String[] {parts[0], name}) {
       if (!NAME_PART.matcher(part).matches() || part.equals(".") || part.equals("..")) {
         throw new InvalidRequestException("The repository address cannot be used");
@@ -50,10 +53,16 @@ final class ProviderFiles {
     return new Coordinates(parts[0], name);
   }
 
-  /** Rejects paths that are empty, long, absolute, contain "..", backslashes or control characters. */
-  static String[] pathSegments(String path) {
-    if (path == null || path.isBlank() || path.length() > MAX_PATH_CHARS || path.startsWith("/")
-        || path.contains("\\") || path.chars().anyMatch(Character::isISOControl)) {
+  /**
+   * Rejects paths that are empty, long, absolute, contain "..", backslashes or control characters.
+   */
+  public static String[] pathSegments(String path) {
+    if (path == null
+        || path.isBlank()
+        || path.length() > MAX_PATH_CHARS
+        || path.startsWith("/")
+        || path.contains("\\")
+        || path.chars().anyMatch(Character::isISOControl)) {
       throw new InvalidRequestException("The file path is not valid");
     }
     String[] segments = path.split("/", -1);
@@ -65,11 +74,11 @@ final class ProviderFiles {
     return segments;
   }
 
-  static long deadline(RemoteFiles.Limits limits) {
+  public static long deadline(RemoteFiles.Limits limits) {
     return System.nanoTime() + limits.timeBudget().toNanos();
   }
 
-  static boolean expired(long deadline) {
+  public static boolean expired(long deadline) {
     return System.nanoTime() - deadline > 0;
   }
 
@@ -77,7 +86,7 @@ final class ProviderFiles {
    * Reads a whole response body, failing if it is larger than `maxBytes` or the time budget runs
    * out. For answers the caller cannot use in part (a file list), so there is no partial result.
    */
-  static byte[] readAll(InputStream body, int maxBytes, long deadline) throws IOException {
+  public static byte[] readAll(InputStream body, int maxBytes, long deadline) throws IOException {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     byte[] buffer = new byte[CHUNK];
     int read;
@@ -97,7 +106,7 @@ final class ProviderFiles {
    * Reads at most `maxBytes` of a download and turns it into text. Stops as soon as the file is
    * known to be too big or the time budget has run out, so a huge or slow file is never held.
    */
-  static RemoteFiles.Content readText(
+  public static RemoteFiles.Content readText(
       InputStream body, long declaredLength, RemoteFiles.Limits limits, long deadline)
       throws IOException {
     if (declaredLength > limits.maxFileBytes()) {

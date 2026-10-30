@@ -1,4 +1,4 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.credentials;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -8,8 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.garage.projectservice.integrations.credentials.CredentialStore;
-import com.garage.projectservice.integrations.credentials.RepositoryCredential;
+import com.garage.projectservice.integrations.providers.RepositoryProvider;
 import com.garage.projectservice.shared.exceptions.IntegrationNotFoundException;
 import java.time.Clock;
 import java.time.Instant;

@@ -1,4 +1,4 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.files;
 
 import java.time.Duration;
 import java.util.List;

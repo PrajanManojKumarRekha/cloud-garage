@@ -22,7 +22,11 @@ HTTP request -> controller -> feature service -> feature repository/integration
 - Controllers contain HTTP concerns only and never call repositories.
 - Feature services own workflow and transaction boundaries.
 - Feature repositories own only that use case's database access.
-- External systems belong under `integrations`.
+- External systems belong under `integrations`, grouped by job: `config` (provider properties and
+  HTTP client setup), `providers` (GitHub and Bitbucket adapters), `credentials` (storage, refresh
+  and token parsing), `files` (listing and reading repository files) and `models` (provider-neutral
+  data shapes). The providers still make their own HTTP calls. Extracting `GitHubClient` and
+  `BitbucketClient` out of them is a possible later improvement.
 - `shared` is reserved for code already reused across features.
 - Java package names are lowercase without hyphens, for example `createproject`.
 

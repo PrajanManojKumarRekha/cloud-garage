@@ -1,4 +1,4 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.files;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,8 +32,16 @@ class ProviderFilesTest {
 
   @Test
   void rejectsAddressesThatAreNotOwnerAndName() {
-    for (String url : new String[] {"https://github.com/only-one", "https://github.com/a/b/c",
-        "https://github.com/a/..", "https://github.com/a/b%2Fc", "https://github.com/a/b c", "", ":::"}) {
+    for (String url :
+        new String[] {
+          "https://github.com/only-one",
+          "https://github.com/a/b/c",
+          "https://github.com/a/..",
+          "https://github.com/a/b%2Fc",
+          "https://github.com/a/b c",
+          "",
+          ":::"
+        }) {
       assertThatThrownBy(() -> ProviderFiles.coordinates(url))
           .as(url)
           .isInstanceOf(InvalidRequestException.class);
@@ -48,8 +56,10 @@ class ProviderFilesTest {
 
   @Test
   void rejectsUnsafePaths() {
-    for (String path : new String[] {"", "  ", "/etc/passwd", "a/../b", "..", "a//b", "a/", "a\\b",
-        "a\u0000b", "x".repeat(301)}) {
+    for (String path :
+        new String[] {
+          "", "  ", "/etc/passwd", "a/../b", "..", "a//b", "a/", "a\\b", "a\u0000b", "x".repeat(301)
+        }) {
       assertThatThrownBy(() -> ProviderFiles.pathSegments(path))
           .as(path)
           .isInstanceOf(InvalidRequestException.class);
@@ -82,19 +92,25 @@ class ProviderFilesTest {
   @Test
   void readsAWholeBodyWithinTheLimits() throws IOException {
     byte[] data = "abc".getBytes(StandardCharsets.UTF_8);
-    assertThat(ProviderFiles.readAll(new ByteArrayInputStream(data), 3, ProviderFiles.deadline(LIMITS)))
+    assertThat(
+            ProviderFiles.readAll(
+                new ByteArrayInputStream(data), 3, ProviderFiles.deadline(LIMITS)))
         .isEqualTo(data);
   }
 
   @Test
   void failsAWholeBodyThatIsTooLargeOrTooSlow() {
     assertThatThrownBy(
-            () -> ProviderFiles.readAll(
-                new ByteArrayInputStream(new byte[4]), 3, ProviderFiles.deadline(LIMITS)))
+            () ->
+                ProviderFiles.readAll(
+                    new ByteArrayInputStream(new byte[4]), 3, ProviderFiles.deadline(LIMITS)))
         .isInstanceOf(ProviderCommunicationException.class);
     assertThatThrownBy(
-            () -> ProviderFiles.readAll(
-                new ByteArrayInputStream(new byte[1]), 3, ProviderFiles.deadline(LIMITS) - Duration.ofSeconds(10).toNanos()))
+            () ->
+                ProviderFiles.readAll(
+                    new ByteArrayInputStream(new byte[1]),
+                    3,
+                    ProviderFiles.deadline(LIMITS) - Duration.ofSeconds(10).toNanos()))
         .isInstanceOf(ProviderCommunicationException.class);
   }
 
@@ -102,7 +118,8 @@ class ProviderFilesTest {
   void failsWhenTheTimeBudgetRunsOutMidDownload() {
     RemoteFiles.Limits instant = new RemoteFiles.Limits(10, 100, Duration.ZERO);
     InputStream slow = new ByteArrayInputStream("abc".getBytes(StandardCharsets.UTF_8));
-    assertThatThrownBy(() -> ProviderFiles.readText(slow, -1, instant, ProviderFiles.deadline(instant) - 1))
+    assertThatThrownBy(
+            () -> ProviderFiles.readText(slow, -1, instant, ProviderFiles.deadline(instant) - 1))
         .isInstanceOf(ProviderCommunicationException.class);
   }
 }

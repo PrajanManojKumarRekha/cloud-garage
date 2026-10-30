@@ -16,8 +16,8 @@ import com.garage.projectservice.connectintegration.repository.ProjectIntegratio
 import com.garage.projectservice.domain.model.OAuthState;
 import com.garage.projectservice.integrations.credentials.CredentialStore;
 import com.garage.projectservice.integrations.credentials.RepositoryCredential;
-import com.garage.projectservice.integrations.oauth.RepositoryProvider;
-import com.garage.projectservice.integrations.oauth.RepositoryProviders;
+import com.garage.projectservice.integrations.providers.RepositoryProvider;
+import com.garage.projectservice.integrations.providers.RepositoryProviders;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import java.time.Instant;
 import java.util.Optional;

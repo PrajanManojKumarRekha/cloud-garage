@@ -1,4 +1,4 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.config;
 
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;

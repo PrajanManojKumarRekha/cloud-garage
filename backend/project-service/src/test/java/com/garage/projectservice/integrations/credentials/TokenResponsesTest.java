@@ -1,9 +1,8 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.credentials;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.garage.projectservice.integrations.credentials.RepositoryCredential;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import java.time.Instant;
 import java.util.Map;

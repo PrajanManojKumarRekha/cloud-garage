@@ -1,4 +1,4 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.providers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -9,8 +9,9 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.garage.projectservice.integrations.config.OAuthProviderProperties.ProviderSettings;
 import com.garage.projectservice.integrations.credentials.RepositoryCredential;
-import com.garage.projectservice.integrations.oauth.OAuthProviderProperties.ProviderSettings;
+import com.garage.projectservice.integrations.files.RemoteFiles;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
 import java.time.Duration;
@@ -76,7 +77,8 @@ class BitbucketProviderFilesTest {
         .andRespond(
             withSuccess(
                 "{\"values\":[{\"path\":\"a\",\"type\":\"commit_file\",\"size\":1}],\"next\":\""
-                    + page2 + "\"}",
+                    + page2
+                    + "\"}",
                 MediaType.APPLICATION_JSON));
     server
         .expect(requestTo(page2))

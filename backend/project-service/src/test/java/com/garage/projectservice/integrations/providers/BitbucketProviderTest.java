@@ -1,4 +1,4 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.providers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -9,8 +9,9 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.garage.projectservice.integrations.config.OAuthProviderProperties.ProviderSettings;
 import com.garage.projectservice.integrations.credentials.RepositoryCredential;
-import com.garage.projectservice.integrations.oauth.OAuthProviderProperties.ProviderSettings;
+import com.garage.projectservice.integrations.models.RemoteRepository;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;

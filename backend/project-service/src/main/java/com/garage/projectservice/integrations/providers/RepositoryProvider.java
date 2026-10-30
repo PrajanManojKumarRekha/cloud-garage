@@ -1,6 +1,8 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.providers;
 
 import com.garage.projectservice.integrations.credentials.RepositoryCredential;
+import com.garage.projectservice.integrations.files.RemoteFiles;
+import com.garage.projectservice.integrations.models.RemoteRepository;
 import java.net.URI;
 
 /** One source-control provider (GitHub, Bitbucket) behind the shared OAuth flow. */
@@ -23,7 +25,10 @@ public interface RepositoryProvider {
    * address stored on the linked repository.
    */
   RemoteFiles.Listing listFiles(
-      RepositoryCredential credential, String repositoryUrl, String branch, RemoteFiles.Limits limits);
+      RepositoryCredential credential,
+      String repositoryUrl,
+      String branch,
+      RemoteFiles.Limits limits);
 
   /** Reads one file as text. A missing, oversized or binary file is reported, not thrown. */
   RemoteFiles.Content readFile(

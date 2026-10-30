@@ -1,7 +1,13 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.providers;
 
+import com.garage.projectservice.integrations.config.OAuthProviderProperties;
+import com.garage.projectservice.integrations.config.OAuthProviderProperties.ProviderSettings;
+import com.garage.projectservice.integrations.config.ProviderHttpClients;
 import com.garage.projectservice.integrations.credentials.RepositoryCredential;
-import com.garage.projectservice.integrations.oauth.OAuthProviderProperties.ProviderSettings;
+import com.garage.projectservice.integrations.credentials.TokenResponses;
+import com.garage.projectservice.integrations.files.ProviderFiles;
+import com.garage.projectservice.integrations.files.RemoteFiles;
+import com.garage.projectservice.integrations.models.RemoteRepository;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
 import java.net.URI;

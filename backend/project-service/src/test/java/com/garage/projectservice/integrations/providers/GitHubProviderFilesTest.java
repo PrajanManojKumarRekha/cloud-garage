@@ -1,4 +1,4 @@
-package com.garage.projectservice.integrations.oauth;
+package com.garage.projectservice.integrations.providers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,8 +10,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.garage.projectservice.integrations.config.OAuthProviderProperties.ProviderSettings;
 import com.garage.projectservice.integrations.credentials.RepositoryCredential;
-import com.garage.projectservice.integrations.oauth.OAuthProviderProperties.ProviderSettings;
+import com.garage.projectservice.integrations.files.ProviderFiles;
+import com.garage.projectservice.integrations.files.RemoteFiles;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
 import java.time.Duration;
@@ -48,7 +50,9 @@ class GitHubProviderFilesTest {
   @Test
   void listsOnlyFilesWithTheirSizes() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/develop?recursive=1"))
+        .expect(
+            requestTo(
+                "https://api.github.com/repos/team-jawa/garage/git/trees/develop?recursive=1"))
         .andExpect(method(HttpMethod.GET))
         .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer gho_token"))
         .andRespond(
@@ -69,7 +73,9 @@ class GitHubProviderFilesTest {
   @Test
   void encodesBranchNamesThatContainSlashes() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/feature%2Fx?recursive=1"))
+        .expect(
+            requestTo(
+                "https://api.github.com/repos/team-jawa/garage/git/trees/feature%2Fx?recursive=1"))
         .andRespond(withSuccess("{\"tree\":[]}", MediaType.APPLICATION_JSON));
 
     assertThat(provider.listFiles(CREDENTIAL, REPO_URL, "feature/x", LIMITS).files()).isEmpty();
@@ -79,7 +85,8 @@ class GitHubProviderFilesTest {
   @Test
   void stopsAtTheFileCountLimitAndSaysSo() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
+        .expect(
+            requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
         .andRespond(
             withSuccess(
                 "{\"tree\":[{\"path\":\"a\",\"type\":\"blob\",\"size\":1},"
@@ -96,7 +103,8 @@ class GitHubProviderFilesTest {
   @Test
   void passesOnGitHubsOwnTruncationFlag() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
+        .expect(
+            requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
         .andRespond(withSuccess("{\"truncated\":true,\"tree\":[]}", MediaType.APPLICATION_JSON));
 
     assertThat(provider.listFiles(CREDENTIAL, REPO_URL, "main", LIMITS).truncated()).isTrue();
@@ -105,7 +113,8 @@ class GitHubProviderFilesTest {
   @Test
   void reportsAMissingOrInaccessibleRepository() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
+        .expect(
+            requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
         .andRespond(withResourceNotFound());
 
     assertThatThrownBy(() -> provider.listFiles(CREDENTIAL, REPO_URL, "main", LIMITS))
@@ -115,7 +124,8 @@ class GitHubProviderFilesTest {
   @Test
   void failsAListingThatOutlastsTheTimeBudget() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
+        .expect(
+            requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
         .andRespond(withSuccess("{\"tree\":[]}", MediaType.APPLICATION_JSON));
     RemoteFiles.Limits noTime = new RemoteFiles.Limits(2, 50, Duration.ofNanos(-1));
 
@@ -126,7 +136,8 @@ class GitHubProviderFilesTest {
   @Test
   void failsAListingLargerThanGitHubsOwnCap() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
+        .expect(
+            requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
         .andRespond(
             withSuccess("x".repeat(ProviderFiles.MAX_LIST_BYTES + 1), MediaType.APPLICATION_JSON));
 
@@ -137,7 +148,8 @@ class GitHubProviderFilesTest {
   @Test
   void failsAListingThatIsNotJson() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
+        .expect(
+            requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
         .andRespond(withSuccess("<html>not json</html>", MediaType.APPLICATION_JSON));
 
     assertThatThrownBy(() -> provider.listFiles(CREDENTIAL, REPO_URL, "main", LIMITS))
@@ -147,7 +159,8 @@ class GitHubProviderFilesTest {
   @Test
   void reportsAGitHubOutageWhenListing() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
+        .expect(
+            requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
         .andRespond(withServerError());
 
     assertThatThrownBy(() -> provider.listFiles(CREDENTIAL, REPO_URL, "main", LIMITS))
@@ -157,7 +170,9 @@ class GitHubProviderFilesTest {
   @Test
   void readsAFileAsRawText() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/contents/src/app.py?ref=develop"))
+        .expect(
+            requestTo(
+                "https://api.github.com/repos/team-jawa/garage/contents/src/app.py?ref=develop"))
         .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer gho_token"))
         .andExpect(header(HttpHeaders.ACCEPT, "application/vnd.github.raw+json"))
         .andRespond(withSuccess("print('hi')\n", MediaType.TEXT_PLAIN));
@@ -172,7 +187,8 @@ class GitHubProviderFilesTest {
   @Test
   void reportsAMissingFileWithoutFailing() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/contents/gone.py?ref=main"))
+        .expect(
+            requestTo("https://api.github.com/repos/team-jawa/garage/contents/gone.py?ref=main"))
         .andRespond(withResourceNotFound());
 
     assertThat(provider.readFile(CREDENTIAL, REPO_URL, "main", "gone.py", LIMITS).skippedReason())
@@ -182,7 +198,8 @@ class GitHubProviderFilesTest {
   @Test
   void skipsAFileOverTheSizeLimit() {
     server
-        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/contents/big.txt?ref=main"))
+        .expect(
+            requestTo("https://api.github.com/repos/team-jawa/garage/contents/big.txt?ref=main"))
         .andRespond(withSuccess("x".repeat(51), MediaType.TEXT_PLAIN));
 
     assertThat(provider.readFile(CREDENTIAL, REPO_URL, "main", "big.txt", LIMITS).skippedReason())
