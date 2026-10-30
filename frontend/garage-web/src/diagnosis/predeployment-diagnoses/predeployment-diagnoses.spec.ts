@@ -4,7 +4,12 @@ import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 
 import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
-import { DiagnosisDetail } from '../../shared/data-access/diagnosis/diagnosis.types';
+import {
+  DiagnosisDetail,
+  DiagnosisRecommendation,
+  DiagnosisResult,
+  DiagnosisVariantResult,
+} from '../../shared/data-access/diagnosis/diagnosis.types';
 import { PredeploymentDiagnosesPage } from './predeployment-diagnoses';
 
 describe('PredeploymentDiagnosesPage', () => {
@@ -12,12 +17,14 @@ describe('PredeploymentDiagnosesPage', () => {
   let fixture: ComponentFixture<PredeploymentDiagnosesPage>;
   let createDiagnosis: ReturnType<typeof vi.fn>;
   let getDiagnosis: ReturnType<typeof vi.fn>;
+  let getDiagnosisResult: ReturnType<typeof vi.fn>;
   let confirmDiagnosis: ReturnType<typeof vi.fn>;
   let routeParams: BehaviorSubject<ParamMap>;
 
   beforeEach(async () => {
     createDiagnosis = vi.fn().mockReturnValue(of({}));
     getDiagnosis = vi.fn().mockReturnValue(of(diagnosis()));
+    getDiagnosisResult = vi.fn().mockReturnValue(of(diagnosisResult()));
     confirmDiagnosis = vi.fn().mockReturnValue(of({}));
     routeParams = new BehaviorSubject(convertToParamMap({ projectId }));
     await TestBed.configureTestingModule({
@@ -32,6 +39,7 @@ describe('PredeploymentDiagnosesPage', () => {
           useValue: {
             createProjectDiagnosis: createDiagnosis,
             getProjectDiagnosis: getDiagnosis,
+            getProjectDiagnosisResult: getDiagnosisResult,
             confirmProjectDiagnosisSpec: confirmDiagnosis,
           },
         },
@@ -315,7 +323,8 @@ describe('PredeploymentDiagnosesPage', () => {
     await vi.advanceTimersByTimeAsync(6000);
 
     expect(getDiagnosis).toHaveBeenCalledTimes(1);
-    expect(fixture.nativeElement.textContent).toContain('Diagnosis completed');
+    expect(getDiagnosisResult).toHaveBeenCalledWith(projectId, 'diagnosis-id');
+    expect(fixture.nativeElement.textContent).toContain('Diagnosis results');
     expect(fixture.nativeElement.querySelector('app-diagnosis-summary')).toBeNull();
     vi.useRealTimers();
   });
@@ -335,6 +344,7 @@ describe('PredeploymentDiagnosesPage', () => {
     await vi.advanceTimersByTimeAsync(6000);
 
     expect(getDiagnosis).toHaveBeenCalledTimes(1);
+    expect(getDiagnosisResult).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('The language model is unavailable.');
     expect(fixture.nativeElement.querySelector('app-diagnosis-summary')).toBeNull();
     vi.useRealTimers();
@@ -398,6 +408,176 @@ describe('PredeploymentDiagnosesPage', () => {
       ...overrides,
     };
   }
+
+  it('does not fetch a result before diagnosis completion', () => {
+    createDiagnosis.mockReturnValue(of(diagnosis({ status: 'RUNNING' })));
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Improve checkout reliability.');
+    submitDiagnosis(fixture);
+
+    expect(getDiagnosisResult).not.toHaveBeenCalled();
+  });
+
+  it('shows result loading and fetches the completed diagnosis result once', () => {
+    const pendingResult = new Subject<DiagnosisResult>();
+    getDiagnosisResult.mockReturnValue(pendingResult);
+    createDiagnosis.mockReturnValue(
+      of(diagnosis({ status: 'COMPLETED', request_payload: { goal: 'Reduce checkout latency.' } })),
+    );
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Reduce checkout latency.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+
+    expect(getDiagnosisResult).toHaveBeenCalledTimes(1);
+    expect(getDiagnosisResult).toHaveBeenCalledWith(projectId, 'diagnosis-id');
+    expect(fixture.nativeElement.textContent).toContain('Loading diagnosis result…');
+    expect(fixture.componentInstance.selectedDiagnosis()?.status).toBe('COMPLETED');
+
+    pendingResult.next(diagnosisResult());
+    pendingResult.complete();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Real benchmarking has not been performed for this diagnosis.',
+    );
+  });
+
+  it('renders actual result data and does not show completed fixture findings', () => {
+    const result = diagnosisResult({
+      explanation: 'No measured variant is available yet.',
+    });
+    getDiagnosisResult.mockReturnValue(of(result));
+    createDiagnosis.mockReturnValue(
+      of(diagnosis({ status: 'COMPLETED', request_payload: { goal: 'Reduce checkout latency.' } })),
+    );
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Reduce checkout latency.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Reduce checkout latency.');
+    expect(fixture.nativeElement.textContent).toContain('No measured variant is available yet.');
+    expect(fixture.nativeElement.textContent).not.toContain('N+1 queries in predictions');
+    expect(fixture.nativeElement.querySelector('app-diagnosis-latest-summary')).toBeNull();
+  });
+
+  it('labels source none as not measured and suppresses variant metrics', () => {
+    const result = diagnosisResult({
+      variants: diagnosisResult().variants.map((variant) => ({
+        ...variant,
+        metrics: { latencyP95: { median: 11, variance: 2 } },
+      })),
+    });
+    getDiagnosisResult.mockReturnValue(of(result));
+    createDiagnosis.mockReturnValue(of(diagnosis({ status: 'COMPLETED' })));
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find reliability risks.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Not measured yet');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Real benchmarking has not been performed for this diagnosis.',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('median: 11');
+  });
+
+  it('does not present notMeasured decisions or zero-run variants as measured performance', () => {
+    getDiagnosisResult.mockReturnValue(of(diagnosisResult()));
+    createDiagnosis.mockReturnValue(of(diagnosis({ status: 'COMPLETED' })));
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find reliability risks.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Not measured yet');
+    expect(fixture.nativeElement.textContent).not.toContain('completed runs');
+  });
+
+  it('labels expected gain as an estimate and shows recommendation evidence', () => {
+    const recommendation = diagnosisRecommendation([
+      'public.orders(customer_id)',
+      'slow query plan',
+    ]);
+    createDiagnosis.mockReturnValue(
+      of(diagnosis({ status: 'COMPLETED', recommendations: [recommendation] })),
+    );
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find reliability risks.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Estimated gain: 25% on latencyP95');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Backed by: public.orders(customer_id); slow query plan',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('Performance gain: 25%');
+  });
+
+  it('shows a model-judgment fallback for recommendations with empty evidence', () => {
+    createDiagnosis.mockReturnValue(
+      of(diagnosis({ status: 'COMPLETED', recommendations: [diagnosisRecommendation([])] })),
+    );
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find reliability risks.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Model judgment — no supporting finding');
+  });
+
+  it('keeps diagnosis COMPLETED when result retrieval fails', () => {
+    getDiagnosisResult.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            statusText: 'Service Unavailable',
+            error: { detail: 'The result service is unavailable.' },
+          }),
+      ),
+    );
+    createDiagnosis.mockReturnValue(of(diagnosis({ status: 'COMPLETED' })));
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find reliability risks.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedDiagnosis()?.status).toBe('COMPLETED');
+    expect(fixture.nativeElement.textContent).toContain('Result unavailable');
+    expect(fixture.nativeElement.textContent).toContain('The result service is unavailable.');
+    expect(fixture.nativeElement.textContent).toContain('The diagnosis itself is still complete.');
+    expect(fixture.nativeElement.textContent).not.toContain('Diagnosis failed');
+  });
+
+  it('fetches the result once when polling reaches COMPLETED', async () => {
+    vi.useFakeTimers();
+    createDiagnosis.mockReturnValue(of(diagnosis({ status: 'RUNNING' })));
+    getDiagnosis
+      .mockReturnValueOnce(of(diagnosis({ status: 'RUNNING' })))
+      .mockReturnValueOnce(of(diagnosis({ status: 'COMPLETED' })));
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find reliability risks.');
+    submitDiagnosis(fixture);
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getDiagnosisResult).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(6000);
+
+    expect(getDiagnosisResult).toHaveBeenCalledTimes(1);
+    expect(getDiagnosisResult).toHaveBeenCalledWith(projectId, 'diagnosis-id');
+    vi.useRealTimers();
+  });
 
   it('keeps the dialog and goal open with the backend detail after a 422 response', () => {
     createDiagnosis.mockReturnValue(
@@ -473,4 +653,40 @@ function submitDiagnosis(fixture: ComponentFixture<PredeploymentDiagnosesPage>):
   const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
   form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   fixture.detectChanges();
+}
+
+function diagnosisResult(overrides: Partial<DiagnosisResult> = {}): DiagnosisResult {
+  const variants: DiagnosisVariantResult[] = (
+    ['baseline', 'sandboxA', 'sandboxB', 'solo'] as const
+  ).map((variantId) => ({
+    variantId,
+    disposition: 'notMeasured',
+    runCount: 0,
+  }));
+
+  return {
+    specHash: `sha256:${'a'.repeat(64)}`,
+    source: 'none',
+    workloadKind: 'synthetic',
+    runsPerVariant: 3,
+    variants,
+    decision: { result: 'notMeasured', variantIds: [] },
+    explanation: 'Real benchmarking has not been performed.',
+    ...overrides,
+  };
+}
+
+function diagnosisRecommendation(evidence: string[]): DiagnosisRecommendation {
+  return {
+    rank: 1,
+    title: 'Add an index for customer lookup',
+    bottleneck: { type: 'database', componentId: 'component-id' },
+    rationale: 'The lookup can scan many records.',
+    proposedChange: 'Add an index on the customer lookup column.',
+    strategy: 'indexing',
+    expectedGain: { metric: 'latencyP95', estimatedImprovementPercent: 25 },
+    synergiesWith: [],
+    conflictsWith: [],
+    evidence,
+  };
 }

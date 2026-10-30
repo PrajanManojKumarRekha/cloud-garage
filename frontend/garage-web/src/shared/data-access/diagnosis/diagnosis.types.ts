@@ -40,4 +40,63 @@ export interface DiagnosisDetail {
   request_payload?: { goal?: string };
   draft_spec_payload?: unknown | null;
   error_message?: string | null;
+  recommendations?: DiagnosisRecommendation[];
+}
+
+export interface DiagnosisRecommendation {
+  rank: number;
+  title: string;
+  bottleneck: {
+    type: string;
+    componentId: string;
+  };
+  rationale: string;
+  proposedChange: string;
+  strategy: string;
+  expectedGain: {
+    metric: string;
+    estimatedImprovementPercent: number;
+  };
+  synergiesWith: number[];
+  conflictsWith: number[];
+  evidence?: string[];
+}
+
+export type DiagnosisResultSource = 'none' | 'simulated';
+export type DiagnosisDecisionResult = 'winner' | 'tie' | 'noValidVariant' | 'notMeasured';
+export type DiagnosisVariantDisposition =
+  | 'scored'
+  | 'insufficientRuns'
+  | 'violatedConstraint'
+  | 'failedCorrectness'
+  | 'notBenchmarked'
+  | 'notMeasured';
+
+export interface DiagnosisVariantResult {
+  variantId: 'baseline' | 'sandboxA' | 'sandboxB' | 'solo';
+  disposition: DiagnosisVariantDisposition;
+  runCount: number;
+  failedChecks?: string[];
+  violatedConstraints?: Array<{
+    metric: string;
+    operator: 'lt' | 'lte' | 'gt' | 'gte';
+    threshold: number;
+    observed: number;
+  }>;
+  metrics?: Record<string, { median: number; variance: number }>;
+  score?: number;
+  inParetoSet?: boolean;
+}
+
+export interface DiagnosisResult {
+  specHash: string;
+  source: DiagnosisResultSource;
+  workloadKind: 'synthetic';
+  runsPerVariant: number;
+  variants: DiagnosisVariantResult[];
+  decision: {
+    result: DiagnosisDecisionResult;
+    variantIds: DiagnosisVariantResult['variantId'][];
+  };
+  explanation: string;
 }

@@ -71,10 +71,126 @@
         <h2>Diagnosis failed</h2>
         <p>{{ diagnosisFailureMessage(diagnosis) }}</p>
       </section>
-    } @else {
-      <section class="diagnosis-state terminal-state" aria-live="polite">
-        <h2>Diagnosis completed</h2>
-        <p>Results will be available here in a later update.</p>
+    } @else if (diagnosis.status === 'COMPLETED') {
+      <section class="completed-diagnosis">
+        <div class="completed-heading">
+          <div>
+            <p class="eyebrow">Completed diagnosis</p>
+            <h2>Diagnosis results</h2>
+          </div>
+          <span class="completed-status">COMPLETED</span>
+        </div>
+        <p class="completed-goal"><strong>Goal:</strong> {{ selectedGoal() }}</p>
+
+        @if (resultLoading()) {
+          <section class="diagnosis-state result-state" aria-live="polite" aria-busy="true">
+            <h3>Loading diagnosis result…</h3>
+          </section>
+        } @else if (resultError(); as message) {
+          <section class="diagnosis-state result-state" role="alert">
+            <h3>Result unavailable</h3>
+            <p>{{ message }}</p>
+            <p>The diagnosis itself is still complete.</p>
+          </section>
+        } @else if (diagnosisResult(); as result) {
+          <section class="result-summary" aria-label="Diagnosis result summary">
+            <article class="result-card">
+              <p class="eyebrow">Decision</p>
+              <h3>{{ diagnosisResultLabel(result) }}</h3>
+              <p>{{ result.explanation }}</p>
+              @if (result.decision.variantIds.length > 0 && !isResultNotMeasured(result)) {
+                <p class="decision-variants">
+                  {{ result.decision.variantIds.join(', ') }}
+                </p>
+              }
+            </article>
+            <article class="result-card">
+              <p class="eyebrow">Benchmark status</p>
+              @if (isResultNotMeasured(result)) {
+                <h3>Not measured yet</h3>
+                <p>Real benchmarking has not been performed for this diagnosis.</p>
+              } @else {
+                <h3>{{ result.runsPerVariant }} runs per variant</h3>
+                <p>Workload: {{ result.workloadKind }}</p>
+              }
+            </article>
+          </section>
+
+          <section class="result-section" aria-labelledby="variant-results-heading">
+            <div class="result-section-heading">
+              <div>
+                <p class="eyebrow">Diagnosis output</p>
+                <h3 id="variant-results-heading">Variant results</h3>
+              </div>
+            </div>
+            <div class="variant-grid">
+              @for (variant of result.variants; track variant.variantId) {
+                <article class="variant-card">
+                  <div class="variant-heading">
+                    <h4>{{ variantLabel(variant.variantId) }}</h4>
+                    <span>{{ variant.disposition }}</span>
+                  </div>
+                  @if (isVariantNotMeasured(variant, result)) {
+                    <p class="not-measured">Not measured yet</p>
+                  } @else {
+                    <p>{{ variant.runCount }} completed runs</p>
+                    @for (metric of variantMetrics(variant); track metric.metric) {
+                      <p class="variant-metric">
+                        {{ metric.metric }} median: {{ metric.median }}
+                        <span>(variance {{ metric.variance }})</span>
+                      </p>
+                    }
+                  }
+                </article>
+              }
+            </div>
+          </section>
+
+          <section class="result-section" aria-labelledby="recommendations-heading">
+            <div class="result-section-heading">
+              <div>
+                <p class="eyebrow">Recommended changes</p>
+                <h3 id="recommendations-heading">Recommendations</h3>
+              </div>
+              <span>{{ diagnosis.recommendations?.length ?? 0 }}</span>
+            </div>
+            @if (diagnosis.recommendations?.length) {
+              <div class="recommendation-list">
+                @for (
+                  recommendation of diagnosis.recommendations ?? [];
+                  track recommendation.rank
+                ) {
+                  <article class="recommendation-card">
+                    <div class="recommendation-heading">
+                      <h4>{{ recommendation.title }}</h4>
+                      <span>{{ recommendation.strategy }}</span>
+                    </div>
+                    <p>{{ recommendation.rationale }}</p>
+                    <p class="proposed-change">{{ recommendation.proposedChange }}</p>
+                    <p class="estimated-gain">
+                      Estimated gain: {{ recommendation.expectedGain.estimatedImprovementPercent }}%
+                      on {{ recommendation.expectedGain.metric }}
+                    </p>
+                    @if (recommendationEvidence(recommendation).length > 0) {
+                      <p class="recommendation-evidence">
+                        <strong>Backed by:</strong>
+                        {{ recommendationEvidence(recommendation).join('; ') }}
+                      </p>
+                    } @else {
+                      <p class="recommendation-evidence evidence-muted">
+                        Model judgment — no supporting finding
+                      </p>
+                    }
+                  </article>
+                }
+              </div>
+            } @else {
+              <p class="recommendations-unavailable">
+                Recommendations are not included in this diagnosis response.
+              </p>
+            }
+          </section>
+        }
       </section>
     }
   </main>

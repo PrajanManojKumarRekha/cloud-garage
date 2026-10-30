@@ -49,6 +49,9 @@ import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.s
 import { toUserMessage } from '../../core/http/api-error-message';
 import {
   DiagnosisDetail,
+  DiagnosisRecommendation,
+  DiagnosisResult,
+  DiagnosisVariantResult,
   DiagnosisStatus,
 } from '../../shared/data-access/diagnosis/diagnosis.types';
 
@@ -58,6 +61,12 @@ const POLL_INTERVAL_MS = 2000;
 interface DraftPayloadField {
   label: string;
   value: string;
+}
+
+interface VariantMetricView {
+  metric: string;
+  median: number;
+  variance: number;
 }
 
 @Component({
@@ -99,6 +108,9 @@ export class PredeploymentDiagnosesPage implements OnInit {
   readonly confirming = signal(false);
   readonly confirmError = signal<string | null>(null);
   readonly pollingError = signal<string | null>(null);
+  readonly diagnosisResult = signal<DiagnosisResult | null>(null);
+  readonly resultLoading = signal(false);
+  readonly resultError = signal<string | null>(null);
   readonly goalValid = computed(
     () => this.goal().trim().length > 0 && this.goal().length <= this.maxGoalLength,
   );
@@ -131,6 +143,7 @@ export class PredeploymentDiagnosesPage implements OnInit {
     });
   });
   private readonly selectedDiagnosisIds = new Subject<string | null>();
+  private readonly resultRequests = new Set<string>();
 
   constructor() {
     effect(() => {
@@ -276,6 +289,55 @@ export class PredeploymentDiagnosesPage implements OnInit {
     );
   }
 
+  diagnosisResultLabel(result: DiagnosisResult): string {
+    if (this.isResultNotMeasured(result)) return 'Not measured yet';
+    switch (result.decision.result) {
+      case 'winner':
+        return 'Recommended variant';
+      case 'tie':
+        return 'Variants are statistically tied';
+      case 'notMeasured':
+        return 'Not measured yet';
+      default:
+        return 'No valid variant';
+    }
+  }
+
+  isResultNotMeasured(result: DiagnosisResult): boolean {
+    return result.source === 'none' || result.decision.result === 'notMeasured';
+  }
+
+  isVariantNotMeasured(variant: DiagnosisVariantResult, result: DiagnosisResult): boolean {
+    return (
+      this.isResultNotMeasured(result) ||
+      variant.disposition === 'notMeasured' ||
+      variant.disposition === 'notBenchmarked' ||
+      variant.runCount === 0
+    );
+  }
+
+  variantLabel(variantId: DiagnosisVariantResult['variantId']): string {
+    return variantId === 'baseline'
+      ? 'Baseline'
+      : variantId === 'sandboxA'
+        ? 'Sandbox A'
+        : variantId === 'sandboxB'
+          ? 'Sandbox B'
+          : 'Solo recommendation';
+  }
+
+  variantMetrics(variant: DiagnosisVariantResult): VariantMetricView[] {
+    return Object.entries(variant.metrics ?? {}).map(([metric, values]) => ({
+      metric,
+      median: values.median,
+      variance: values.variance,
+    }));
+  }
+
+  recommendationEvidence(recommendation: DiagnosisRecommendation): string[] {
+    return recommendation.evidence?.filter((item) => item.trim().length > 0) ?? [];
+  }
+
   draftSpecFields(payload: unknown): DraftPayloadField[] {
     if (!isRecord(payload)) {
       return [{ label: 'Draft data', value: this.formatDraftPayload(payload) }];
@@ -322,18 +384,22 @@ export class PredeploymentDiagnosesPage implements OnInit {
   }
 
   private selectDiagnosis(diagnosis: DiagnosisDetail, goal: string): void {
+    const previousDiagnosisId = this.selectedDiagnosis()?.id;
+    if (previousDiagnosisId !== diagnosis.id) this.resetResultState();
     this.selectedDiagnosis.set(diagnosis);
     this.selectedGoal.set(goal);
     this.diagnosisSelectionError.set(null);
     this.confirmError.set(null);
     this.pollingError.set(null);
     if (shouldPoll(diagnosis)) this.selectedDiagnosisIds.next(diagnosis.id);
+    if (diagnosis.status === 'COMPLETED') this.loadResult(diagnosis);
   }
 
   private updateSelectedDiagnosis(diagnosis: DiagnosisDetail): void {
     if (diagnosis.id !== this.selectedDiagnosis()?.id) return;
     this.selectedDiagnosis.set(diagnosis);
     this.createdDiagnosis.set(diagnosis);
+    if (diagnosis.status === 'COMPLETED') this.loadResult(diagnosis);
   }
 
   private clearSelectedDiagnosis(): void {
@@ -342,7 +408,50 @@ export class PredeploymentDiagnosesPage implements OnInit {
     this.diagnosisSelectionError.set(null);
     this.confirmError.set(null);
     this.pollingError.set(null);
+    this.resetResultState();
     this.selectedDiagnosisIds.next(null);
+  }
+
+  private resetResultState(): void {
+    this.diagnosisResult.set(null);
+    this.resultLoading.set(false);
+    this.resultError.set(null);
+    this.resultRequests.clear();
+  }
+
+  private loadResult(diagnosis: DiagnosisDetail): void {
+    if (this.resultRequests.has(diagnosis.id)) return;
+    const projectId = this.projectId();
+    if (!projectId) {
+      this.resultError.set('The project could not be identified. Please try again.');
+      return;
+    }
+
+    this.resultRequests.add(diagnosis.id);
+    this.resultLoading.set(true);
+    this.resultError.set(null);
+    this.diagnosisService
+      .getProjectDiagnosisResult(projectId, diagnosis.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          if (this.selectedDiagnosis()?.id === diagnosis.id) this.resultLoading.set(false);
+        }),
+      )
+      .subscribe({
+        next: (result) => {
+          if (this.selectedDiagnosis()?.id === diagnosis.id) {
+            this.diagnosisResult.set(result);
+          }
+        },
+        error: (error: unknown) => {
+          if (this.selectedDiagnosis()?.id === diagnosis.id) {
+            this.resultError.set(
+              diagnosisErrorMessage(error, 'Unable to load the completed diagnosis result.'),
+            );
+          }
+        },
+      });
   }
 
   private pollDiagnosis(diagnosisId: string) {
@@ -382,7 +491,37 @@ function diagnosisDetailFromResponse(value: unknown): DiagnosisDetail | null {
   if (typeof value['error_message'] === 'string' || value['error_message'] === null) {
     detail.error_message = value['error_message'];
   }
+  if (Array.isArray(value['recommendations'])) {
+    detail.recommendations = value['recommendations'].flatMap((recommendation) =>
+      isDiagnosisRecommendation(recommendation) ? [recommendation] : [],
+    );
+  }
   return detail;
+}
+
+function isDiagnosisRecommendation(value: unknown): value is DiagnosisRecommendation {
+  if (!isRecord(value) || !isRecord(value['bottleneck']) || !isRecord(value['expectedGain'])) {
+    return false;
+  }
+  const expectedGain = value['expectedGain'];
+  return (
+    typeof value['rank'] === 'number' &&
+    typeof value['title'] === 'string' &&
+    typeof value['bottleneck']['type'] === 'string' &&
+    typeof value['bottleneck']['componentId'] === 'string' &&
+    typeof value['rationale'] === 'string' &&
+    typeof value['proposedChange'] === 'string' &&
+    typeof value['strategy'] === 'string' &&
+    typeof expectedGain['metric'] === 'string' &&
+    typeof expectedGain['estimatedImprovementPercent'] === 'number' &&
+    Array.isArray(value['synergiesWith']) &&
+    value['synergiesWith'].every((rank) => typeof rank === 'number') &&
+    Array.isArray(value['conflictsWith']) &&
+    value['conflictsWith'].every((rank) => typeof rank === 'number') &&
+    (!('evidence' in value) ||
+      (Array.isArray(value['evidence']) &&
+        value['evidence'].every((item) => typeof item === 'string')))
+  );
 }
 
 function isDiagnosisStatus(value: unknown): value is DiagnosisStatus {
