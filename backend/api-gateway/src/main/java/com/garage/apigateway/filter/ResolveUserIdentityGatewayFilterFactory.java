@@ -65,8 +65,7 @@ public class ResolveUserIdentityGatewayFilterFactory extends AbstractGatewayFilt
             .onErrorResume(
                 AccountDeletionInProgressException.class,
                 ignored ->
-                    writeError(
-                        exchange, HttpStatus.CONFLICT, ACCOUNT_DELETION_IN_PROGRESS_BODY))
+                    writeError(exchange, HttpStatus.CONFLICT, ACCOUNT_DELETION_IN_PROGRESS_BODY))
             .onErrorResume(
                 IdentityServiceUnavailableException.class,
                 ignored ->

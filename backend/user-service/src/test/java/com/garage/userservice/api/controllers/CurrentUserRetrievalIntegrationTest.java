@@ -47,10 +47,10 @@ class CurrentUserRetrievalIntegrationTest {
 
   @Test
   void returnsCurrentUserStoredInPostgres() throws Exception {
-    User user =
-        repository.saveAndFlush(new User(ISSUER, SUBJECT, "alice@example.com", "Alice"));
+    User user = repository.saveAndFlush(new User(ISSUER, SUBJECT, "alice@example.com", "Alice"));
 
-    mvc.perform(get("/api/v1/users/me").with(jwt().jwt(token -> token.issuer(ISSUER).subject(SUBJECT))))
+    mvc.perform(
+            get("/api/v1/users/me").with(jwt().jwt(token -> token.issuer(ISSUER).subject(SUBJECT))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(user.getId().toString()))
         .andExpect(jsonPath("$.email").value("alice@example.com"))

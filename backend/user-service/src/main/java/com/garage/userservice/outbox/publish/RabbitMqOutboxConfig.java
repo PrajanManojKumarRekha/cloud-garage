@@ -14,8 +14,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @ConditionalOnProperty(name = "garage.account-deletion.outbox.enabled", havingValue = "true")
-@ConditionalOnProperty(
-    name = "garage.account-deletion.outbox.provider", havingValue = "rabbitmq")
+@ConditionalOnProperty(name = "garage.account-deletion.outbox.provider", havingValue = "rabbitmq")
 class RabbitMqOutboxConfig {
 
   @Bean

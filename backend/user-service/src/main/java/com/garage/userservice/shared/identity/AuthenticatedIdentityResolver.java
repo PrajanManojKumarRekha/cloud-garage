@@ -14,8 +14,7 @@ public class AuthenticatedIdentityResolver {
     String subject = authentication.getToken().getSubject();
 
     if (issuer == null || subject == null || subject.isBlank()) {
-      throw new BadCredentialsException(
-          "Authenticated JWT must contain issuer and subject claims");
+      throw new BadCredentialsException("Authenticated JWT must contain issuer and subject claims");
     }
 
     return new AuthenticatedIdentity(issuer.toString(), subject);

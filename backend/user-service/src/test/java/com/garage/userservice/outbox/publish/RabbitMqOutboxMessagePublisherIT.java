@@ -37,8 +37,7 @@ class RabbitMqOutboxMessagePublisherIT {
 
   @BeforeAll
   static void configureRabbitMq() {
-    connectionFactory =
-        new CachingConnectionFactory(RABBITMQ.getHost(), RABBITMQ.getAmqpPort());
+    connectionFactory = new CachingConnectionFactory(RABBITMQ.getHost(), RABBITMQ.getAmqpPort());
     connectionFactory.setUsername(RABBITMQ.getAdminUsername());
     connectionFactory.setPassword(RABBITMQ.getAdminPassword());
 

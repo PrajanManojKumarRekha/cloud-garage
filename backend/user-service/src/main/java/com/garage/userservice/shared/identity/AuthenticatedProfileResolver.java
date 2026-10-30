@@ -9,8 +9,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class AuthenticatedProfileResolver {
 
-  private static final String NAMESPACED_EMAIL =
-      "https://garage-project-service/claims/email";
+  private static final String NAMESPACED_EMAIL = "https://garage-project-service/claims/email";
   private static final String NAMESPACED_EMAIL_VERIFIED =
       "https://garage-project-service/claims/email_verified";
   private static final String NAMESPACED_DISPLAY_NAME =

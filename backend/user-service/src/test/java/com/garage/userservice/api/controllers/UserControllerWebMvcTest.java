@@ -24,8 +24,8 @@ import com.garage.userservice.createuser.dto.CreateUserRequest;
 import com.garage.userservice.createuser.service.CreateUserService;
 import com.garage.userservice.getorcreateuser.service.GetOrCreateUserService;
 import com.garage.userservice.identityresolution.service.IdentityResolutionService;
-import com.garage.userservice.shared.exceptions.UserAlreadyExistsException;
 import com.garage.userservice.shared.exceptions.AccountDeletionInProgressException;
+import com.garage.userservice.shared.exceptions.UserAlreadyExistsException;
 import com.garage.userservice.shared.exceptions.UserNotFoundException;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
 import com.garage.userservice.shared.identity.AuthenticatedIdentityResolver;
@@ -305,7 +305,9 @@ class UserControllerWebMvcTest {
   void rejectsCurrentUserRequestWhenAuthenticatedJwtHasNoSubject() throws Exception {
     mvc.perform(
             get("/api/v1/users/me")
-                .with(jwt().jwt(token -> token.issuer(ISSUER).claims(claims -> claims.remove("sub")))))
+                .with(
+                    jwt()
+                        .jwt(token -> token.issuer(ISSUER).claims(claims -> claims.remove("sub")))))
         .andExpect(status().isUnauthorized());
 
     verify(identityResolutionService, never()).resolve(any());

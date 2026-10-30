@@ -120,8 +120,10 @@ class ResolveUserIdentityGatewayFilterTest extends AbstractGatewayTest {
         .jsonPath("$.code")
         .isEqualTo("ACCOUNT_DELETION_IN_PROGRESS");
 
-    BACKEND.verify(0, com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor(
-        urlPathEqualTo("/api/v1/projects")));
+    BACKEND.verify(
+        0,
+        com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor(
+            urlPathEqualTo("/api/v1/projects")));
   }
 
   @Test
@@ -138,15 +140,12 @@ class ResolveUserIdentityGatewayFilterTest extends AbstractGatewayTest {
                             + "\",\"email\":\"user@example.com\","
                             + "\"displayName\":\"User\",\"status\":\"DELETING\"}")));
 
-    client
-        .post()
-        .uri("/api/v1/projects")
-        .exchange()
-        .expectStatus()
-        .isEqualTo(HttpStatus.CONFLICT);
+    client.post().uri("/api/v1/projects").exchange().expectStatus().isEqualTo(HttpStatus.CONFLICT);
 
-    BACKEND.verify(0, com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor(
-        urlPathEqualTo("/api/v1/projects")));
+    BACKEND.verify(
+        0,
+        com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor(
+            urlPathEqualTo("/api/v1/projects")));
   }
 
   @Test
