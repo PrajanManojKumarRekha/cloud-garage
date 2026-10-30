@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
 import { DiagnosisApiClient } from './diagnosis-api.client';
-import { DiagnosisPage } from './diagnosis.types';
+import { DiagnosisDetail, DiagnosisPage } from './diagnosis.types';
 
 describe('DiagnosisApiClient', () => {
   const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
@@ -25,6 +25,12 @@ describe('DiagnosisApiClient', () => {
     totalElements: 1,
     totalPages: 1,
     last: true,
+  };
+  const diagnosis: DiagnosisDetail = {
+    id: '5b1e7a52-9a41-4f7b-9f0e-2d3c4b5a6f70',
+    status: 'SPEC_DRAFT',
+    request_payload: { goal: 'Find reliability risks' },
+    draft_spec_payload: null,
   };
   let client: DiagnosisApiClient;
   let http: HttpTestingController;
@@ -66,6 +72,27 @@ describe('DiagnosisApiClient', () => {
     expect(request.request.body).toEqual({ request_payload: { goal } });
     request.flush({});
     await expect(result).resolves.toEqual({});
+  });
+
+  it('gets project-scoped diagnosis detail', async () => {
+    const result = firstValueFrom(client.getProjectDiagnosis(projectId, diagnosis.id));
+    const request = http.expectOne(`/api/v1/projects/${projectId}/diagnoses/${diagnosis.id}`);
+
+    expect(request.request.method).toBe('GET');
+    request.flush(diagnosis);
+    await expect(result).resolves.toEqual(diagnosis);
+  });
+
+  it('confirms the project-scoped diagnosis specification', async () => {
+    const result = firstValueFrom(client.confirmProjectDiagnosisSpec(projectId, diagnosis.id));
+    const request = http.expectOne(
+      `/api/v1/projects/${projectId}/diagnoses/${diagnosis.id}/confirm-spec`,
+    );
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+    request.flush(diagnosis);
+    await expect(result).resolves.toEqual(diagnosis);
   });
 
   it('preserves HTTP errors so the page can tell a missing project apart', async () => {

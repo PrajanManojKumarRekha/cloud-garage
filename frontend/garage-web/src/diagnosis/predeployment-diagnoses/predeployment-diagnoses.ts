@@ -12,7 +12,18 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { distinctUntilChanged, finalize, map } from 'rxjs';
+import {
+  catchError,
+  distinctUntilChanged,
+  EMPTY,
+  exhaustMap,
+  finalize,
+  map,
+  Subject,
+  switchMap,
+  takeWhile,
+  timer,
+} from 'rxjs';
 
 import {
   DIAGNOSIS_DASHBOARD_FIXTURE,
@@ -36,6 +47,18 @@ import { DiagnosisRecentRuns } from './components/diagnosis-recent-runs/diagnosi
 import { DiagnosisComponentsAnalyzed } from './components/diagnosis-components-analyzed/diagnosis-components-analyzed';
 import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
 import { toUserMessage } from '../../core/http/api-error-message';
+import {
+  DiagnosisDetail,
+  DiagnosisStatus,
+} from '../../shared/data-access/diagnosis/diagnosis.types';
+
+const TERMINAL_STATUSES: DiagnosisStatus[] = ['COMPLETED', 'FAILED'];
+const POLL_INTERVAL_MS = 2000;
+
+interface DraftPayloadField {
+  label: string;
+  value: string;
+}
 
 @Component({
   selector: 'app-predeployment-diagnoses-page',
@@ -70,6 +93,12 @@ export class PredeploymentDiagnosesPage implements OnInit {
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly createdDiagnosis = signal<unknown | null>(null);
+  readonly selectedDiagnosis = signal<DiagnosisDetail | null>(null);
+  readonly selectedGoal = signal('');
+  readonly diagnosisSelectionError = signal<string | null>(null);
+  readonly confirming = signal(false);
+  readonly confirmError = signal<string | null>(null);
+  readonly pollingError = signal<string | null>(null);
   readonly goalValid = computed(
     () => this.goal().trim().length > 0 && this.goal().length <= this.maxGoalLength,
   );
@@ -101,6 +130,7 @@ export class PredeploymentDiagnosesPage implements OnInit {
       return matchesSeverity && matchesComponent && matchesSearch;
     });
   });
+  private readonly selectedDiagnosisIds = new Subject<string | null>();
 
   constructor() {
     effect(() => {
@@ -109,6 +139,13 @@ export class PredeploymentDiagnosesPage implements OnInit {
         dialog.showModal();
       }
     });
+
+    this.selectedDiagnosisIds
+      .pipe(
+        switchMap((diagnosisId) => (diagnosisId ? this.pollDiagnosis(diagnosisId) : EMPTY)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((diagnosis) => this.updateSelectedDiagnosis(diagnosis));
   }
 
   ngOnInit(): void {
@@ -118,7 +155,13 @@ export class PredeploymentDiagnosesPage implements OnInit {
         distinctUntilChanged(),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((projectId) => this.projectId.set(projectId));
+      .subscribe((projectId) => {
+        const previousProjectId = this.projectId();
+        this.projectId.set(projectId);
+        if (previousProjectId && previousProjectId !== projectId) {
+          this.clearSelectedDiagnosis();
+        }
+      });
   }
 
   updateToolbar(change: DiagnosisToolbarChange): void {
@@ -156,6 +199,7 @@ export class PredeploymentDiagnosesPage implements OnInit {
     }
 
     this.errorMessage.set(null);
+    this.diagnosisSelectionError.set(null);
     this.submitting.set(true);
     this.diagnosisService
       .createProjectDiagnosis(projectId, this.goal())
@@ -164,6 +208,14 @@ export class PredeploymentDiagnosesPage implements OnInit {
         next: (diagnosis) => {
           this.createdDiagnosis.set(diagnosis);
           this.closeDiagnosisDialog();
+          const detail = diagnosisDetailFromResponse(diagnosis);
+          if (detail) {
+            this.selectDiagnosis(detail, detail.request_payload?.goal ?? this.goal());
+          } else {
+            this.diagnosisSelectionError.set(
+              'The diagnosis was created, but its ID and status were not returned.',
+            );
+          }
         },
         error: (error: unknown) => this.errorMessage.set(this.createErrorMessage(error)),
       });
@@ -171,6 +223,83 @@ export class PredeploymentDiagnosesPage implements OnInit {
 
   setSeverityFilter(severity: DiagnosisSeverityFilter): void {
     this.selectedSeverity.set(severity);
+  }
+
+  confirmDiagnosisSpec(): void {
+    const diagnosis = this.selectedDiagnosis();
+    const projectId = this.projectId();
+    if (
+      !diagnosis ||
+      diagnosis.status !== 'SPEC_DRAFT' ||
+      diagnosis.draft_spec_payload == null ||
+      this.confirming()
+    ) {
+      return;
+    }
+
+    if (!projectId) {
+      this.confirmError.set('The project could not be identified. Please try again.');
+      return;
+    }
+
+    this.confirmError.set(null);
+    this.pollingError.set(null);
+    this.confirming.set(true);
+    this.diagnosisService
+      .confirmProjectDiagnosisSpec(projectId, diagnosis.id)
+      .pipe(finalize(() => this.confirming.set(false)))
+      .subscribe({
+        next: (response) => {
+          const updated = diagnosisDetailFromResponse(response);
+          if (updated) this.updateSelectedDiagnosis(updated);
+          this.selectedDiagnosisIds.next(diagnosis.id);
+        },
+        error: (error: unknown) =>
+          this.confirmError.set(
+            diagnosisErrorMessage(error, 'Unable to confirm the diagnosis specification.'),
+          ),
+      });
+  }
+
+  formatDraftPayload(payload: unknown): string {
+    try {
+      return JSON.stringify(payload, null, 2) ?? String(payload);
+    } catch {
+      return String(payload);
+    }
+  }
+
+  diagnosisFailureMessage(diagnosis: DiagnosisDetail): string {
+    return (
+      diagnosis.error_message?.trim() ||
+      toUserMessage(null, 'The diagnosis could not be completed.')
+    );
+  }
+
+  draftSpecFields(payload: unknown): DraftPayloadField[] {
+    if (!isRecord(payload)) {
+      return [{ label: 'Draft data', value: this.formatDraftPayload(payload) }];
+    }
+
+    const fields: [string, string][] = [
+      ['schemaVersion', 'Schema version'],
+      ['name', 'Name'],
+      ['metrics', 'Metrics'],
+      ['primaryMetric', 'Primary metric'],
+      ['weights', 'Metric weights'],
+      ['constraints', 'Performance constraints'],
+      ['correctnessGate', 'Correctness checks'],
+      ['workload', 'Workload'],
+      ['runs', 'Runs per variant'],
+      ['seed', 'Seed'],
+      ['unscored', 'Unscored goals'],
+    ];
+    const rendered = fields.flatMap(([key, label]) =>
+      key in payload ? [{ label, value: this.formatDraftPayload(payload[key]) }] : [],
+    );
+    return rendered.length > 0
+      ? rendered
+      : [{ label: 'Draft data', value: this.formatDraftPayload(payload) }];
   }
 
   private countBySeverity(severity: DiagnosisFindingViewModel['severity']): number {
@@ -186,22 +315,98 @@ export class PredeploymentDiagnosesPage implements OnInit {
   }
 
   private createErrorMessage(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const payload: unknown = error.error;
-      if (
-        typeof payload === 'object' &&
-        payload !== null &&
-        'detail' in payload &&
-        typeof payload.detail === 'string' &&
-        payload.detail.trim()
-      ) {
-        return payload.detail;
-      }
-    }
-
-    return toUserMessage(
+    return diagnosisErrorMessage(
       error,
       'Unable to start the diagnosis. Please review the goal and try again.',
     );
   }
+
+  private selectDiagnosis(diagnosis: DiagnosisDetail, goal: string): void {
+    this.selectedDiagnosis.set(diagnosis);
+    this.selectedGoal.set(goal);
+    this.diagnosisSelectionError.set(null);
+    this.confirmError.set(null);
+    this.pollingError.set(null);
+    if (shouldPoll(diagnosis)) this.selectedDiagnosisIds.next(diagnosis.id);
+  }
+
+  private updateSelectedDiagnosis(diagnosis: DiagnosisDetail): void {
+    if (diagnosis.id !== this.selectedDiagnosis()?.id) return;
+    this.selectedDiagnosis.set(diagnosis);
+    this.createdDiagnosis.set(diagnosis);
+  }
+
+  private clearSelectedDiagnosis(): void {
+    this.selectedDiagnosis.set(null);
+    this.selectedGoal.set('');
+    this.diagnosisSelectionError.set(null);
+    this.confirmError.set(null);
+    this.pollingError.set(null);
+    this.selectedDiagnosisIds.next(null);
+  }
+
+  private pollDiagnosis(diagnosisId: string) {
+    const projectId = this.projectId();
+    if (!projectId) return EMPTY;
+
+    return timer(0, POLL_INTERVAL_MS).pipe(
+      exhaustMap(() => this.diagnosisService.getProjectDiagnosis(projectId, diagnosisId)),
+      takeWhile(shouldPoll, true),
+      catchError((error: unknown) => {
+        this.pollingError.set(diagnosisErrorMessage(error, 'Unable to check diagnosis progress.'));
+        return EMPTY;
+      }),
+    );
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function diagnosisDetailFromResponse(value: unknown): DiagnosisDetail | null {
+  if (!isRecord(value) || typeof value['id'] !== 'string') return null;
+  if (!isDiagnosisStatus(value['status'])) return null;
+
+  const detail: DiagnosisDetail = {
+    id: value['id'],
+    status: value['status'],
+  };
+  if (isRecord(value['request_payload'])) {
+    const goal = value['request_payload']['goal'];
+    if (typeof goal === 'string') detail.request_payload = { goal };
+  }
+  if ('draft_spec_payload' in value) {
+    detail.draft_spec_payload = value['draft_spec_payload'];
+  }
+  if (typeof value['error_message'] === 'string' || value['error_message'] === null) {
+    detail.error_message = value['error_message'];
+  }
+  return detail;
+}
+
+function isDiagnosisStatus(value: unknown): value is DiagnosisStatus {
+  return (
+    value === 'SPEC_DRAFT' ||
+    value === 'SPEC_LOCKED' ||
+    value === 'RUNNING' ||
+    value === 'COMPLETED' ||
+    value === 'FAILED'
+  );
+}
+
+function shouldPoll(diagnosis: DiagnosisDetail): boolean {
+  if (TERMINAL_STATUSES.includes(diagnosis.status)) return false;
+  return !(diagnosis.status === 'SPEC_DRAFT' && diagnosis.draft_spec_payload != null);
+}
+
+function diagnosisErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof HttpErrorResponse && isRecord(error.error)) {
+    const detail = error.error['detail'];
+    if (typeof detail === 'string' && detail.trim()) return detail;
+    const title = error.error['title'];
+    if (typeof title === 'string' && title.trim()) return title;
+  }
+
+  return toUserMessage(error, fallback);
 }

@@ -1,5 +1,6 @@
-// Mirrors the Diagnosis Service job states; a run moves through these as the worker reports progress.
-export type DiagnosisStatus = 'QUEUED' | 'RUNNING' | 'RETRYING' | 'COMPLETED' | 'FAILED';
+export type DiagnosisStatus = 'SPEC_DRAFT' | 'SPEC_LOCKED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+
+export type DiagnosisJobStatus = 'QUEUED' | 'RUNNING' | 'RETRYING' | 'COMPLETED' | 'FAILED';
 
 export type FindingSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
@@ -31,4 +32,12 @@ export interface CreateDiagnosisRequest {
   request_payload: {
     goal: string;
   };
+}
+
+export interface DiagnosisDetail {
+  id: string;
+  status: DiagnosisStatus;
+  request_payload?: { goal?: string };
+  draft_spec_payload?: unknown | null;
+  error_message?: string | null;
 }

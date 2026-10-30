@@ -7,28 +7,108 @@
   <button class="run-button" type="button" (click)="openDiagnosisDialog()">Run diagnosis</button>
 </header>
 
-<main class="diagnosis-dashboard">
-  <app-diagnosis-toolbar (changed)="updateToolbar($event)" />
+@if (selectedDiagnosis(); as diagnosis) {
+  <main class="diagnosis-dashboard">
+    @if (diagnosis.status === 'SPEC_DRAFT' && diagnosis.draft_spec_payload != null) {
+      <section class="diagnosis-state draft-review" aria-labelledby="draft-review-heading">
+        <h2 id="draft-review-heading">Review diagnosis specification</h2>
+        <p class="diagnosis-goal">
+          <strong>Diagnosis goal</strong>
+          <span>{{ selectedGoal() }}</span>
+        </p>
+        <h3>Generated draft</h3>
+        <dl class="draft-fields">
+          @for (field of draftSpecFields(diagnosis.draft_spec_payload); track field.label) {
+            <div class="draft-field">
+              <dt>{{ field.label }}</dt>
+              <dd>{{ field.value }}</dd>
+            </div>
+          }
+        </dl>
+        @if (confirmError(); as message) {
+          <p class="state-error" role="alert">{{ message }}</p>
+        }
+        @if (pollingError(); as message) {
+          <p class="state-error" role="alert">{{ message }}</p>
+        }
+        <div class="state-actions">
+          <button
+            class="confirm-button"
+            type="button"
+            [disabled]="confirming()"
+            (click)="confirmDiagnosisSpec()"
+          >
+            {{ confirming() ? 'Confirming…' : 'Confirm and run' }}
+          </button>
+        </div>
+      </section>
+    } @else if (diagnosis.status === 'SPEC_DRAFT') {
+      <section class="diagnosis-state" aria-live="polite" aria-busy="true">
+        <h2>Generating diagnosis specification…</h2>
+        <p>Garage is preparing a diagnosis specification from your goal.</p>
+        @if (pollingError(); as message) {
+          <p class="state-error" role="alert">{{ message }}</p>
+        }
+      </section>
+    } @else if (diagnosis.status === 'SPEC_LOCKED') {
+      <section class="diagnosis-state" aria-live="polite" aria-busy="true">
+        <h2>Specification confirmed</h2>
+        <p>Preparing diagnosis…</p>
+        @if (pollingError(); as message) {
+          <p class="state-error" role="alert">{{ message }}</p>
+        }
+      </section>
+    } @else if (diagnosis.status === 'RUNNING') {
+      <section class="diagnosis-state" aria-live="polite" aria-busy="true">
+        <h2>Diagnosis running…</h2>
+        <p>Garage is analyzing the project against the confirmed specification.</p>
+        @if (pollingError(); as message) {
+          <p class="state-error" role="alert">{{ message }}</p>
+        }
+      </section>
+    } @else if (diagnosis.status === 'FAILED') {
+      <section class="diagnosis-state terminal-state" aria-live="polite">
+        <h2>Diagnosis failed</h2>
+        <p>{{ diagnosisFailureMessage(diagnosis) }}</p>
+      </section>
+    } @else {
+      <section class="diagnosis-state terminal-state" aria-live="polite">
+        <h2>Diagnosis completed</h2>
+        <p>Results will be available here in a later update.</p>
+      </section>
+    }
+  </main>
+} @else if (diagnosisSelectionError(); as message) {
+  <main class="diagnosis-dashboard">
+    <section class="diagnosis-state terminal-state" role="alert">
+      <h2>Diagnosis started</h2>
+      <p>{{ message }}</p>
+    </section>
+  </main>
+} @else {
+  <main class="diagnosis-dashboard">
+    <app-diagnosis-toolbar (changed)="updateToolbar($event)" />
 
-  <section class="summary-grid" aria-label="Diagnosis summary">
-    <app-diagnosis-latest-summary [run]="dashboard.latestRun" />
-    <app-diagnosis-summary [summary]="dashboard" />
-  </section>
+    <section class="summary-grid" aria-label="Diagnosis summary">
+      <app-diagnosis-latest-summary [run]="dashboard.latestRun" />
+      <app-diagnosis-summary [summary]="dashboard" />
+    </section>
 
-  <app-diagnosis-severity-filters
-    [counts]="severityCounts()"
-    [selected]="selectedSeverity()"
-    (selectedChange)="setSeverityFilter($event)"
-  />
+    <app-diagnosis-severity-filters
+      [counts]="severityCounts()"
+      [selected]="selectedSeverity()"
+      (selectedChange)="setSeverityFilter($event)"
+    />
 
-  <section class="diagnosis-content-grid">
-    <app-diagnosis-findings-list [findings]="filteredFindings()" />
-    <aside class="diagnosis-side-column" aria-label="Diagnosis context">
-      <app-diagnosis-recent-runs [runs]="recentRuns" />
-      <app-diagnosis-components-analyzed [components]="analyzedComponents" />
-    </aside>
-  </section>
-</main>
+    <section class="diagnosis-content-grid">
+      <app-diagnosis-findings-list [findings]="filteredFindings()" />
+      <aside class="diagnosis-side-column" aria-label="Diagnosis context">
+        <app-diagnosis-recent-runs [runs]="recentRuns" />
+        <app-diagnosis-components-analyzed [components]="analyzedComponents" />
+      </aside>
+    </section>
+  </main>
+}
 
 @if (dialogOpen()) {
   <dialog
