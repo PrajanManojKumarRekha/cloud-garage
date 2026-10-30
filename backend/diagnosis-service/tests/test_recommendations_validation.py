@@ -35,6 +35,7 @@ def recommendation(rank: int, component_id: str = COMPONENT_A, synergies=(), con
         "expectedGain": {"metric": "latencyP95", "estimatedImprovementPercent": 25},
         "synergiesWith": list(synergies),
         "conflictsWith": list(conflicts),
+        "evidence": [],
     }
 
 

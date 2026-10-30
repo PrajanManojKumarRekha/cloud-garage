@@ -34,6 +34,7 @@ def recommendations(strategies=None, synergies=None, conflicts=None) -> list[dic
             "expectedGain": {"metric": "latencyP95", "estimatedImprovementPercent": 25},
             "synergiesWith": list(synergies.get(rank, [])),
             "conflictsWith": list(conflicts.get(rank, [])),
+            "evidence": [],
         }
         for rank in range(1, 6)
     ]

@@ -18,6 +18,7 @@ def recommendation(rank: int, conflicts=()) -> dict:
         "expectedGain": {"metric": "latencyP95", "estimatedImprovementPercent": 25},
         "synergiesWith": [],
         "conflictsWith": list(conflicts),
+        "evidence": [],
     }
 
 

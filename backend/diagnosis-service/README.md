@@ -335,6 +335,23 @@ told not to assume an index or key is missing; only `indexes: none` means there 
 pointing at a component that is not in the list shows `unknown component` instead of its id, so the only ids in
 the prompt are ones the model may cite.
 
+**Evidence.** Before asking the model, `find_evidence(project)` (`app/recommendations/findings.py`) makes
+deterministic findings from what the prompt shows, and the prompt lists them in an `evidence` block, one per line:
+
+| Kind | Found when | Key the model cites |
+|---|---|---|
+| `unindexedForeignKey` | a foreign key's columns are not the start of any index or of the primary key | `public.orders(customer_id)` |
+| `missingPrimaryKey` | a table with column details has no primary-key column | `public.audit` |
+| `queryInLoop` | a Python file calls `execute`, `query`, `fetchone`, `filter` and similar inside a loop body or a comprehension (once per item); a call in the loop's header runs once and is not counted | `services/checkout/totals.py:4` |
+
+Every recommendation has a required `evidence` list (at most five keys). The parser checks that each key is one
+of these findings and, when the finding belongs to a component, that it is the recommendation's bottleneck
+component; a file's component is the one whose source path is the longest whole-folder prefix of the file path.
+An empty list is allowed and means the fix rests on the model's judgement alone, so the UI should say so. Tables
+without column details give no findings (Project Service does not store them yet), only Python files are read,
+files that do not parse are skipped, and at most 50 findings are shown. The checks are simple patterns: they can
+miss real problems and flag harmless code, which is why a finding backs a recommendation rather than being one.
+
 **The size limits are placeholders.** `app/recommendations/prompting.py` limits the summary, each file, all
 files together, the number of components, relationships and tables, and the size of the tables block, counted
 in characters, not tokens. The team has to confirm

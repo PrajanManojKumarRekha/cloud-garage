@@ -53,7 +53,7 @@ def recommendations_reply() -> str:
         "rationale": "Queries run one per item.", "proposedChange": "Batch the queries.",
         "strategy": strategies[rank - 1],
         "expectedGain": {"metric": "latencyP95", "estimatedImprovementPercent": 10 * rank},
-        "synergiesWith": [], "conflictsWith": [],
+        "synergiesWith": [], "conflictsWith": [], "evidence": [],
     } for rank in range(1, 6)]})
 
 

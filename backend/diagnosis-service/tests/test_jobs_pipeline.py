@@ -64,6 +64,7 @@ def recommendations(conflicts: dict[int, list[int]] | None = None) -> list[dict]
         "expectedGain": {"metric": "latencyP95", "estimatedImprovementPercent": 10 * rank},
         "synergiesWith": [],
         "conflictsWith": (conflicts or {}).get(rank, []),
+        "evidence": [],
     } for rank in range(1, 6)]
 
 
