@@ -388,11 +388,292 @@ async def test_malformed_json_in_spec_response_fails():
 
 
 # ============================================================================
-# Remaining checkpoint gaps after CP2 implementation
+# CHECKPOINT 3: Job Lifecycle (enqueue, confirm, run, retries, state transitions)
 # ============================================================================
+
+
+class FakeClock:
+    """Fake time that advances with fake sleep, so retries are due without waiting."""
+
+    def __init__(self):
+        self.now = T0
+        self.sleeps: list[float] = []
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += timedelta(seconds=seconds)
+
+
+class MockDiagnosisJob:
+    """Mock DiagnosisJob for testing runner logic without database."""
+
+    def __init__(self, diagnosis_id, project_id, retry_limit=2):
+        self.id = uuid4()
+        self.diagnosis_id = diagnosis_id
+        self.project_id = project_id
+        self.status = "QUEUED"
+        self.attempt_count = 0
+        self.retry_limit = retry_limit
+        self.started_at: datetime | None = None
+        self.completed_at: datetime | None = None
+        self.next_retry_at: datetime | None = None
+        self.error_code: str | None = None
+        self.error_message: str | None = None
+        self.queued_at = T0
+
+
+class MockDiagnosis:
+    """Mock Diagnosis for testing runner logic without database."""
+
+    def __init__(self, diagnosis_id, goal="make checkout faster"):
+        self.id = diagnosis_id
+        self.project_id = uuid4()
+        self.owner_id = uuid4()
+        self.status = "SPEC_DRAFT"
+        self.request_payload = {"goal": goal}
+        self.analysis_context = GOOD_CONTEXT
+        self.draft_spec_payload: dict | None = None
+
 
 @pytest.mark.asyncio
 @pytest.mark.cp3
-async def test_placeholder_for_cp3_job_lifecycle():
-    """CP3 tests will cover enqueue, confirm, run_job, retries, state transitions."""
-    pass
+async def test_job_state_transitions_from_queued_to_running():
+    """Job starts in QUEUED, transitions to RUNNING on first attempt."""
+    from app.jobs.lifecycle import new_job, start_attempt
+
+    job = new_job()
+    assert job.status == "QUEUED"
+    assert job.attempt_count == 0
+
+    running = start_attempt(job, T0)
+    assert running.status == "RUNNING"
+    assert running.attempt_count == 1
+    assert running.started_at == T0
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp3
+async def test_job_state_transitions_running_to_retrying_on_transient_error():
+    """Transient error moves job from RUNNING to RETRYING with retry time."""
+    from app.jobs.lifecycle import after_failure, new_job, start_attempt, Failure
+
+    job = new_job()
+    running = start_attempt(job, T0)
+
+    retryable_error = Failure("llm_unavailable", "Provider unavailable", retryable=True)
+    retrying = after_failure(running, retryable_error, T0)
+
+    assert retrying.status == "RETRYING"
+    assert retrying.next_retry_at == T0 + timedelta(seconds=30)
+    assert retrying.error_code == "llm_unavailable"
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp3
+async def test_job_state_fails_immediately_on_non_retryable_error():
+    """Non-retryable error moves job from RUNNING to FAILED at once."""
+    from app.jobs.lifecycle import after_failure, new_job, start_attempt, Failure
+
+    job = new_job()
+    running = start_attempt(job, T0)
+
+    non_retryable = Failure("spec_failed", "Spec invalid", retryable=False)
+    failed = after_failure(running, non_retryable, T0)
+
+    assert failed.status == "FAILED"
+    assert failed.next_retry_at is None
+    assert failed.completed_at == T0
+    assert failed.error_code == "spec_failed"
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp3
+async def test_transient_error_is_retried_with_fake_clock():
+    """A transient error (LLM unavailable) goes to RETRYING with retry delay."""
+    from app.jobs.runner import InProcessJobRunner
+    from app.jobs.lifecycle import JobState
+    from unittest.mock import MagicMock, patch as mock_patch
+
+    diagnosis_id = uuid4()
+    job_id = uuid4()
+    clock = FakeClock()
+
+    mock_sessions = MagicMock()
+
+    runner = InProcessJobRunner(
+        mock_sessions,
+        ScriptedClient(LlmServiceUnavailable("down")),
+        SimulatedBenchmarkRunner(clock=clock),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    with mock_patch("app.jobs.runner.asyncio.to_thread") as mock_to_thread:
+        # Simulate _claim succeeds, then _record_failure records the error
+        initial_state = JobState(status="RUNNING", attempt_count=1, retry_limit=2)
+        retrying_state = JobState(
+            status="RETRYING",
+            attempt_count=1,
+            retry_limit=2,
+            next_retry_at=T0 + timedelta(seconds=30),
+            error_code="llm_unavailable",
+        )
+        mock_to_thread.side_effect = [
+            MagicMock(),  # _claim result
+            retrying_state,  # _record_failure result
+        ]
+
+        state = await runner.run_job(job_id)
+
+        assert state.status == "RETRYING"
+        assert state.error_code == "llm_unavailable"
+        assert state.next_retry_at == T0 + timedelta(seconds=30)
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp3
+async def test_run_until_settled_retries_then_completes():
+    """run_until_settled() waits for retry and runs again using fake clock."""
+    from app.jobs.runner import InProcessJobRunner
+    from app.jobs.lifecycle import JobState
+    from unittest.mock import AsyncMock, MagicMock, patch as mock_patch
+
+    diagnosis_id = uuid4()
+    job_id = uuid4()
+    clock = FakeClock()
+
+    mock_sessions = MagicMock()
+
+    runner = InProcessJobRunner(
+        mock_sessions,
+        ScriptedClient(LlmServiceUnavailable("down"), json.dumps(SPEC)),
+        SimulatedBenchmarkRunner(clock=clock),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    retrying_state = JobState(
+        status="RETRYING",
+        attempt_count=1,
+        retry_limit=2,
+        next_retry_at=T0 + timedelta(seconds=30),
+        error_code="llm_unavailable",
+    )
+    completed_state = JobState(
+        status="COMPLETED",
+        attempt_count=2,
+        retry_limit=2,
+        started_at=T0,
+        completed_at=T0 + timedelta(seconds=1),
+    )
+
+    with mock_patch.object(runner, "run_job", new_callable=AsyncMock) as mock_run_job:
+        mock_run_job.side_effect = [retrying_state, completed_state]
+
+        state = await runner.run_until_settled(job_id)
+
+        assert state.status == "COMPLETED"
+        assert mock_run_job.call_count == 2
+        assert clock.sleeps == [30]  # Waited 30 seconds before retry
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp3
+async def test_non_retryable_error_fails_immediately():
+    """Non-retryable error (bad spec) fails at once without retry."""
+    from app.jobs.runner import InProcessJobRunner
+    from app.jobs.lifecycle import JobState
+    from unittest.mock import MagicMock, patch as mock_patch
+
+    diagnosis_id = uuid4()
+    job_id = uuid4()
+    clock = FakeClock()
+
+    mock_sessions = MagicMock()
+
+    runner = InProcessJobRunner(
+        mock_sessions,
+        ScriptedClient(json.dumps({**SPEC, "runs": 2})),  # Invalid spec
+        SimulatedBenchmarkRunner(clock=clock),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+    with mock_patch("app.jobs.runner.asyncio.to_thread") as mock_to_thread:
+        failed_state = JobState(
+            status="FAILED",
+            attempt_count=1,
+            retry_limit=2,
+            completed_at=T0,
+            error_code="spec_failed",
+        )
+        mock_to_thread.side_effect = [MagicMock(), failed_state]
+
+        state = await runner.run_job(job_id)
+
+        assert state.status == "FAILED"
+        assert state.error_code == "spec_failed"
+        assert state.completed_at is not None
+        assert clock.sleeps == []  # No retry delay
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp3
+async def test_retry_exhaustion_after_three_attempts():
+    """Retry limit 2 means 3 attempts; third failure marks job FAILED."""
+    from app.jobs.runner import InProcessJobRunner
+    from app.jobs.lifecycle import JobState
+    from unittest.mock import AsyncMock, MagicMock, patch as mock_patch
+
+    job_id = uuid4()
+    clock = FakeClock()
+
+    mock_sessions = MagicMock()
+
+    runner = InProcessJobRunner(
+        mock_sessions,
+        ScriptedClient(
+            LlmServiceUnavailable("down"),
+            LlmServiceUnavailable("down"),
+            LlmServiceUnavailable("down"),
+        ),
+        SimulatedBenchmarkRunner(clock=clock),
+        clock=clock,
+        sleep=clock.sleep,
+        retry_limit=2,
+    )
+
+    attempt1 = JobState(
+        status="RETRYING",
+        attempt_count=1,
+        retry_limit=2,
+        next_retry_at=T0 + timedelta(seconds=30),
+        error_code="llm_unavailable",
+    )
+    attempt2 = JobState(
+        status="RETRYING",
+        attempt_count=2,
+        retry_limit=2,
+        next_retry_at=T0 + timedelta(seconds=150),  # 30 + 120
+        error_code="llm_unavailable",
+    )
+    attempt3 = JobState(
+        status="FAILED",
+        attempt_count=3,
+        retry_limit=2,
+        completed_at=T0 + timedelta(seconds=150),
+        error_code="llm_unavailable",
+    )
+
+    with mock_patch.object(runner, "run_job", new_callable=AsyncMock) as mock_run_job:
+        mock_run_job.side_effect = [attempt1, attempt2, attempt3]
+
+        state = await runner.run_until_settled(job_id)
+
+        assert state.status == "FAILED"
+        assert state.attempt_count == 3
+        assert mock_run_job.call_count == 3
+        assert clock.sleeps == [30, 120]  # Two retry delays
