@@ -24,6 +24,8 @@ MAX_FILE_BYTES = 100 * 1024  # Project Service skips larger files, so they are n
 
 CREDENTIAL_UNAVAILABLE = "credential_unavailable"
 NOT_FOUND = "not_found"
+PROVIDER_FAILED = "provider_failed"  # GitHub or Bitbucket failed for this repository
+NOT_READABLE = "not_readable"  # this repository's files were refused, for a reason we cannot tell
 UNAVAILABLE = "unavailable"
 NOT_CONFIGURED = "not_configured"
 
@@ -157,6 +159,9 @@ _WARNINGS = {
     CREDENTIAL_UNAVAILABLE: 'Files from "{name}" were not read because its connection needs to be set up again. '
     "Reconnect the repository and run a new diagnosis.",
     NOT_FOUND: 'The repository "{name}" could not be found, so its files were not read.',
+    PROVIDER_FAILED: 'Files from "{name}" could not be read because its hosting provider (GitHub or Bitbucket) '
+    "did not answer, so the analysis continues without them.",
+    NOT_READABLE: 'Files from "{name}" could not be read, so the analysis continues without them.',
     UNAVAILABLE: "Repository files could not be read right now because the service is unavailable, "
     "so the analysis uses project details only.",
     NOT_CONFIGURED: "Reading repository files is not set up on this server, "

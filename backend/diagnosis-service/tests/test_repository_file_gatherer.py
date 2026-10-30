@@ -7,6 +7,8 @@ from app.api.repository_file_gatherer import (
     MAX_FILE_BYTES,
     NOT_CONFIGURED,
     NOT_FOUND,
+    NOT_READABLE,
+    PROVIDER_FAILED,
     UNAVAILABLE,
     FetchBudget,
     FileContents,
@@ -275,6 +277,32 @@ async def test_a_repository_that_cannot_be_found_is_reported_and_the_next_one_is
 
     assert paths(result) == ["b/b.py"]
     assert result.warnings == ['The repository "one" could not be found, so its files were not read.']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind, message", [
+    (PROVIDER_FAILED, 'Files from "one" could not be read because its hosting provider (GitHub or Bitbucket) '
+                      "did not answer, so the analysis continues without them."),
+    (NOT_READABLE, 'Files from "one" could not be read, so the analysis continues without them.'),
+])
+async def test_a_problem_with_one_repository_is_reported_and_the_next_one_is_still_read(kind, message):
+    source = FakeSource({"a": {"a.py": text()}, "b": {"b.py": text()}}, errors={("list", "a"): kind})
+
+    result = await gather(context([repo("a", "one"), repo("b", "two")]), source)
+
+    assert source.listed == ["a", "b"]
+    assert paths(result) == ["b/b.py"]
+    assert result.warnings == [message]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", [PROVIDER_FAILED, NOT_READABLE])
+async def test_the_neutral_warnings_never_tell_the_user_to_reconnect(kind):
+    source = FakeSource({"a": {"a.py": text()}}, errors={("list", "a"): kind})
+
+    result = await gather(context([repo("a", "one")]), source)
+
+    assert "reconnect" not in result.warnings[0].lower()
 
 
 @pytest.mark.asyncio

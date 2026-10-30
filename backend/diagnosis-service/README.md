@@ -426,10 +426,10 @@ Service client will implement it) and returns `files` (`[{path, content}]`) plus
   across all requests. A call that hangs is cut off when the time runs out.
 - **Several repositories:** paths are prefixed with the repository id (not its name, which can repeat)
   so they cannot clash.
-- **Failures:** a repository with no working credential, a missing repository, an unavailable
-  service, a missing server setting, a hit budget or skipped files each produce one warning, and the
-  diagnosis carries on with what was read. Repository names in warnings are cleaned of quotes and
-  angle brackets.
+- **Failures:** a repository with no working credential, a missing repository, a provider (GitHub or
+  Bitbucket) failure, a refused request, an unavailable service, a missing server setting, a hit
+  budget or skipped files each produce one warning, and the diagnosis carries on with what was read.
+  Repository names in warnings are cleaned of quotes and angle brackets.
 
 ## Health endpoint
 
