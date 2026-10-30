@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
 import { DiagnosisApiClient } from './diagnosis-api.client';
-import { DiagnosisPage } from './diagnosis.types';
+import { DiagnosisDetail, DiagnosisPage, DiagnosisResult } from './diagnosis.types';
 
 describe('DiagnosisApiClient', () => {
   const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
@@ -25,6 +25,25 @@ describe('DiagnosisApiClient', () => {
     totalElements: 1,
     totalPages: 1,
     last: true,
+  };
+  const diagnosis: DiagnosisDetail = {
+    id: '5b1e7a52-9a41-4f7b-9f0e-2d3c4b5a6f70',
+    status: 'SPEC_DRAFT',
+    request_payload: { goal: 'Find reliability risks' },
+    draft_spec_payload: null,
+  };
+  const result: DiagnosisResult = {
+    specHash: `sha256:${'a'.repeat(64)}`,
+    source: 'none',
+    workloadKind: 'synthetic',
+    runsPerVariant: 3,
+    variants: (['baseline', 'sandboxA', 'sandboxB', 'solo'] as const).map((variantId) => ({
+      variantId,
+      disposition: 'notMeasured' as const,
+      runCount: 0,
+    })),
+    decision: { result: 'notMeasured', variantIds: [] },
+    explanation: 'Real benchmarking has not been performed.',
   };
   let client: DiagnosisApiClient;
   let http: HttpTestingController;
@@ -55,6 +74,49 @@ describe('DiagnosisApiClient', () => {
       .expectOne(`/api/v1/diagnoses?projectId=${projectId}&page=2&size=10&sort=createdAt,desc`)
       .flush({ ...page, content: [], page: 2, size: 10 });
     await result;
+  });
+
+  it('creates a diagnosis for the project with only the required goal payload', async () => {
+    const goal = 'Identify performance and reliability risks.';
+    const result = firstValueFrom(client.createProjectDiagnosis(projectId, goal));
+    const request = http.expectOne(`/api/v1/projects/${projectId}/diagnoses`);
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ request_payload: { goal } });
+    request.flush({});
+    await expect(result).resolves.toEqual({});
+  });
+
+  it('gets project-scoped diagnosis detail', async () => {
+    const result = firstValueFrom(client.getProjectDiagnosis(projectId, diagnosis.id));
+    const request = http.expectOne(`/api/v1/projects/${projectId}/diagnoses/${diagnosis.id}`);
+
+    expect(request.request.method).toBe('GET');
+    request.flush(diagnosis);
+    await expect(result).resolves.toEqual(diagnosis);
+  });
+
+  it('confirms the project-scoped diagnosis specification', async () => {
+    const result = firstValueFrom(client.confirmProjectDiagnosisSpec(projectId, diagnosis.id));
+    const request = http.expectOne(
+      `/api/v1/projects/${projectId}/diagnoses/${diagnosis.id}/confirm-spec`,
+    );
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+    request.flush(diagnosis);
+    await expect(result).resolves.toEqual(diagnosis);
+  });
+
+  it('gets the result for a project-scoped diagnosis', async () => {
+    const requestResult = firstValueFrom(client.getProjectDiagnosisResult(projectId, diagnosis.id));
+    const request = http.expectOne(
+      `/api/v1/projects/${projectId}/diagnoses/${diagnosis.id}/result`,
+    );
+
+    expect(request.request.method).toBe('GET');
+    request.flush(result);
+    await expect(requestResult).resolves.toEqual(result);
   });
 
   it('preserves HTTP errors so the page can tell a missing project apart', async () => {

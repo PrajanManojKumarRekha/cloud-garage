@@ -4,34 +4,290 @@
     <h1>Predeployment diagnoses</h1>
     <p class="subtitle">Find bottlenecks before they reach production.</p>
   </div>
-  <button class="run-button" type="button" (click)="requestDiagnosis()">Run diagnosis</button>
+  <button class="run-button" type="button" (click)="openDiagnosisDialog()">Run diagnosis</button>
 </header>
 
-<main class="diagnosis-dashboard">
-  <app-diagnosis-toolbar (changed)="updateToolbar($event)" />
+@if (selectedDiagnosis(); as diagnosis) {
+  <main class="diagnosis-dashboard">
+    @if (diagnosis.status === 'SPEC_DRAFT' && diagnosis.draft_spec_payload != null) {
+      <section class="diagnosis-state draft-review" aria-labelledby="draft-review-heading">
+        <h2 id="draft-review-heading">Review diagnosis specification</h2>
+        <p class="diagnosis-goal">
+          <strong>Diagnosis goal</strong>
+          <span>{{ selectedGoal() }}</span>
+        </p>
+        <h3>Generated draft</h3>
+        <dl class="draft-fields">
+          @for (field of draftSpecFields(diagnosis.draft_spec_payload); track field.label) {
+            <div class="draft-field">
+              <dt>{{ field.label }}</dt>
+              <dd>{{ field.value }}</dd>
+            </div>
+          }
+        </dl>
+        @if (confirmError(); as message) {
+          <p class="state-error" role="alert">{{ message }}</p>
+        }
+        @if (pollingError(); as message) {
+          <p class="state-error" role="alert">{{ message }}</p>
+        }
+        <div class="state-actions">
+          <button
+            class="confirm-button"
+            type="button"
+            [disabled]="confirming()"
+            (click)="confirmDiagnosisSpec()"
+          >
+            {{ confirming() ? 'Confirming…' : 'Confirm and run' }}
+          </button>
+        </div>
+      </section>
+    } @else if (diagnosis.status === 'SPEC_DRAFT') {
+      <section class="diagnosis-state" aria-live="polite" aria-busy="true">
+        <h2>Generating diagnosis specification…</h2>
+        <p>Garage is preparing a diagnosis specification from your goal.</p>
+        @if (pollingError(); as message) {
+          <p class="state-error" role="alert">{{ message }}</p>
+        }
+      </section>
+    } @else if (diagnosis.status === 'SPEC_LOCKED') {
+      <section class="diagnosis-state" aria-live="polite" aria-busy="true">
+        <h2>Specification confirmed</h2>
+        <p>Preparing diagnosis…</p>
+        @if (pollingError(); as message) {
+          <p class="state-error" role="alert">{{ message }}</p>
+        }
+      </section>
+    } @else if (diagnosis.status === 'RUNNING') {
+      <section class="diagnosis-state" aria-live="polite" aria-busy="true">
+        <h2>Diagnosis running…</h2>
+        <p>Garage is analyzing the project against the confirmed specification.</p>
+        @if (pollingError(); as message) {
+          <p class="state-error" role="alert">{{ message }}</p>
+        }
+      </section>
+    } @else if (diagnosis.status === 'FAILED') {
+      <section class="diagnosis-state terminal-state" aria-live="polite">
+        <h2>Diagnosis failed</h2>
+        <p>{{ diagnosisFailureMessage(diagnosis) }}</p>
+      </section>
+    } @else if (diagnosis.status === 'COMPLETED') {
+      <section class="completed-diagnosis">
+        <div class="completed-heading">
+          <div>
+            <p class="eyebrow">Completed diagnosis</p>
+            <h2>Diagnosis results</h2>
+          </div>
+          <span class="completed-status">COMPLETED</span>
+        </div>
+        <p class="completed-goal"><strong>Goal:</strong> {{ selectedGoal() }}</p>
 
-  <section class="summary-grid" aria-label="Diagnosis summary">
-    <app-diagnosis-latest-summary [run]="dashboard.latestRun" />
-    <app-diagnosis-summary [summary]="dashboard" />
-  </section>
+        @if (resultLoading()) {
+          <section class="diagnosis-state result-state" aria-live="polite" aria-busy="true">
+            <h3>Loading diagnosis result…</h3>
+          </section>
+        } @else if (resultError(); as message) {
+          <section class="diagnosis-state result-state" role="alert">
+            <h3>Result unavailable</h3>
+            <p>{{ message }}</p>
+            <p>The diagnosis itself is still complete.</p>
+          </section>
+        } @else if (diagnosisResult(); as result) {
+          <section class="result-summary" aria-label="Diagnosis result summary">
+            <article class="result-card">
+              <p class="eyebrow">Decision</p>
+              <h3>{{ diagnosisResultLabel(result) }}</h3>
+              <p>{{ result.explanation }}</p>
+              @if (result.decision.variantIds.length > 0 && !isResultNotMeasured(result)) {
+                <p class="decision-variants">
+                  {{ result.decision.variantIds.join(', ') }}
+                </p>
+              }
+            </article>
+            <article class="result-card">
+              <p class="eyebrow">Benchmark status</p>
+              @if (isResultNotMeasured(result)) {
+                <h3>Not measured yet</h3>
+                <p>Real benchmarking has not been performed for this diagnosis.</p>
+              } @else {
+                <h3>{{ result.runsPerVariant }} runs per variant</h3>
+                <p>Workload: {{ result.workloadKind }}</p>
+              }
+            </article>
+          </section>
 
-  <app-diagnosis-severity-filters
-    [counts]="severityCounts()"
-    [selected]="selectedSeverity()"
-    (selectedChange)="setSeverityFilter($event)"
-  />
+          <section class="result-section" aria-labelledby="variant-results-heading">
+            <div class="result-section-heading">
+              <div>
+                <p class="eyebrow">Diagnosis output</p>
+                <h3 id="variant-results-heading">Variant results</h3>
+              </div>
+            </div>
+            <div class="variant-grid">
+              @for (variant of result.variants; track variant.variantId) {
+                <article class="variant-card">
+                  <div class="variant-heading">
+                    <h4>{{ variantLabel(variant.variantId) }}</h4>
+                    <span>{{ variant.disposition }}</span>
+                  </div>
+                  @if (isVariantNotMeasured(variant, result)) {
+                    <p class="not-measured">Not measured yet</p>
+                  } @else {
+                    <p>{{ variant.runCount }} completed runs</p>
+                    @for (metric of variantMetrics(variant); track metric.metric) {
+                      <p class="variant-metric">
+                        {{ metric.metric }} median: {{ metric.median }}
+                        <span>(variance {{ metric.variance }})</span>
+                      </p>
+                    }
+                  }
+                </article>
+              }
+            </div>
+          </section>
 
-  <section class="diagnosis-content-grid">
-    <app-diagnosis-findings-list [findings]="filteredFindings()" />
-    <aside class="diagnosis-side-column" aria-label="Diagnosis context">
-      <app-diagnosis-recent-runs [runs]="recentRuns" />
-      <app-diagnosis-components-analyzed [components]="analyzedComponents" />
-    </aside>
-  </section>
+          <section class="result-section" aria-labelledby="recommendations-heading">
+            <div class="result-section-heading">
+              <div>
+                <p class="eyebrow">Recommended changes</p>
+                <h3 id="recommendations-heading">Recommendations</h3>
+              </div>
+              <span>{{ diagnosis.recommendations?.length ?? 0 }}</span>
+            </div>
+            @if (diagnosis.recommendations?.length) {
+              <div class="recommendation-list">
+                @for (
+                  recommendation of diagnosis.recommendations ?? [];
+                  track recommendation.rank
+                ) {
+                  <article class="recommendation-card">
+                    <div class="recommendation-heading">
+                      <h4>{{ recommendation.title }}</h4>
+                      <span>{{ recommendation.strategy }}</span>
+                    </div>
+                    <p>{{ recommendation.rationale }}</p>
+                    <p class="proposed-change">{{ recommendation.proposedChange }}</p>
+                    <p class="estimated-gain">
+                      Estimated gain: {{ recommendation.expectedGain.estimatedImprovementPercent }}%
+                      on {{ recommendation.expectedGain.metric }}
+                    </p>
+                    @if (recommendationEvidence(recommendation).length > 0) {
+                      <p class="recommendation-evidence">
+                        <strong>Backed by:</strong>
+                        {{ recommendationEvidence(recommendation).join('; ') }}
+                      </p>
+                    } @else {
+                      <p class="recommendation-evidence evidence-muted">
+                        Model judgment — no supporting finding
+                      </p>
+                    }
+                  </article>
+                }
+              </div>
+            } @else {
+              <p class="recommendations-unavailable">
+                Recommendations are not included in this diagnosis response.
+              </p>
+            }
+          </section>
+        }
+      </section>
+    }
+  </main>
+} @else if (diagnosisSelectionError(); as message) {
+  <main class="diagnosis-dashboard">
+    <section class="diagnosis-state terminal-state" role="alert">
+      <h2>Diagnosis started</h2>
+      <p>{{ message }}</p>
+    </section>
+  </main>
+} @else {
+  <main class="diagnosis-dashboard">
+    <app-diagnosis-toolbar (changed)="updateToolbar($event)" />
 
-  @if (runRequested()) {
-    <p class="request-note" role="status">
-      Diagnosis run requested. Backend execution will be connected in a later slice.
-    </p>
-  }
-</main>
+    <section class="summary-grid" aria-label="Diagnosis summary">
+      <app-diagnosis-latest-summary [run]="dashboard.latestRun" />
+      <app-diagnosis-summary [summary]="dashboard" />
+    </section>
+
+    <app-diagnosis-severity-filters
+      [counts]="severityCounts()"
+      [selected]="selectedSeverity()"
+      (selectedChange)="setSeverityFilter($event)"
+    />
+
+    <section class="diagnosis-content-grid">
+      <app-diagnosis-findings-list [findings]="filteredFindings()" />
+      <aside class="diagnosis-side-column" aria-label="Diagnosis context">
+        <app-diagnosis-recent-runs [runs]="recentRuns" />
+        <app-diagnosis-components-analyzed [components]="analyzedComponents" />
+      </aside>
+    </section>
+  </main>
+}
+
+@if (dialogOpen()) {
+  <dialog
+    #diagnosisDialog
+    class="diagnosis-dialog"
+    aria-labelledby="diagnosis-dialog-heading"
+    (cancel)="closeDiagnosisDialog()"
+    (close)="closeDiagnosisDialog()"
+  >
+    <div class="dialog-header">
+      <h2 id="diagnosis-dialog-heading">Run predeployment diagnosis</h2>
+      <button
+        class="dialog-close"
+        type="button"
+        aria-label="Close dialog"
+        [disabled]="submitting()"
+        (click)="closeDiagnosisDialog()"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </div>
+
+    <form class="diagnosis-form" novalidate (submit)="submitDiagnosis($event)">
+      <label for="diagnosis-goal">Diagnosis goal</label>
+      <textarea
+        id="diagnosis-goal"
+        rows="5"
+        maxlength="2000"
+        placeholder="Identify likely performance bottlenecks and reliability risks before deployment."
+        [value]="goal()"
+        [attr.aria-invalid]="(goalTouched() && !goalValid()) || !!errorMessage()"
+        aria-describedby="diagnosis-goal-help diagnosis-goal-count"
+        [disabled]="submitting()"
+        (input)="updateGoal($event)"
+        (blur)="goalTouched.set(true)"
+      ></textarea>
+      <p id="diagnosis-goal-help" class="field-help">
+        Tell Garage what you want this diagnosis to focus on.
+      </p>
+      <p id="diagnosis-goal-count" class="character-count" aria-live="polite">
+        {{ goal().length }} / {{ maxGoalLength }}
+      </p>
+
+      @if (goalTouched() && !goalValid()) {
+        <p class="form-error" role="alert">Enter a diagnosis goal of up to 2000 characters.</p>
+      }
+      @if (errorMessage(); as message) {
+        <p class="form-error" role="alert">{{ message }}</p>
+      }
+
+      <div class="dialog-actions">
+        <button
+          class="cancel-button"
+          type="button"
+          [disabled]="submitting()"
+          (click)="closeDiagnosisDialog()"
+        >
+          Cancel
+        </button>
+        <button class="submit-button" type="submit" [disabled]="!goalValid() || submitting()">
+          {{ submitting() ? 'Submitting…' : 'Run diagnosis' }}
+        </button>
+      </div>
+    </form>
+  </dialog>
+}

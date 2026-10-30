@@ -1,5 +1,6 @@
-// Mirrors the Diagnosis Service job states; a run moves through these as the worker reports progress.
-export type DiagnosisStatus = 'QUEUED' | 'RUNNING' | 'RETRYING' | 'COMPLETED' | 'FAILED';
+export type DiagnosisStatus = 'SPEC_DRAFT' | 'SPEC_LOCKED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+
+export type DiagnosisJobStatus = 'QUEUED' | 'RUNNING' | 'RETRYING' | 'COMPLETED' | 'FAILED';
 
 export type FindingSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
@@ -25,4 +26,84 @@ export interface DiagnosisPage {
   totalElements: number;
   totalPages: number;
   last: boolean;
+}
+
+export interface CreateDiagnosisRequest {
+  request_payload: {
+    goal: string;
+  };
+}
+
+export interface DiagnosisDetail {
+  id: string;
+  status: DiagnosisStatus;
+  request_payload?: { goal?: string };
+  draft_spec_payload?: unknown | null;
+  job?: DiagnosisJob;
+  recommendations?: DiagnosisRecommendation[];
+}
+
+export interface DiagnosisJob {
+  status: DiagnosisJobStatus;
+  error_code: string | null;
+  error_message: string | null;
+  next_retry_at: string | null;
+}
+
+export interface DiagnosisRecommendation {
+  rank: number;
+  title: string;
+  bottleneck: {
+    type: string;
+    componentId: string;
+  };
+  rationale: string;
+  proposedChange: string;
+  strategy: string;
+  expectedGain: {
+    metric: string;
+    estimatedImprovementPercent: number;
+  };
+  synergiesWith: number[];
+  conflictsWith: number[];
+  evidence?: string[];
+}
+
+export type DiagnosisResultSource = 'none' | 'simulated';
+export type DiagnosisDecisionResult = 'winner' | 'tie' | 'noValidVariant' | 'notMeasured';
+export type DiagnosisVariantDisposition =
+  | 'scored'
+  | 'insufficientRuns'
+  | 'violatedConstraint'
+  | 'failedCorrectness'
+  | 'notBenchmarked'
+  | 'notMeasured';
+
+export interface DiagnosisVariantResult {
+  variantId: 'baseline' | 'sandboxA' | 'sandboxB' | 'solo';
+  disposition: DiagnosisVariantDisposition;
+  runCount: number;
+  failedChecks?: string[];
+  violatedConstraints?: Array<{
+    metric: string;
+    operator: 'lt' | 'lte' | 'gt' | 'gte';
+    threshold: number;
+    observed: number;
+  }>;
+  metrics?: Record<string, { median: number; variance: number }>;
+  score?: number;
+  inParetoSet?: boolean;
+}
+
+export interface DiagnosisResult {
+  specHash: string;
+  source: DiagnosisResultSource;
+  workloadKind: 'synthetic';
+  runsPerVariant: number;
+  variants: DiagnosisVariantResult[];
+  decision: {
+    result: DiagnosisDecisionResult;
+    variantIds: DiagnosisVariantResult['variantId'][];
+  };
+  explanation: string;
 }
