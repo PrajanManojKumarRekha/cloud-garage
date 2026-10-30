@@ -518,9 +518,10 @@ python -c "import json; d='tests/fixtures/scoring/'; print(json.dumps({'lockedSp
 
 ## Diagnosis jobs (SCRUM-88)
 
-`app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. **The benchmark numbers are
-simulated** (see below); everything else is real: the model calls, the spec, the recommendations, the variant
-plan, the scoring and the saved result.
+`app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. The model calls, the spec, the
+recommendations, the variant plan and the saved result are real. **Nothing measures the variants yet**: pass
+`None` as the benchmark runner and the diagnosis completes as "not measured" (see below), with no numbers.
+`SimulatedBenchmarkRunner` still exists for tests, and its numbers are made up.
 
 **Two jobs, because the user confirms the spec in between:**
 
@@ -578,10 +579,15 @@ index and foreign-key lists arrive empty until it stores them.
 5. The whole result of `runExperiment` (recommendations, variants, every run and the final result) is saved in
    one transaction, so a failure saves none of it and a retry never saves twice.
 
-**The benchmark step** goes through the `BenchmarkRunner` interface. The only backend today is
-`SimulatedBenchmarkRunner`: each variant starts from a fixed baseline, moves by the gains its recommendations
-claim on that metric (at most 60% in total) with small seeded noise, and every gate check passes. Every run
-says `source: "simulated"`. A real sandbox runner (SCRUM-103+) replaces it without changing the job.
+**The benchmark step** goes through the `BenchmarkRunner` interface, and is skipped when the runner is `None`.
+Then the job stops after the variant plan and saves `not_measured_result(locked)`: `source: "none"`, every
+variant `notMeasured` with no runs, decision `notMeasured` with no variant, and an explanation that the
+recommendations' expected gains are the model's estimates. The contract allows `notMeasured` only together with
+`source: "none"`, and storage refuses such a result if any run was saved, so a measured result can never be
+mistaken for an unmeasured one or the other way round. `SimulatedBenchmarkRunner` (tests only: each variant
+starts from a fixed baseline, moves by the gains its recommendations claim, at most 60% in total, with small
+seeded noise; every run says `source: "simulated"`) and a real sandbox runner (see the real-benchmarking plan)
+plug into the same interface.
 
 **Tests.** The status rules, the message, the simulated runner, the pipeline and the context reader run in the
 normal suite. The runner tests (`tests/test_jobs_runner.py`) need PostgreSQL and skip without
@@ -823,7 +829,8 @@ with that job belonging to the diagnosis and having a start time and attempt.
 It validates the existing result schema, finite numbers, saved spec hash,
 requested run count, complete variant plan, actual ok-run counts, metric/gate
 membership, and selection of scored variants. A notBenchmarked variant cannot
-have any stored runs; noValidVariant requires no scored variants. The scoring
+have any stored runs; noValidVariant and notMeasured require no scored variants, and a result with source
+none (notMeasured) cannot have any stored runs. The scoring
 engine (SCRUM-101) remains responsible for medians, variances, correctness and
 constraint decisions, Pareto membership, scores, and winner/tie calculations.
 Storage does not independently prove those computed values are correct.

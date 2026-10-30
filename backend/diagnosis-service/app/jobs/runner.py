@@ -91,7 +91,7 @@ class InProcessJobRunner:
         self,
         session_factory: sessionmaker,
         llm: LlmClient,
-        benchmark_runner: BenchmarkRunner,
+        benchmark_runner: BenchmarkRunner | None,
         *,
         clock: Callable[[], datetime] = utc_now,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
