@@ -333,7 +333,17 @@ describe('PredeploymentDiagnosesPage', () => {
     vi.useFakeTimers();
     createDiagnosis.mockReturnValue(of(diagnosis()));
     getDiagnosis.mockReturnValue(
-      of(diagnosis({ status: 'FAILED', error_message: 'The language model is unavailable.' })),
+      of(
+        diagnosis({
+          status: 'FAILED',
+          job: {
+            status: 'FAILED',
+            error_code: 'internal',
+            error_message: 'The language model is unavailable.',
+            next_retry_at: null,
+          },
+        }),
+      ),
     );
     fixture.componentInstance.openDiagnosisDialog();
     fixture.detectChanges();
@@ -347,6 +357,28 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(getDiagnosisResult).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('The language model is unavailable.');
     expect(fixture.nativeElement.querySelector('app-diagnosis-summary')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('uses the generic failure message when the nested job error is absent', async () => {
+    vi.useFakeTimers();
+    createDiagnosis.mockReturnValue(of(diagnosis()));
+    getDiagnosis.mockReturnValue(
+      of(
+        diagnosis({
+          status: 'FAILED',
+          job: undefined,
+        }),
+      ),
+    );
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Improve checkout reliability.');
+    submitDiagnosis(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('The diagnosis could not be completed.');
     vi.useRealTimers();
   });
 

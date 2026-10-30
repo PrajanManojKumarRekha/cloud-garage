@@ -52,6 +52,7 @@ import {
   DiagnosisRecommendation,
   DiagnosisResult,
   DiagnosisVariantResult,
+  DiagnosisJobStatus,
   DiagnosisStatus,
 } from '../../shared/data-access/diagnosis/diagnosis.types';
 
@@ -284,7 +285,7 @@ export class PredeploymentDiagnosesPage implements OnInit {
 
   diagnosisFailureMessage(diagnosis: DiagnosisDetail): string {
     return (
-      diagnosis.error_message?.trim() ||
+      diagnosis.job?.error_message?.trim() ||
       toUserMessage(null, 'The diagnosis could not be completed.')
     );
   }
@@ -488,8 +489,17 @@ function diagnosisDetailFromResponse(value: unknown): DiagnosisDetail | null {
   if ('draft_spec_payload' in value) {
     detail.draft_spec_payload = value['draft_spec_payload'];
   }
-  if (typeof value['error_message'] === 'string' || value['error_message'] === null) {
-    detail.error_message = value['error_message'];
+  if (isRecord(value['job'])) {
+    const job = value['job'];
+    const jobStatus = job['status'];
+    if (isDiagnosisJobStatus(jobStatus)) {
+      detail.job = {
+        status: jobStatus,
+        error_code: typeof job['error_code'] === 'string' ? job['error_code'] : null,
+        error_message: typeof job['error_message'] === 'string' ? job['error_message'] : null,
+        next_retry_at: typeof job['next_retry_at'] === 'string' ? job['next_retry_at'] : null,
+      };
+    }
   }
   if (Array.isArray(value['recommendations'])) {
     detail.recommendations = value['recommendations'].flatMap((recommendation) =>
@@ -528,6 +538,16 @@ function isDiagnosisStatus(value: unknown): value is DiagnosisStatus {
   return (
     value === 'SPEC_DRAFT' ||
     value === 'SPEC_LOCKED' ||
+    value === 'RUNNING' ||
+    value === 'COMPLETED' ||
+    value === 'FAILED'
+  );
+}
+
+function isDiagnosisJobStatus(value: unknown): value is DiagnosisJobStatus {
+  return (
+    value === 'QUEUED' ||
+    value === 'RETRYING' ||
     value === 'RUNNING' ||
     value === 'COMPLETED' ||
     value === 'FAILED'

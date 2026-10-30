@@ -39,8 +39,15 @@ export interface DiagnosisDetail {
   status: DiagnosisStatus;
   request_payload?: { goal?: string };
   draft_spec_payload?: unknown | null;
-  error_message?: string | null;
+  job?: DiagnosisJob;
   recommendations?: DiagnosisRecommendation[];
+}
+
+export interface DiagnosisJob {
+  status: DiagnosisJobStatus;
+  error_code: string | null;
+  error_message: string | null;
+  next_retry_at: string | null;
 }
 
 export interface DiagnosisRecommendation {
