@@ -4,17 +4,18 @@ import asyncio
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db, get_job_runner, get_project_service
 from app.api.identity import current_owner
-from app.api.schemas import CreateDiagnosisRequest, DiagnosisResponse, JobStatusResponse
+from app.api.schemas import CreateDiagnosisRequest, DiagnosisPage, DiagnosisResponse, DiagnosisSummary, JobStatusResponse
 from app.api.project_service import ServiceUnavailableException
 from app.api.job_context import ProjectContextUnusable, package_job_context
 from app.jobs import JobRefused
 from app.storage.models import Diagnosis, DiagnosisJob
 from app.storage.results import ResultStorageError, get_diagnosis_result
+from app.storage.summaries import MAX_PAGE_SIZE, list_diagnosis_summaries
 
 router = APIRouter(prefix="/api/v1/projects", tags=["diagnoses"])
 
@@ -298,3 +299,43 @@ async def confirm_spec(
     response = DiagnosisResponse.model_validate(diagnosis)
     response.job = JobStatusResponse(status="QUEUED")
     return response
+
+
+@router.get("/{project_id}/diagnoses", response_model=DiagnosisPage)
+async def list_diagnoses(
+    project_id: str,
+    page: int = Query(0, ge=0),
+    size: int = Query(20, ge=1),
+    sort: str = Query("created_at,desc", pattern=r"^(created_at|createdAt),desc$"),
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+):
+    """A page of the project's diagnoses, newest first.
+
+    `sort` has one supported value, created_at,desc (default); createdAt,desc is accepted because the
+    history page already sends it. Any other value, a negative page or a size below 1 is a 422.
+    A size above 100 is cut to 100. 404 if the project is not found or not owned, 503 if Project
+    Service is unavailable.
+    """
+    size = min(size, MAX_PAGE_SIZE)
+    try:
+        project = await project_service.get_project(project_id, owner_id)
+    except ServiceUnavailableException:
+        raise HTTPException(status_code=503, detail="Project Service unavailable")
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    try:
+        project_uuid = UUID(project_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Project not found")
+    rows, total = await asyncio.to_thread(
+        list_diagnosis_summaries, db, project_uuid, UUID(owner_id), page, size)
+
+    total_pages = (total + size - 1) // size
+    return DiagnosisPage(
+        content=[DiagnosisSummary(**row) for row in rows],
+        page=page, size=size, total_elements=total, total_pages=total_pages,
+        last=page + 1 >= total_pages,
+    )

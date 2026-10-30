@@ -232,6 +232,47 @@ The service uses async HTTP (`httpx.AsyncClient`) to call Project Service, keepi
 
 ## Diagnosis Endpoints
 
+### GET /api/v1/projects/{projectId}/diagnoses
+
+A page of the project's diagnoses (the history list), newest first. The contract was confirmed with the
+history page's author (Himson, 2026-10-29).
+
+```http
+GET /api/v1/projects/proj-uuid/diagnoses?page=0&size=20&sort=created_at,desc
+X-User-Id: owner-uuid
+```
+
+```json
+{
+  "content": [{
+    "id": "uuid", "project_id": "uuid", "goal": "Make checkout faster", "status": "COMPLETED",
+    "created_at": "2026-10-28T18:30:00Z", "updated_at": "2026-10-28T18:31:12Z",
+    "completed_at": "2026-10-28T18:31:12Z", "job_status": "COMPLETED",
+    "top_bottleneck_type": "database", "finding_count": 5
+  }],
+  "page": 0, "size": 20, "total_elements": 1, "total_pages": 1, "last": true
+}
+```
+
+- **Every field is always present.** `goal`, `completed_at`, `job_status`, `top_bottleneck_type` and `finding_count` may be `null`.
+- `goal` is the first 200 characters of `request_payload.goal` (no ellipsis added), or `null` if there is none.
+- `status` is a diagnosis state (`SPEC_DRAFT`, `SPEC_LOCKED`, `RUNNING`, `COMPLETED`, `FAILED`). `job_status` is the
+  latest job's state (`QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, `FAILED`), or `null` if there is no job.
+- `top_bottleneck_type` is the bottleneck type of the rank 1 recommendation and `finding_count` is the number of saved
+  recommendations. Both are `null` until the diagnosis has completed. There is no severity: findings have none.
+- **Order is deterministic:** `created_at` newest first, ties broken by `id` descending. The latest job is the one with
+  the greatest `queued_at`, ties broken by the greatest job `id`. A page never repeats or skips a row.
+- **Paging:** `page` starts at 0; `size` is 1 or more and values above 100 are cut to 100 (the response reports the
+  size used). A negative `page` or a `size` below 1 is a 422.
+- **`sort`** has one supported order: `created_at,desc`, the default. `createdAt,desc` is accepted as an alias because the
+  history page already sends it. Any other value is a 422 that names `sort`; it is never silently ignored.
+- **Errors:** 401 without `X-User-Id`; 404 if the project is not found or not owned; 503 if Project Service is unavailable;
+  422 for a bad `page`, `size` or `sort`.
+
+Only the caller's own diagnoses for that project are listed or counted. Not done: other sort orders, filtering by
+status, and a severity field. The query is tested on PostgreSQL; those tests are skipped without
+`DIAGNOSIS_TEST_DATABASE_URL`.
+
 ### POST /api/v1/projects/{projectId}/diagnoses
 
 Create a diagnosis in `SPEC_DRAFT` and queue the job that drafts its benchmark spec.

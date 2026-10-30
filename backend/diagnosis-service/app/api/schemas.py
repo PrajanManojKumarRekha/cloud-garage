@@ -55,3 +55,32 @@ class DiagnosisResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     job: JobStatusResponse | None = None
+
+
+class DiagnosisSummary(BaseModel):
+    """One row of a project's diagnosis history.
+
+    top_bottleneck_type (the rank 1 recommendation's bottleneck type) and finding_count (how many
+    recommendations were saved) are null until the diagnosis has completed. job_status is the latest
+    job's status, or null if the diagnosis has no job.
+    """
+    id: UUID
+    project_id: UUID
+    goal: str | None
+    status: str
+    created_at: datetime
+    updated_at: datetime
+    completed_at: datetime | None
+    job_status: str | None
+    top_bottleneck_type: str | None
+    finding_count: int | None
+
+
+class DiagnosisPage(BaseModel):
+    """A page of diagnosis summaries; page starts at 0."""
+    content: list[DiagnosisSummary]
+    page: int
+    size: int
+    total_elements: int
+    total_pages: int
+    last: bool
