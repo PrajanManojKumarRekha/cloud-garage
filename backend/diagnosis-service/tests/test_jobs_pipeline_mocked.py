@@ -238,11 +238,161 @@ async def test_files_in_context_appear_in_spec_prompt():
 
 
 # ============================================================================
-# Remaining checkpoint gaps after CP1 implementation
+# CHECKPOINT 2: Response Handling (parsing, schema tolerance, round-trip)
+# ============================================================================
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp2
+async def test_spec_response_with_valid_json_is_compiled():
+    """Valid spec JSON from LLM is compiled and returned."""
+    client = ScriptedClient(json.dumps(SPEC))
+
+    spec = await draft_spec("make checkout faster", client)
+
+    assert spec == SPEC
+    assert client.calls == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp2
+async def test_spec_response_with_extra_unknown_fields_is_rejected():
+    """Extra fields in spec response cause validation to fail."""
+    from app.spec import SpecCompilationFailed
+
+    spec_with_extras = {**SPEC, "extraField": "ignored"}
+    client = ScriptedClient(json.dumps(spec_with_extras))
+
+    with pytest.raises(SpecCompilationFailed):
+        await draft_spec("make checkout faster", client)
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp2
+async def test_recommendations_response_with_5_valid_items_is_accepted():
+    """Valid 5-item recommendations are parsed and scored."""
+    client = ScriptedClient(json.dumps({"recommendations": RECOMMENDATIONS}))
+    locked = lock_spec(SPEC, lambda: T0)
+    context = project_context_from_json("make checkout faster", GOOD_CONTEXT)
+
+    outcome = await run_experiment(locked, context, client, SimulatedBenchmarkRunner(clock=lambda: T0))
+
+    assert len(outcome.recommendations.recommendations) == 5
+    assert [r["rank"] for r in outcome.recommendations.recommendations] == [1, 2, 3, 4, 5]
+    assert outcome.runs != []  # Benchmark ran
+    assert outcome.result["source"] == "simulated"
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp2
+async def test_recommendations_with_empty_evidence_list_are_scored():
+    """Recommendations with empty evidence list (minimal data) are still valid."""
+    recs_minimal_evidence = [
+        {**rec, "evidence": []}  # evidence is empty list
+        for rec in RECOMMENDATIONS
+    ]
+    client = ScriptedClient(json.dumps({"recommendations": recs_minimal_evidence}))
+    locked = lock_spec(SPEC, lambda: T0)
+    context = project_context_from_json("make checkout faster", GOOD_CONTEXT)
+
+    outcome = await run_experiment(locked, context, client, SimulatedBenchmarkRunner(clock=lambda: T0))
+
+    assert outcome.result is not None
+    assert outcome.result["source"] == "simulated"
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp2
+async def test_recommendations_with_empty_synergies_and_conflicts():
+    """Recommendations with empty synergies/conflicts lists are still planned and scored."""
+    recs_sparse = [
+        {**rec, "synergiesWith": [], "conflictsWith": []}
+        for rec in RECOMMENDATIONS
+    ]
+    client = ScriptedClient(json.dumps({"recommendations": recs_sparse}))
+    locked = lock_spec(SPEC, lambda: T0)
+    context = project_context_from_json("make checkout faster", GOOD_CONTEXT)
+
+    outcome = await run_experiment(locked, context, client, SimulatedBenchmarkRunner(clock=lambda: T0))
+
+    assert outcome.variants is not None
+    assert outcome.result is not None
+    assert outcome.result["source"] == "simulated"
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp2
+async def test_full_pipeline_round_trip_with_mocked_storage():
+    """Full flow: goal → spec → recommendations → variants → scoring → mocked storage."""
+    client = ScriptedClient(json.dumps(SPEC), json.dumps({"recommendations": RECOMMENDATIONS}))
+    locked = lock_spec(SPEC, lambda: T0)
+    context = project_context_from_json("make checkout faster", GOOD_CONTEXT)
+
+    # Mock all storage calls
+    with patch("app.storage.recommendations.save_recommendations") as mock_save_recs, \
+         patch("app.storage.variants.save_variants") as mock_save_vars, \
+         patch("app.storage.benchmarks.save_benchmark_run") as mock_save_run, \
+         patch("app.storage.results.complete_diagnosis") as mock_complete:
+
+        outcome = await run_experiment(locked, context, client, SimulatedBenchmarkRunner(clock=lambda: T0))
+
+        # Verify outcome is valid
+        assert outcome.result is not None
+        assert outcome.result["source"] == "simulated"
+        assert outcome.recommendations is not None
+        assert len(outcome.recommendations.recommendations) == 5
+        assert outcome.variants is not None
+        assert outcome.runs != []
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp2
+async def test_no_benchmark_runner_returns_not_measured_result():
+    """When benchmark_runner is None, result marks source as 'notMeasured'."""
+    from app.scoring import not_measured_result
+
+    client = ScriptedClient(json.dumps({"recommendations": RECOMMENDATIONS}))
+    locked = lock_spec(SPEC, lambda: T0)
+    context = project_context_from_json("make checkout faster", GOOD_CONTEXT)
+
+    outcome = await run_experiment(locked, context, client, None)  # No benchmark runner
+
+    assert outcome.runs == []
+    assert outcome.result == not_measured_result(locked)
+    assert outcome.variants is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp2
+async def test_schema_validation_fails_with_invalid_spec_response():
+    """Invalid spec (e.g., missing required fields) fails before use."""
+    from app.spec import SpecCompilationFailed
+
+    bad_spec = {**SPEC, "runs": 2}  # Invalid: runs must be 3+
+    client = ScriptedClient(json.dumps(bad_spec))
+
+    with pytest.raises(SpecCompilationFailed):
+        await draft_spec("make checkout faster", client)
+
+
+@pytest.mark.asyncio
+@pytest.mark.cp2
+async def test_malformed_json_in_spec_response_fails():
+    """Non-JSON or malformed response from spec generation fails."""
+    from app.spec import SpecCompilationFailed
+
+    client = ScriptedClient("not valid json {")
+
+    with pytest.raises(SpecCompilationFailed):
+        await draft_spec("make checkout faster", client)
+
+
+# ============================================================================
+# Remaining checkpoint gaps after CP2 implementation
 # ============================================================================
 
 @pytest.mark.asyncio
-@pytest.mark.cp1
-async def test_placeholder_for_cp2_and_cp3_organization():
-    """CP2 and CP3 tests will follow after CP1 approval."""
+@pytest.mark.cp3
+async def test_placeholder_for_cp3_job_lifecycle():
+    """CP3 tests will cover enqueue, confirm, run_job, retries, state transitions."""
     pass
