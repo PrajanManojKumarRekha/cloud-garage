@@ -15,6 +15,7 @@ from time import monotonic
 from typing import Awaitable, Callable, Protocol, TypeVar
 
 from app.api.repository_files import is_setup_file, select_files, under_folder, usable_path
+from app.api.secret_redaction import redact_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -222,6 +223,7 @@ async def _gather(
     prefix_with_id = len(repositories) > 1  # paths from different repositories could clash
     requested = 0
     unusable = 0
+    redacted_files = 0
     try:
         for repository in repositories:
             name = _clean(repository.get("name"))
@@ -257,6 +259,8 @@ async def _gather(
                     requested += len(batch)
                     unusable += len(contents.skipped)
                     for path, text in contents.files.items():
+                        text, redactions = redact_secrets(text)
+                        redacted_files += 1 if redactions else 0
                         prefix = f"{_clean(repository['id'], 64)}/" if prefix_with_id else ""
                         candidates.append({"path": prefix + path, "content": text})
             except FileSourceError as error:
@@ -271,3 +275,5 @@ async def _gather(
             warnings.append(f"{stopped}, so the analysis uses project details only.")
     if unusable:
         warnings.append(f"{_files(unusable)} could not be used (too large, not text, or missing).")
+    if redacted_files:
+        warnings.append(f"Possible secrets were removed from {_files(redacted_files)} before analysis.")

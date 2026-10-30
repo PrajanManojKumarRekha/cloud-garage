@@ -255,6 +255,38 @@ async def test_says_so_when_a_large_file_inside_a_source_folder_was_not_read():
 
 
 @pytest.mark.asyncio
+async def test_secrets_are_removed_from_what_is_returned_and_one_warning_counts_the_files():
+    leaky = 'password = "hunter22x"\nprint("ok")\n'
+    source = FakeSource({"r1": {"src/leaky.py": leaky, "src/also.py": 'token: "abc123def456"', "src/clean.py": "x = 1"}})
+
+    result = await gather(context([repo("r1")]), source)
+
+    by_path = {item["path"]: item["content"] for item in result.files}
+    assert by_path["src/leaky.py"] == 'password = "[redacted]"\nprint("ok")\n'
+    assert by_path["src/also.py"] == 'token: "[redacted]"'
+    assert by_path["src/clean.py"] == "x = 1"
+    assert result.warnings == ["Possible secrets were removed from 2 files before analysis."]
+
+
+@pytest.mark.asyncio
+async def test_a_file_with_one_secret_is_counted_in_the_singular():
+    source = FakeSource({"r1": {"src/a.py": 'password = "hunter22x"'}})
+
+    result = await gather(context([repo("r1")]), source)
+
+    assert result.warnings == ["Possible secrets were removed from 1 file before analysis."]
+
+
+@pytest.mark.asyncio
+async def test_files_without_secrets_cause_no_warning():
+    source = FakeSource({"r1": src("a.py", "b.py")})
+
+    result = await gather(context([repo("r1")]), source)
+
+    assert result.warnings == []
+
+
+@pytest.mark.asyncio
 async def test_reads_in_batches_of_twenty():
     source = FakeSource({"r1": {f"src/f{i:02}.py": text() for i in range(45)}})
 

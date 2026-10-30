@@ -443,6 +443,11 @@ Service client will implement it) and returns `files` (`[{path, content}]`) plus
   | other 4xx, including 400 | could not be read, said neutrally (a 400 can mean a rejected token) |
   | other 5xx, timeout, connection error | unavailable |
 
+- **Secrets:** before analysis, likely secrets are replaced by `[redacted]` (private keys, common token
+  formats, passwords inside URLs, and values assigned to names such as `password`, `secret`, `token` or
+  `api_key`; references like `${TOKEN}` or `os.environ[...]` are left alone; a private key is removed
+  whole however long, or to the end of the file if its end marker is missing) and one warning counts the
+  files affected. This is best effort, not a guarantee.
 - **Several repositories:** paths are prefixed with the repository id (not its name, which can repeat)
   so they cannot clash.
 - **Failures:** a repository with no working credential, a missing repository, a provider (GitHub or
