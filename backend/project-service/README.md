@@ -65,6 +65,27 @@ From this directory:
 feature tests should use the existing Spring Boot test, Web MVC test, Data JPA test, and
 Testcontainers dependencies.
 
+## Internal repository file access (Diagnosis Service)
+
+Two read-only endpoints let the Diagnosis Service read the source code of a project's linked
+GitHub or Bitbucket repository, using the project's stored credential. They live under
+`/internal/v1/...`, which the API gateway has no route for, so they are reachable from inside the
+cluster but not by users. They still require `X-User-Id` and check that the caller owns the project.
+
+| Call | Returns |
+|---|---|
+| `GET /internal/v1/projects/{projectId}/repositories/{repositoryId}/files` | `{ref, truncated, files: [{path, size}]}` for the default branch (paths only, at most 2,000) |
+| `GET .../files/content?path=a.py&path=b.py` | `{files: [{path, content}], skipped: [{path, reason}]}` |
+
+- Reading takes at most 20 distinct paths, 300 characters each, and returns at most 400 KB of text
+  within a 20 second budget. A file is skipped, not an error, when it is missing (`not_found`),
+  over 100 KB (`too_large`), not text (`binary`), or when a limit was reached (`response_limit`,
+  `time_limit`, `provider_error`).
+- Errors: `404` project or repository not found for this caller, `409` no connected credential,
+  `400` bad or too many paths, `502` the provider failed.
+- The credential never leaves Project Service and file contents are not logged.
+- Azure Repos is not supported.
+
 ## Health
 
 Actuator exposes only:

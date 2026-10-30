@@ -9,8 +9,19 @@ public final class RemoteFiles {
   public static final String NOT_FOUND = "not_found";
   public static final String TOO_LARGE = "too_large";
   public static final String BINARY = "binary";
+  public static final String TIME_LIMIT = "time_limit";
+  public static final String RESPONSE_LIMIT = "response_limit";
+  public static final String PROVIDER_ERROR = "provider_error";
 
   private RemoteFiles() {}
+
+  /**
+   * Throws InvalidRequestException unless `path` is a relative path that stays inside the
+   * repository.
+   */
+  public static void requireSafePath(String path) {
+    ProviderFiles.pathSegments(path);
+  }
 
   /** One file in a repository; `path` is relative to the repository root. */
   public record Entry(String path, long size) {}
