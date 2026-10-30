@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.jobs.benchmark import BenchmarkRunner
 from app.jobs.context import goal_from_request, project_context_from_json
 from app.jobs.lifecycle import (
-    DEFAULT_RETRY_LIMIT, Failure, JobNotAllowed, JobState, after_failure, classify, complete,
+    DEFAULT_RETRY_LIMIT, DIAGNOSIS_TRANSITIONS, Failure, JobNotAllowed, JobState, after_failure, classify, complete,
     diagnosis_transition, job_kind, start_attempt,
 )
 from app.jobs.messages import JobMessage
@@ -46,6 +46,7 @@ from app.storage.variants import save_variants
 logger = logging.getLogger(__name__)
 ACTIVE = ("QUEUED", "RUNNING", "RETRYING")
 STARTABLE = ("QUEUED", "RETRYING")
+NOT_RESUMABLE = Failure("internal", "The diagnosis is no longer in a state this job can run in.", False)
 JOB_FIELDS = ("status", "attempt_count", "retry_limit", "started_at", "completed_at", "next_retry_at",
               "error_code", "error_message")
 
@@ -142,7 +143,12 @@ class InProcessJobRunner:
 
     async def run_job(self, job_id: UUID) -> JobState:
         """Run one attempt if the job is due and not taken by another worker; return the job's state."""
-        claim = await asyncio.to_thread(self._claim, job_id)
+        try:
+            claim = await asyncio.to_thread(self._claim, job_id)
+        except Exception as error:
+            failure = classify(error)
+            logger.warning("Diagnosis job %s claim failed: %s (%s)", job_id, failure.code, type(error).__name__)
+            return await asyncio.to_thread(self._record_claim_failure, job_id, failure)
         if claim is None:
             return await asyncio.to_thread(self._read, job_id)
         try:
@@ -159,17 +165,34 @@ class InProcessJobRunner:
             return await asyncio.to_thread(self._record_failure, job_id, failure)
 
     async def run_until_settled(self, job_id: UUID) -> JobState:
-        """Run attempts, waiting out each retry delay, until the job is no longer RETRYING."""
+        """Run attempts, waiting out each retry delay, until the job is no longer RETRYING.
+
+        A retry that is already due but could not start (another worker holds the job) is left to that
+        worker: this returns at once rather than trying again in a loop.
+        """
         while True:
             state = await self.run_job(job_id)
             if state.status != "RETRYING":
                 return state
-            await self.sleep(max((state.next_retry_at - self.clock()).total_seconds(), 0.0))
+            wait = (state.next_retry_at - self.clock()).total_seconds()
+            if wait <= 0:
+                return state
+            await self.sleep(wait)
 
     async def resume_jobs(self) -> list[JobState]:
-        """After a restart: settle every queued or retrying job, oldest first."""
+        """After a restart: settle every queued or retrying job, oldest first.
+
+        It waits out retry delays, so start it as a background task rather than awaiting it at startup.
+        One job's error is logged and does not stop the others.
+        """
         job_ids = await asyncio.to_thread(self._resumable)
-        return [await self.run_until_settled(job_id) for job_id in job_ids]
+        states = []
+        for job_id in job_ids:
+            try:
+                states.append(await self.run_until_settled(job_id))
+            except Exception as error:
+                logger.error("Diagnosis job %s could not be resumed (%s)", job_id, type(error).__name__)
+        return states
 
     # Database steps, each one transaction, run in a worker thread.
 
@@ -194,6 +217,7 @@ class InProcessJobRunner:
             diagnosis = _locked_row(session, Diagnosis, job.diagnosis_id)
             kind = _kind_to_resume(diagnosis)
             if kind is None:
+                _apply(job, after_failure(start_attempt(_state(job), now), NOT_RESUMABLE, now))
                 return None
             _apply(job, start_attempt(_state(job), now))
             if kind == "runExperiment" and diagnosis.status == "SPEC_LOCKED":
@@ -228,6 +252,26 @@ class InProcessJobRunner:
             state = after_failure(_state(job), failure, self.clock())
             _apply(job, state)
             if state.status == "FAILED":
-                diagnosis = _locked_row(session, Diagnosis, job.diagnosis_id)
-                diagnosis.status = diagnosis_transition(diagnosis.status, "FAILED")
+                _fail_diagnosis(session, job.diagnosis_id)
             return state
+
+    def _record_claim_failure(self, job_id: UUID, failure: Failure) -> JobState:
+        """The claim itself failed and was rolled back: count it as an attempt that failed."""
+        with self.sessions.begin() as session:
+            job = _locked_row(session, DiagnosisJob, job_id)
+            if job is None:
+                raise JobRefused("there is no job with this id")
+            now = self.clock()
+            if job.status not in STARTABLE or (job.status == "RETRYING" and job.next_retry_at > now):
+                return _state(job)
+            state = after_failure(start_attempt(_state(job), now), failure, now)
+            _apply(job, state)
+            if state.status == "FAILED":
+                _fail_diagnosis(session, job.diagnosis_id)
+            return state
+
+
+def _fail_diagnosis(session: Session, diagnosis_id: UUID) -> None:
+    diagnosis = _locked_row(session, Diagnosis, diagnosis_id)
+    if "FAILED" in DIAGNOSIS_TRANSITIONS[diagnosis.status]:
+        diagnosis.status = diagnosis_transition(diagnosis.status, "FAILED")

@@ -539,7 +539,8 @@ background_tasks.add_task(runner.run_until_settled, message.job_id)
 ```
 
 `JobRefused` (no diagnosis, an active job already, a finished diagnosis, or a confirm without a waiting draft)
-should be returned as `409`. Call `runner.resume_jobs()` on startup to settle queued and retrying jobs.
+should be returned as `409`. On startup, start `asyncio.create_task(runner.resume_jobs())` to settle queued and
+retrying jobs; do not await it there, because it waits out retry delays.
 
 **What the job reads**, written by SCRUM-32/33: the goal is `request_payload["goal"]` (a non-empty string), and
 `analysis_context` is `{"repoSummary": str, "files": [{"path", "content"}], "components": [{"id", "name"}]}`
@@ -553,11 +554,13 @@ should be returned as `409`. Call `runner.resume_jobs()` on startup to settle qu
    after 30 s and then 120 s. Every other error fails the job at once with a short `error_code`:
    `spec_failed`, `recommendations_failed`, `no_variant_plan`, `scoring_input_invalid`, `storage_rejected`,
    `bad_context` or `internal`. `error_message` is our own sentence, never the error's text.
-3. A failed job stays failed and fails the diagnosis; running again means a new job, only when nothing is
-   active and the diagnosis is not `COMPLETED`.
+3. A failed job stays failed and fails the diagnosis, which is then final: to try again, create a new
+   diagnosis. A job whose diagnosis can no longer run it fails as `internal` without changing the diagnosis.
 4. A worker claims a job with `SELECT ... FOR UPDATE SKIP LOCKED`, from `QUEUED`, or from `RETRYING` once
-   `next_retry_at` has passed. Each database step is its own short transaction in a worker thread; the model
-   calls happen between them. Starting an attempt is committed first, so it always counts.
+   `next_retry_at` has passed; a due job held by another worker is left to it. Each database step is its own
+   short transaction in a worker thread; the model calls happen between them. Starting an attempt is
+   committed first, so it always counts. An error while claiming counts as a failed attempt (a database
+   outage is retried like any other).
 5. The whole result of `runExperiment` (recommendations, variants, every run and the final result) is saved in
    one transaction, so a failure saves none of it and a retry never saves twice.
 

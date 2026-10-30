@@ -1,13 +1,16 @@
 """The in-process job runner on real storage: enqueue, confirm, run, retry, fail. PostgreSQL only (storage marker)."""
 
+import asyncio
 import json
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.jobs import runner as runner_module
 from app.jobs.benchmark import SimulatedBenchmarkRunner
 from app.jobs.runner import InProcessJobRunner, JobRefused
 from app.llm.client import LlmClient
@@ -350,6 +353,109 @@ async def test_a_finished_job_is_left_alone(factory):
     state = await runner.run_job(job_id)
 
     assert (state.status, state.attempt_count) == ("COMPLETED", 1)
+
+
+def stuck_retrying_job(factory, **diagnosis_values):
+    """A RETRYING job already due, for a diagnosis built directly in the database."""
+    sessions, created = factory
+    past = datetime.now(timezone.utc) - timedelta(minutes=5)
+    with sessions.begin() as session:
+        diagnosis = Diagnosis(project_id=uuid4(), owner_id=uuid4(), request_payload={"goal": "faster"},
+                              analysis_context=CONTEXT, **diagnosis_values)
+        session.add(diagnosis)
+        session.flush()
+        created.append(diagnosis.id)
+        job = DiagnosisJob(diagnosis_id=diagnosis.id, project_id=diagnosis.project_id, retry_limit=2,
+                           status="RETRYING", attempt_count=1, started_at=past, next_retry_at=past,
+                           error_code="llm_unavailable", error_message="The language model providers were unavailable.")
+        session.add(job)
+        session.flush()
+        return diagnosis.id, job.id
+
+
+@pytest.mark.asyncio
+async def test_a_job_its_diagnosis_can_no_longer_run_is_failed_not_retried_forever(factory):
+    diagnosis_id, job_id = stuck_retrying_job(factory, status="SPEC_DRAFT", draft_spec_payload=SPEC)
+    runner, _ = runner_for(factory, SPEC_REPLY)
+
+    state = await asyncio.wait_for(runner.run_until_settled(job_id), timeout=5)
+
+    diagnosis, _ = load(factory, diagnosis_id)
+    assert (state.status, state.error_code, state.attempt_count) == ("FAILED", "internal", 2)
+    assert state.error_message == "The diagnosis is no longer in a state this job can run in."
+    assert diagnosis.status == "SPEC_DRAFT"
+
+
+@pytest.mark.asyncio
+async def test_a_due_retry_held_by_another_worker_returns_instead_of_spinning(factory):
+    _, job_id = stuck_retrying_job(factory, status="SPEC_DRAFT")
+    runner, _ = runner_for(factory, SPEC_REPLY)
+
+    with factory[0].begin() as other:
+        other.scalar(select(DiagnosisJob).where(DiagnosisJob.id == job_id).with_for_update())
+        state = await asyncio.wait_for(runner.run_until_settled(job_id), timeout=5)
+
+    assert (state.status, state.attempt_count) == ("RETRYING", 1)
+
+
+@pytest.mark.asyncio
+async def test_an_error_while_claiming_is_recorded_on_the_job(factory, monkeypatch):
+    diagnosis_id = new_diagnosis(factory)
+    runner, _ = runner_for(factory, SPEC_REPLY, recommendations_reply())
+    await runner.run_until_settled(enqueue(factory, runner, diagnosis_id).job_id)
+    job_id = confirm(factory, runner, diagnosis_id).job_id
+
+    def broken(*args, **kwargs):
+        raise ValueError("stored spec no longer matches the contract")
+
+    monkeypatch.setattr(runner_module, "get_locked_spec", broken)
+    state = await asyncio.wait_for(runner.run_until_settled(job_id), timeout=5)
+
+    diagnosis, _ = load(factory, diagnosis_id)
+    assert (state.status, state.error_code, state.attempt_count) == ("FAILED", "internal", 1)
+    assert diagnosis.status == "FAILED"
+
+
+@pytest.mark.asyncio
+async def test_a_database_outage_while_claiming_is_retried(factory, monkeypatch):
+    diagnosis_id = new_diagnosis(factory)
+    runner, clock = runner_for(factory, SPEC_REPLY, recommendations_reply())
+    await runner.run_until_settled(enqueue(factory, runner, diagnosis_id).job_id)
+    job_id = confirm(factory, runner, diagnosis_id).job_id
+    real = runner_module.get_locked_spec
+    calls = []
+
+    def flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise OperationalError("SELECT", {}, Exception("connection reset"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(runner_module, "get_locked_spec", flaky)
+    state = await asyncio.wait_for(runner.run_until_settled(job_id), timeout=5)
+
+    assert (state.status, state.attempt_count) == ("COMPLETED", 2)
+    assert clock.sleeps == [30]
+    assert load(factory, diagnosis_id)[0].status == "COMPLETED"
+
+
+@pytest.mark.asyncio
+async def test_resume_keeps_going_when_one_job_raises(factory, monkeypatch):
+    first, second = new_diagnosis(factory), new_diagnosis(factory)
+    runner, _ = runner_for(factory, SPEC_REPLY)
+    bad_job = enqueue(factory, runner, first).job_id
+    enqueue(factory, runner, second)
+    real = runner.run_until_settled
+
+    async def sometimes_broken(job_id):
+        if job_id == bad_job:
+            raise RuntimeError("worker crashed")
+        return await real(job_id)
+
+    monkeypatch.setattr(runner, "run_until_settled", sometimes_broken)
+    await runner.resume_jobs()
+
+    assert load(factory, second)[1][0].status == "COMPLETED"
 
 
 @pytest.mark.asyncio

@@ -2,7 +2,7 @@
 
 Job:       QUEUED -> RUNNING -> COMPLETED
                       RUNNING -> RETRYING -> RUNNING   (only for failures that may pass)
-                      RUNNING -> FAILED                (final; a rerun is a new job)
+                      RUNNING -> FAILED                (final; it fails the diagnosis, so a rerun is a new diagnosis)
 Diagnosis: SPEC_DRAFT -> SPEC_LOCKED -> RUNNING -> COMPLETED, and any of the first three -> FAILED.
 
 `attempt_count` goes up when an attempt starts; `started_at` is the first start only;
