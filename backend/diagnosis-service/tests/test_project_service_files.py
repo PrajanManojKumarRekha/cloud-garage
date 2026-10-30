@@ -228,12 +228,10 @@ async def test_the_gatherer_reads_files_through_the_client():
     with context:
         result = await gather_repository_files(repo_context, client(), PROJECT, OWNER, FetchBudget())
 
-    assert result.files == [
-        {"path": "src/app.py", "content": "text of src/app.py"},
-        {"path": "README.md", "content": "text of README.md"},
-    ]
+    assert result.files == [{"path": "src/app.py", "content": "text of src/app.py"}]
     assert result.warnings == []
     assert mock.await_count == 2
+    assert mock.await_args.kwargs["params"] == [("path", "src/app.py")]  # README.md is outside the source folder
 
 
 @pytest.mark.asyncio

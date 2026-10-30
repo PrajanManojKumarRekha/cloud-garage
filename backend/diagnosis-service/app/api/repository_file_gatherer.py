@@ -14,13 +14,14 @@ from dataclasses import dataclass
 from time import monotonic
 from typing import Awaitable, Callable, Protocol, TypeVar
 
-from app.api.repository_files import select_files, under_folder, usable_path
+from app.api.repository_files import is_setup_file, select_files, under_folder, usable_path
 
 logger = logging.getLogger(__name__)
 
 SUPPORTED_PROVIDERS = frozenset({"github", "bitbucket"})
 READ_BATCH_SIZE = 20  # Project Service refuses more paths than this in one read
 MAX_FILE_BYTES = 100 * 1024  # Project Service skips larger files, so they are never requested
+MAX_SETUP_FILES = 10  # read instead of code when no component names a source folder
 
 CREDENTIAL_UNAVAILABLE = "credential_unavailable"
 NOT_FOUND = "not_found"
@@ -134,24 +135,36 @@ def _repositories_to_read(context: dict, budget: FetchBudget, warnings: list[str
     return chosen
 
 
+def _folder(value: object) -> str | None:
+    """A component's source folder as a plain relative path; None when it does not narrow anything."""
+    if not isinstance(value, str):
+        return None
+    folder = value.strip()
+    while folder.startswith("./"):
+        folder = folder[2:]
+    folder = folder.strip("/")
+    return folder if folder and folder != "." else None  # "", ".", "/" all mean the whole repository
+
+
 def _source_folders(context: dict, repository_id: str) -> list[str]:
-    return [
-        c["sourcePath"].strip()
-        for c in _dicts(context.get("components"))
-        if c.get("repositoryId") == repository_id and isinstance(c.get("sourcePath"), str) and c["sourcePath"].strip()
-    ]
+    folders = (_folder(c.get("sourcePath")) for c in _dicts(context.get("components"))
+               if c.get("repositoryId") == repository_id)
+    return list(dict.fromkeys(folder for folder in folders if folder))
 
 
 def _pick(listing: FileListing, folders: list[str]) -> tuple[list[ListedFile], int]:
-    """Files worth reading, best first, and how many large files inside the source folders were left out."""
+    """Only the files the analysis needs, shallow paths first, and how many large ones were left out.
+
+    With component source folders: just the files inside them (tests and docs included, they explain the
+    code). Without any: just the root-level project setup files, a few files that describe the stack.
+    """
     usable = [f for f in listing.files if usable_path(f.path) and f.size > 0]
-
-    def inside(f: ListedFile) -> bool:
-        return any(under_folder(f.path.lstrip("/"), folder) for folder in folders)
-
-    too_large = sum(1 for f in usable if f.size > MAX_FILE_BYTES and inside(f))
-    readable = [f for f in usable if f.size <= MAX_FILE_BYTES]
-    readable.sort(key=lambda f: (0 if inside(f) else 1, f.path.count("/"), f.path))
+    if folders:
+        wanted = [f for f in usable if any(under_folder(f.path.lstrip("/"), folder) for folder in folders)]
+    else:
+        wanted = sorted((f for f in usable if is_setup_file(f.path)), key=lambda f: f.path)[:MAX_SETUP_FILES]
+    too_large = sum(1 for f in wanted if f.size > MAX_FILE_BYTES)
+    readable = sorted((f for f in wanted if f.size <= MAX_FILE_BYTES), key=lambda f: (f.path.count("/"), f.path))
     return readable, too_large
 
 
@@ -221,7 +234,13 @@ async def _gather(
                 )
                 if listing.truncated:
                     warnings.append(f'"{name}" has more files than could be listed, so some were not considered.')
-                picked, too_large = _pick(listing, _source_folders(context, repository["id"]))
+                folders = _source_folders(context, repository["id"])
+                if not folders:
+                    warnings.append(
+                        f'Only the project setup files of "{name}" were read because none of its components '
+                        "has a source folder. Set a source folder on a component to include its code."
+                    )
+                picked, too_large = _pick(listing, folders)
                 if too_large:
                     why = "was not read because it is" if too_large == 1 else "were not read because they are"
                     warnings.append(f'{_files(too_large)} in "{name}" {why} over 100 KB.')

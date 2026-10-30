@@ -69,12 +69,20 @@ def repo(repository_id, name="app", provider="github"):
     return {"id": repository_id, "name": name, "provider": provider, "defaultBranch": "main"}
 
 
-def component(repository_id, source_path):
+def component(repository_id, source_path="src"):
     return {"id": "c-" + repository_id, "name": "api", "repositoryId": repository_id, "sourcePath": source_path}
 
 
-def context(repositories, components=()):
+def context(repositories, components=None):
+    """By default every repository has one component whose source folder is "src"."""
+    if components is None:
+        components = [component(r["id"]) for r in repositories]
     return {"project": {"name": "shop"}, "repositories": list(repositories), "components": list(components)}
+
+
+def src(*names, content=None):
+    """Files inside the default source folder: {"src/a.py": text, ...}."""
+    return {f"src/{name}": content if content is not None else text() for name in names}
 
 
 async def gather(ctx, source, **budget):
@@ -94,16 +102,18 @@ def text(n=10):
 
 @pytest.mark.asyncio
 async def test_reads_a_repositorys_files():
-    source = FakeSource({"r1": {"a.py": "print('a')", "b.py": "print('b')"}})
+    source = FakeSource({"r1": {"src/a.py": "print('a')", "src/b.py": "print('b')"}})
 
     result = await gather(context([repo("r1")]), source)
 
-    assert result.files == [{"path": "a.py", "content": "print('a')"}, {"path": "b.py", "content": "print('b')"}]
+    assert result.files == [
+        {"path": "src/a.py", "content": "print('a')"}, {"path": "src/b.py", "content": "print('b')"},
+    ]
     assert result.warnings == []
 
 
 @pytest.mark.asyncio
-async def test_files_inside_a_components_source_path_come_first_then_shallow_before_deep():
+async def test_only_files_inside_a_components_source_folder_are_read_shallow_first():
     source = FakeSource({"r1": {
         "README.md": text(), "services/billing/a.py": text(), "services/orders/deep/x.py": text(),
         "services/orders/app.py": text(),
@@ -111,33 +121,127 @@ async def test_files_inside_a_components_source_path_come_first_then_shallow_bef
 
     result = await gather(context([repo("r1")], [component("r1", "services/orders")]), source)
 
-    assert paths(result) == [
-        "services/orders/app.py", "services/orders/deep/x.py", "README.md", "services/billing/a.py",
-    ]
+    assert source.read_paths == ["services/orders/app.py", "services/orders/deep/x.py"]
+    assert paths(result) == ["services/orders/app.py", "services/orders/deep/x.py"]
+    assert result.warnings == []
 
 
 @pytest.mark.asyncio
-async def test_a_blank_or_missing_source_path_gives_no_priority():
-    source = FakeSource({"r1": {"z/deep/a.py": text(), "top.py": text()}})
-    components = [component("r1", "  "), {"id": "c", "name": "n", "repositoryId": "r1"}]
+async def test_several_components_in_one_repository_add_their_folders_together():
+    source = FakeSource({"r1": {"api/a.py": text(), "web/b.js": text(), "docs/c.md": text()}})
 
-    result = await gather(context([repo("r1")], components), source)
+    result = await gather(context([repo("r1")], [component("r1", "api"), component("r1", "web")]), source)
 
-    assert paths(result) == ["top.py", "z/deep/a.py"]
+    assert sorted(paths(result)) == ["api/a.py", "web/b.js"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("spelling", ["src", "src/", "/src", "./src", "  src  "])
+async def test_source_folders_are_read_however_they_are_spelled(spelling):
+    source = FakeSource({"r1": {"src/a.py": text(), "other/b.py": text()}})
+
+    result = await gather(context([repo("r1")], [component("r1", spelling)]), source)
+
+    assert paths(result) == ["src/a.py"]
+
+
+@pytest.mark.asyncio
+async def test_a_folder_name_must_match_whole_names():
+    source = FakeSource({"r1": {"src/a.py": text(), "src-old/b.py": text(), "srcs/c.py": text()}})
+
+    result = await gather(context([repo("r1")]), source)
+
+    assert paths(result) == ["src/a.py"]
+
+
+@pytest.mark.asyncio
+async def test_tests_and_docs_inside_a_source_folder_are_not_excluded():
+    source = FakeSource({"r1": src("app.py", "tests/test_app.py", "docs/guide.md")})
+
+    result = await gather(context([repo("r1")]), source)
+
+    assert sorted(paths(result)) == ["src/app.py", "src/docs/guide.md", "src/tests/test_app.py"]
+
+
+SETUP_FILES = {"README.md": "hello", "package.json": "{}", "pom.xml": "<project/>", "Dockerfile": "FROM x",
+               "requirements.txt": "fastapi", "docker-compose.yml": "services: {}", "Makefile": "all:"}
+NOT_SETUP = {"src/app.py": "code", "docs/README.md": "nested", "notes.txt": "x", "main.py": "root code"}
+FALLBACK_WARNING = (
+    'Only the project setup files of "app" were read because none of its components has a source folder. '
+    "Set a source folder on a component to include its code."
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source_path", ["", "   ", ".", "/", "./", None, "missing-key"])
+async def test_without_a_real_source_folder_only_the_setup_files_are_read_and_a_warning_says_so(source_path):
+    comp = {"id": "c", "name": "api", "repositoryId": "r1"}
+    if source_path != "missing-key":
+        comp["sourcePath"] = source_path
+    source = FakeSource({"r1": {**SETUP_FILES, **NOT_SETUP}})
+
+    result = await gather(context([repo("r1")], [comp]), source)
+
+    assert sorted(source.read_paths) == sorted(SETUP_FILES)
+    assert sorted(paths(result)) == sorted(SETUP_FILES)
+    assert result.warnings == [FALLBACK_WARNING]
+
+
+@pytest.mark.asyncio
+async def test_a_repository_that_no_component_uses_also_gets_only_its_setup_files():
+    source = FakeSource({"r1": {**SETUP_FILES, **NOT_SETUP}})
+
+    result = await gather(context([repo("r1")], []), source)
+
+    assert sorted(paths(result)) == sorted(SETUP_FILES)
+    assert result.warnings == [FALLBACK_WARNING]
+
+
+@pytest.mark.asyncio
+async def test_the_setup_file_fallback_reads_at_most_ten_files():
+    names = {f"requirements-{i:02}.txt": text() for i in range(15)}
+    source = FakeSource({"r1": names})
+
+    result = await gather(context([repo("r1")], []), source)
+
+    assert len(source.read_paths) == 10 and len(result.files) == 10
+
+
+@pytest.mark.asyncio
+async def test_a_repository_without_setup_files_still_explains_itself():
+    source = FakeSource({"r1": {"src/app.py": text()}})
+
+    result = await gather(context([repo("r1")], []), source)
+
+    assert result.files == []
+    assert result.warnings == [FALLBACK_WARNING]
 
 
 @pytest.mark.asyncio
 async def test_never_asks_for_junk_empty_or_oversize_files():
     source = FakeSource(
-        {"r1": {"ok.py": text(), "node_modules/x.js": text(), "logo.png": text(), "empty.py": "", "big.py": text()}},
-        sizes={"big.py": MAX_FILE_BYTES + 1, "empty.py": 0},
+        {"r1": {"src/ok.py": text(), "src/node_modules/x.js": text(), "src/logo.png": text(), "src/empty.py": "",
+                "src/big.py": text()}},
+        sizes={"src/big.py": MAX_FILE_BYTES + 1, "src/empty.py": 0},
     )
 
     result = await gather(context([repo("r1")]), source)
 
-    assert source.read_paths == ["ok.py"]
-    assert paths(result) == ["ok.py"]
-    assert result.warnings == []
+    assert source.read_paths == ["src/ok.py"]
+    assert paths(result) == ["src/ok.py"]
+    assert result.warnings == ['1 file in "app" was not read because it is over 100 KB.']
+
+
+@pytest.mark.asyncio
+async def test_never_asks_for_files_that_look_like_they_hold_credentials():
+    secret_files = {"src/.env": "x", "src/.env.production": "x", "src/config/server.pem": "x",
+                    "src/id_rsa": "x", "src/infra/prod.tfstate": "x", "src/credentials.json": "x"}
+    source = FakeSource({"r1": {**secret_files, "src/.env.example": "A=1", "src/app.py": text()}})
+
+    result = await gather(context([repo("r1")]), source)
+
+    assert sorted(source.read_paths) == ["src/.env.example", "src/app.py"]
+    assert sorted(paths(result)) == ["src/.env.example", "src/app.py"]
 
 
 @pytest.mark.asyncio
@@ -152,7 +256,7 @@ async def test_says_so_when_a_large_file_inside_a_source_folder_was_not_read():
 
 @pytest.mark.asyncio
 async def test_reads_in_batches_of_twenty():
-    source = FakeSource({"r1": {f"f{i:02}.py": text() for i in range(45)}})
+    source = FakeSource({"r1": {f"src/f{i:02}.py": text() for i in range(45)}})
 
     result = await gather(context([repo("r1")]), source, max_files=100)
 
@@ -165,7 +269,7 @@ async def test_reads_in_batches_of_twenty():
 
 @pytest.mark.asyncio
 async def test_the_file_cap_holds_across_batches_and_repositories():
-    source = FakeSource({"a": {f"a{i:02}.py": text() for i in range(20)}, "b": {f"b{i:02}.py": text() for i in range(20)}})
+    source = FakeSource({"a": {f"src/a{i:02}.py": text() for i in range(20)}, "b": {f"src/b{i:02}.py": text() for i in range(20)}})
 
     result = await gather(context([repo("a", "one"), repo("b", "two")]), source, max_files=25)
 
@@ -176,7 +280,7 @@ async def test_the_file_cap_holds_across_batches_and_repositories():
 
 @pytest.mark.asyncio
 async def test_only_the_first_repositories_are_read():
-    source = FakeSource({str(i): {"a.py": text()} for i in range(5)})
+    source = FakeSource({str(i): {"src/a.py": text()} for i in range(5)})
 
     result = await gather(context([repo(str(i), f"r{i}") for i in range(5)]), source, max_repositories=3)
 
@@ -186,7 +290,7 @@ async def test_only_the_first_repositories_are_read():
 
 @pytest.mark.asyncio
 async def test_repositories_that_components_use_are_read_first():
-    source = FakeSource({"a": {"a.py": text()}, "b": {"b.py": text()}})
+    source = FakeSource({"a": {"src/a.py": text()}, "b": {"src/b.py": text()}})
 
     await gather(context([repo("a", "one"), repo("b", "two")], [component("b", "src")]), source)
 
@@ -201,17 +305,17 @@ async def test_stops_when_the_time_is_up_and_keeps_what_was_read():
                 await asyncio.sleep(5)
             return await super().list_files(project_id, repository_id, owner_id)
 
-    source = SlowSecond({"a": {"a.py": text()}, "b": {"b.py": text()}})
+    source = SlowSecond({"a": {"src/a.py": text()}, "b": {"src/b.py": text()}})
 
     result = await gather(context([repo("a", "one"), repo("b", "two")]), source, max_seconds=0.2)
 
-    assert paths(result) == ["a/a.py"]
+    assert paths(result) == ["a/src/a.py"]
     assert result.warnings == ["Stopped reading repository files after 0.2 seconds; the analysis uses the 1 file read so far."]
 
 
 @pytest.mark.asyncio
 async def test_a_hung_source_cannot_hold_the_diagnosis_beyond_the_time_budget():
-    source = FakeSource({"r1": {"a.py": text()}}, delay=5)
+    source = FakeSource({"r1": {"src/a.py": text()}}, delay=5)
 
     result = await asyncio.wait_for(gather(context([repo("r1")]), source, max_seconds=0.1), timeout=2)
 
@@ -224,19 +328,19 @@ async def test_a_hung_source_cannot_hold_the_diagnosis_beyond_the_time_budget():
 
 @pytest.mark.asyncio
 async def test_paths_are_prefixed_with_the_repository_id_when_there_are_several():
-    source = FakeSource({"id-a": {"README.md": "one"}, "id-b": {"README.md": "two"}})
+    source = FakeSource({"id-a": {"src/README.md": "one"}, "id-b": {"src/README.md": "two"}})
 
     result = await gather(context([repo("id-a", "web"), repo("id-b", "api")]), source)
 
     assert result.files == [
-        {"path": "id-a/README.md", "content": "one"},
-        {"path": "id-b/README.md", "content": "two"},
+        {"path": "id-a/src/README.md", "content": "one"},
+        {"path": "id-b/src/README.md", "content": "two"},
     ]
 
 
 @pytest.mark.asyncio
 async def test_two_repositories_with_the_same_name_do_not_overwrite_each_other():
-    source = FakeSource({"id-a": {"README.md": "one"}, "id-b": {"README.md": "two"}})
+    source = FakeSource({"id-a": {"src/README.md": "one"}, "id-b": {"src/README.md": "two"}})
 
     result = await gather(context([repo("id-a", "app"), repo("id-b", "app")]), source)
 
@@ -246,11 +350,11 @@ async def test_two_repositories_with_the_same_name_do_not_overwrite_each_other()
 
 @pytest.mark.asyncio
 async def test_a_single_repository_keeps_plain_paths():
-    source = FakeSource({"id-a": {"README.md": "one"}})
+    source = FakeSource({"id-a": {"src/README.md": "one"}})
 
     result = await gather(context([repo("id-a", "app")]), source)
 
-    assert paths(result) == ["README.md"]
+    assert paths(result) == ["src/README.md"]
 
 
 # --- when things go wrong ---
@@ -258,11 +362,11 @@ async def test_a_single_repository_keeps_plain_paths():
 
 @pytest.mark.asyncio
 async def test_a_repository_without_a_working_credential_is_reported_and_the_next_one_is_still_read():
-    source = FakeSource({"a": {"a.py": text()}, "b": {"b.py": text()}}, errors={("list", "a"): CREDENTIAL_UNAVAILABLE})
+    source = FakeSource({"a": {"src/a.py": text()}, "b": {"src/b.py": text()}}, errors={("list", "a"): CREDENTIAL_UNAVAILABLE})
 
     result = await gather(context([repo("a", "one"), repo("b", "two")]), source)
 
-    assert paths(result) == ["b/b.py"]
+    assert paths(result) == ["b/src/b.py"]
     assert result.warnings == [
         'Files from "one" were not read because its connection needs to be set up again. '
         "Reconnect the repository and run a new diagnosis."
@@ -271,11 +375,11 @@ async def test_a_repository_without_a_working_credential_is_reported_and_the_nex
 
 @pytest.mark.asyncio
 async def test_a_repository_that_cannot_be_found_is_reported_and_the_next_one_is_still_read():
-    source = FakeSource({"a": {"a.py": text()}, "b": {"b.py": text()}}, errors={("list", "a"): NOT_FOUND})
+    source = FakeSource({"a": {"src/a.py": text()}, "b": {"src/b.py": text()}}, errors={("list", "a"): NOT_FOUND})
 
     result = await gather(context([repo("a", "one"), repo("b", "two")]), source)
 
-    assert paths(result) == ["b/b.py"]
+    assert paths(result) == ["b/src/b.py"]
     assert result.warnings == ['The repository "one" could not be found, so its files were not read.']
 
 
@@ -286,19 +390,19 @@ async def test_a_repository_that_cannot_be_found_is_reported_and_the_next_one_is
     (NOT_READABLE, 'Files from "one" could not be read, so the analysis continues without them.'),
 ])
 async def test_a_problem_with_one_repository_is_reported_and_the_next_one_is_still_read(kind, message):
-    source = FakeSource({"a": {"a.py": text()}, "b": {"b.py": text()}}, errors={("list", "a"): kind})
+    source = FakeSource({"a": {"src/a.py": text()}, "b": {"src/b.py": text()}}, errors={("list", "a"): kind})
 
     result = await gather(context([repo("a", "one"), repo("b", "two")]), source)
 
     assert source.listed == ["a", "b"]
-    assert paths(result) == ["b/b.py"]
+    assert paths(result) == ["b/src/b.py"]
     assert result.warnings == [message]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", [PROVIDER_FAILED, NOT_READABLE])
 async def test_the_neutral_warnings_never_tell_the_user_to_reconnect(kind):
-    source = FakeSource({"a": {"a.py": text()}}, errors={("list", "a"): kind})
+    source = FakeSource({"a": {"src/a.py": text()}}, errors={("list", "a"): kind})
 
     result = await gather(context([repo("a", "one")]), source)
 
@@ -312,7 +416,7 @@ async def test_the_neutral_warnings_never_tell_the_user_to_reconnect(kind):
     (NOT_CONFIGURED, "Reading repository files is not set up on this server, so the analysis uses project details only."),
 ])
 async def test_a_service_wide_problem_stops_everything_after_one_warning(kind, message):
-    source = FakeSource({"a": {"a.py": text()}, "b": {"b.py": text()}}, errors={("list", "a"): kind})
+    source = FakeSource({"a": {"src/a.py": text()}, "b": {"src/b.py": text()}}, errors={("list", "a"): kind})
 
     result = await gather(context([repo("a", "one"), repo("b", "two")]), source)
 
@@ -323,27 +427,27 @@ async def test_a_service_wide_problem_stops_everything_after_one_warning(kind, m
 
 @pytest.mark.asyncio
 async def test_a_failure_while_reading_keeps_what_earlier_repositories_gave():
-    source = FakeSource({"a": {"a.py": text()}, "b": {"b.py": text()}}, errors={("read", "b"): UNAVAILABLE})
+    source = FakeSource({"a": {"src/a.py": text()}, "b": {"src/b.py": text()}}, errors={("read", "b"): UNAVAILABLE})
 
     result = await gather(context([repo("a", "one"), repo("b", "two")]), source)
 
-    assert paths(result) == ["a/a.py"]
+    assert paths(result) == ["a/src/a.py"]
     assert len(result.warnings) == 1
 
 
 @pytest.mark.asyncio
 async def test_files_the_source_left_out_are_counted_in_one_warning():
-    source = FakeSource({"r1": {"a.py": text(), "b.py": text(), "c.py": text()}}, skipped={"b.py": "binary", "c.py": "too_large"})
+    source = FakeSource({"r1": {"src/a.py": text(), "src/b.py": text(), "src/c.py": text()}}, skipped={"src/b.py": "binary", "src/c.py": "too_large"})
 
     result = await gather(context([repo("r1")]), source)
 
-    assert paths(result) == ["a.py"]
+    assert paths(result) == ["src/a.py"]
     assert result.warnings == ["2 files could not be used (too large, not text, or missing)."]
 
 
 @pytest.mark.asyncio
 async def test_a_truncated_listing_is_mentioned():
-    source = FakeSource({"r1": {"a.py": text()}}, truncated=["r1"])
+    source = FakeSource({"r1": {"src/a.py": text()}}, truncated=["r1"])
 
     result = await gather(context([repo("r1")]), source)
 
@@ -352,11 +456,11 @@ async def test_a_truncated_listing_is_mentioned():
 
 @pytest.mark.asyncio
 async def test_an_unexpected_error_never_escapes_and_earlier_files_are_kept():
-    source = FakeSource({"a": {"a.py": text()}, "b": {"b.py": text()}}, errors={("list", "b"): RuntimeError("boom")})
+    source = FakeSource({"a": {"src/a.py": text()}, "b": {"src/b.py": text()}}, errors={("list", "b"): RuntimeError("boom")})
 
     result = await gather(context([repo("a", "one"), repo("b", "two")]), source)
 
-    assert paths(result) == ["a/a.py"]
+    assert paths(result) == ["a/src/a.py"]
     assert result.warnings == ["Repository files could not be read, so the analysis uses project details only."]
 
 

@@ -1,6 +1,8 @@
 from test_recommendations_prompting import build, project
 
-from app.api.repository_files import select_files
+import pytest
+
+from app.api.repository_files import is_setup_file, looks_like_secret_file, select_files, usable_path
 from app.recommendations import SourceFile
 from app.recommendations.prompting import MAX_FILE_CHARS, MAX_TOTAL_FILE_CHARS
 
@@ -73,3 +75,32 @@ def test_files_over_the_total_budget_are_reported_as_not_included():
     built = build(project(files=[SourceFile(item["path"], item["content"]) for item in many]))
     assert built.omitted_paths
     assert "Not included" in built.text
+
+
+@pytest.mark.parametrize("name", [
+    ".env", ".env.local", ".ENV.production", "server.pem", "tls.key", "store.p12", "cert.pfx", "keystore.jks",
+    "id_rsa", "id_ed25519", "terraform.tfstate", "prod.tfvars", "credentials.json", "secrets.yml", "secrets",
+    "credential.properties", ".npmrc", ".pypirc", ".netrc", ".htpasswd",
+])
+def test_files_that_look_like_they_hold_credentials_are_recognised(name):
+    assert looks_like_secret_file(name)
+    assert not usable_path(f"src/config/{name}")
+
+
+@pytest.mark.parametrize("name", [
+    ".env.example", ".env.sample", ".env.template", "app.py", "secrets.py", "credentials.py", "README.md",
+    "environment.ts", "keyboard.py", "monkey.js", "id_rsa.example",
+])
+def test_ordinary_files_and_templates_are_not_treated_as_secrets(name):
+    assert not looks_like_secret_file(name)
+    assert usable_path(f"src/{name}")
+
+
+@pytest.mark.parametrize("path, expected", [
+    ("README.md", True), ("readme", True), ("package.json", True), ("/pom.xml", True), ("Dockerfile", True),
+    ("pyproject.toml", True), ("requirements-dev.txt", True), ("docker-compose.override.yml", True),
+    ("build.gradle.kts", True), ("go.mod", True),
+    ("docs/README.md", False), ("src/Makefile", False), ("app.py", False), ("notes.txt", False),
+])
+def test_only_root_level_setup_files_are_setup_files(path, expected):
+    assert is_setup_file(path) is expected

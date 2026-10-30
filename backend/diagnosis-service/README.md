@@ -419,9 +419,13 @@ Service client will implement it) and returns `files` (`[{path, content}]`) plus
 
 - **Which repositories:** the ones components point at first, then the rest. Only GitHub and
   Bitbucket are read; any other provider becomes a warning.
-- **Which files:** inside a component's `sourcePath` first, then shallower paths before deeper ones.
-  Junk folders (`node_modules`, `.git`, ...), binary extensions, empty files and files over 100 KB are
-  never requested. Reads go in batches of at most 20 paths.
+- **Which files:** only the files inside a component's `sourcePath` (tests and docs there are kept, they
+  explain the code), shallower paths first. A repository whose components have no real source folder
+  (empty, `.` or `/` count as none) gets only its root-level setup files instead (README, `package.json`,
+  `pom.xml`, `pyproject.toml`, `requirements*.txt`, Dockerfile and a few more, at most 10) and a warning.
+  Junk folders (`node_modules`, `.git`, ...), binary extensions, empty files, files over 100 KB and files
+  that look like credentials (`.env`, `*.pem`, `*.key`, `id_rsa`, `*.tfstate`, ...) are never requested.
+  Reads go in batches of at most 20 paths.
 - **Budgets (`FetchBudget`):** at most 40 files, 20 seconds and 3 repositories per diagnosis, shared
   across all requests. A call that hangs is cut off when the time runs out.
 - **The real source:** `ProjectServiceClient.list_files` and `read_files` call Project Service
