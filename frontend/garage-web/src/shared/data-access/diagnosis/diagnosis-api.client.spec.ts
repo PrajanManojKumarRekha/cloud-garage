@@ -57,6 +57,17 @@ describe('DiagnosisApiClient', () => {
     await result;
   });
 
+  it('creates a diagnosis for the project with only the required goal payload', async () => {
+    const goal = 'Identify performance and reliability risks.';
+    const result = firstValueFrom(client.createProjectDiagnosis(projectId, goal));
+    const request = http.expectOne(`/api/v1/projects/${projectId}/diagnoses`);
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ request_payload: { goal } });
+    request.flush({});
+    await expect(result).resolves.toEqual({});
+  });
+
   it('preserves HTTP errors so the page can tell a missing project apart', async () => {
     const result = firstValueFrom(client.listProjectDiagnoses(projectId));
     const assertion = expect(result).rejects.toMatchObject({ status: 404 });

@@ -11,4 +11,8 @@ export class DiagnosisService {
   listProjectDiagnoses(projectId: string, page = 0): Observable<DiagnosisPage> {
     return this.api.listProjectDiagnoses(projectId, page);
   }
+
+  createProjectDiagnosis(projectId: string, goal: string): Observable<unknown> {
+    return this.api.createProjectDiagnosis(projectId, goal);
+  }
 }

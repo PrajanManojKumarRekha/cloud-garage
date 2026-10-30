@@ -15,11 +15,17 @@ describe('DiagnosisService', () => {
     totalPages: 2,
     last: true,
   };
-  let api: { listProjectDiagnoses: ReturnType<typeof vi.fn> };
+  let api: {
+    listProjectDiagnoses: ReturnType<typeof vi.fn>;
+    createProjectDiagnosis: ReturnType<typeof vi.fn>;
+  };
   let service: DiagnosisService;
 
   beforeEach(() => {
-    api = { listProjectDiagnoses: vi.fn().mockReturnValue(of(page)) };
+    api = {
+      listProjectDiagnoses: vi.fn().mockReturnValue(of(page)),
+      createProjectDiagnosis: vi.fn().mockReturnValue(of({})),
+    };
     TestBed.configureTestingModule({ providers: [{ provide: DiagnosisApiClient, useValue: api }] });
     service = TestBed.inject(DiagnosisService);
   });
@@ -27,5 +33,12 @@ describe('DiagnosisService', () => {
   it('lists the requested page of a project’s diagnoses', async () => {
     await expect(firstValueFrom(service.listProjectDiagnoses(projectId, 1))).resolves.toEqual(page);
     expect(api.listProjectDiagnoses).toHaveBeenCalledWith(projectId, 1);
+  });
+
+  it('creates a diagnosis through the API client for the selected project', async () => {
+    await expect(
+      firstValueFrom(service.createProjectDiagnosis(projectId, 'Find reliability risks')),
+    ).resolves.toEqual({});
+    expect(api.createProjectDiagnosis).toHaveBeenCalledWith(projectId, 'Find reliability risks');
   });
 });

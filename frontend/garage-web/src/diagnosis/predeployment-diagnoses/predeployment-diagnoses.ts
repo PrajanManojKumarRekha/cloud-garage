@@ -1,4 +1,18 @@
-import { Component, computed, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { distinctUntilChanged, finalize, map } from 'rxjs';
 
 import {
   DIAGNOSIS_DASHBOARD_FIXTURE,
@@ -20,6 +34,8 @@ import { DiagnosisLatestSummary } from './components/diagnosis-latest-summary/di
 import { DiagnosisSummary } from './components/diagnosis-summary/diagnosis-summary';
 import { DiagnosisRecentRuns } from './components/diagnosis-recent-runs/diagnosis-recent-runs';
 import { DiagnosisComponentsAnalyzed } from './components/diagnosis-components-analyzed/diagnosis-components-analyzed';
+import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
+import { toUserMessage } from '../../core/http/api-error-message';
 
 @Component({
   selector: 'app-predeployment-diagnoses-page',
@@ -35,13 +51,28 @@ import { DiagnosisComponentsAnalyzed } from './components/diagnosis-components-a
   templateUrl: './predeployment-diagnoses.html',
   styleUrl: './predeployment-diagnoses.scss',
 })
-export class PredeploymentDiagnosesPage {
+export class PredeploymentDiagnosesPage implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly diagnosisService = inject(DiagnosisService);
+  private readonly diagnosisDialog = viewChild<ElementRef<HTMLDialogElement>>('diagnosisDialog');
+
+  readonly maxGoalLength = 2000;
   readonly dashboard = DIAGNOSIS_DASHBOARD_FIXTURE;
   readonly search = signal('');
   readonly severity = signal('');
   readonly component = signal('');
   readonly sort = signal('latest');
-  readonly runRequested = signal(false);
+  readonly projectId = signal('');
+  readonly dialogOpen = signal(false);
+  readonly goal = signal('');
+  readonly goalTouched = signal(false);
+  readonly submitting = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+  readonly createdDiagnosis = signal<unknown | null>(null);
+  readonly goalValid = computed(
+    () => this.goal().trim().length > 0 && this.goal().length <= this.maxGoalLength,
+  );
   readonly selectedSeverity = signal<DiagnosisSeverityFilter>('ALL');
   readonly findings = DIAGNOSIS_FINDINGS_FIXTURE;
   readonly recentRuns = DIAGNOSIS_RECENT_RUNS_FIXTURE;
@@ -71,12 +102,71 @@ export class PredeploymentDiagnosesPage {
     });
   });
 
+  constructor() {
+    effect(() => {
+      const dialog = this.diagnosisDialog()?.nativeElement;
+      if (dialog && !dialog.open && typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('projectId') ?? ''),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((projectId) => this.projectId.set(projectId));
+  }
+
   updateToolbar(change: DiagnosisToolbarChange): void {
     this[change.key].set(change.value);
   }
 
-  requestDiagnosis(): void {
-    this.runRequested.set(true);
+  openDiagnosisDialog(): void {
+    this.goal.set('');
+    this.goalTouched.set(false);
+    this.errorMessage.set(null);
+    this.dialogOpen.set(true);
+  }
+
+  closeDiagnosisDialog(): void {
+    this.dialogOpen.set(false);
+  }
+
+  updateGoal(event: Event): void {
+    if (event.target instanceof HTMLTextAreaElement) {
+      this.goal.set(event.target.value);
+      this.errorMessage.set(null);
+    }
+  }
+
+  submitDiagnosis(event: Event): void {
+    event.preventDefault();
+    this.goalTouched.set(true);
+
+    if (!this.goalValid() || this.submitting()) return;
+
+    const projectId = this.projectId();
+    if (!projectId) {
+      this.errorMessage.set('The project could not be identified. Please try again.');
+      return;
+    }
+
+    this.errorMessage.set(null);
+    this.submitting.set(true);
+    this.diagnosisService
+      .createProjectDiagnosis(projectId, this.goal())
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: (diagnosis) => {
+          this.createdDiagnosis.set(diagnosis);
+          this.closeDiagnosisDialog();
+        },
+        error: (error: unknown) => this.errorMessage.set(this.createErrorMessage(error)),
+      });
   }
 
   setSeverityFilter(severity: DiagnosisSeverityFilter): void {
@@ -93,5 +183,25 @@ export class PredeploymentDiagnosesPage {
       : value === 'web-client'
         ? 'Web Client'
         : 'Database';
+  }
+
+  private createErrorMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const payload: unknown = error.error;
+      if (
+        typeof payload === 'object' &&
+        payload !== null &&
+        'detail' in payload &&
+        typeof payload.detail === 'string' &&
+        payload.detail.trim()
+      ) {
+        return payload.detail;
+      }
+    }
+
+    return toUserMessage(
+      error,
+      'Unable to start the diagnosis. Please review the goal and try again.',
+    );
   }
 }

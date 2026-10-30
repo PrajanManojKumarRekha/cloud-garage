@@ -26,3 +26,9 @@ export interface DiagnosisPage {
   totalPages: number;
   last: boolean;
 }
+
+export interface CreateDiagnosisRequest {
+  request_payload: {
+    goal: string;
+  };
+}

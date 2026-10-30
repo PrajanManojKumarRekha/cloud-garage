@@ -1,13 +1,30 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { of, Subject, throwError } from 'rxjs';
 
+import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
 import { PredeploymentDiagnosesPage } from './predeployment-diagnoses';
 
 describe('PredeploymentDiagnosesPage', () => {
+  const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
   let fixture: ComponentFixture<PredeploymentDiagnosesPage>;
+  let createDiagnosis: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    createDiagnosis = vi.fn().mockReturnValue(of({}));
     await TestBed.configureTestingModule({
       imports: [PredeploymentDiagnosesPage],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: of(convertToParamMap({ projectId })) },
+        },
+        {
+          provide: DiagnosisService,
+          useValue: { createProjectDiagnosis: createDiagnosis },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PredeploymentDiagnosesPage);
@@ -27,14 +44,132 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(element.textContent).toContain('Analysis complete');
   });
 
-  it('handles the run diagnosis action without making an API call', () => {
+  it('opens the diagnosis dialog from the Run diagnosis button', () => {
     const button = fixture.nativeElement.querySelector('.run-button') as HTMLButtonElement;
 
     button.click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.runRequested()).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('Diagnosis run requested.');
+    expect(fixture.nativeElement.querySelector('dialog')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Run predeployment diagnosis');
+  });
+
+  it('closes the diagnosis dialog when Cancel is clicked', () => {
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.cancel-button') as HTMLButtonElement;
+
+    button.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+  });
+
+  it('blocks empty and whitespace-only goals', () => {
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    const submit = fixture.nativeElement.querySelector('.submit-button') as HTMLButtonElement;
+
+    expect(submit.disabled).toBe(true);
+    textarea.value = '   ';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(submit.disabled).toBe(true);
+    submitDiagnosis(fixture);
+
+    expect(createDiagnosis).not.toHaveBeenCalled();
+  });
+
+  it('shows a live character count and enforces the 2000-character limit', () => {
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect(textarea.maxLength).toBe(2000);
+    expect(fixture.nativeElement.textContent).toContain('0 / 2000');
+
+    textarea.value = 'a'.repeat(2000);
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('2000 / 2000');
+    expect(
+      (fixture.nativeElement.querySelector('.submit-button') as HTMLButtonElement).disabled,
+    ).toBe(false);
+
+    textarea.value = 'a'.repeat(2001);
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('2001 / 2000');
+    expect(
+      (fixture.nativeElement.querySelector('.submit-button') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    submitDiagnosis(fixture);
+    expect(createDiagnosis).not.toHaveBeenCalled();
+  });
+
+  it('submits the goal for the project in the route and closes on success', () => {
+    const createdDiagnosis = {};
+    createDiagnosis.mockReturnValue(of(createdDiagnosis));
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, '  Find reliability risks.  ');
+
+    submitDiagnosis(fixture);
+
+    expect(createDiagnosis).toHaveBeenCalledWith(projectId, '  Find reliability risks.  ');
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    expect(fixture.componentInstance.createdDiagnosis()).toBe(createdDiagnosis);
+  });
+
+  it('prevents duplicate submissions while the create request is pending', () => {
+    const response = new Subject<unknown>();
+    createDiagnosis.mockReturnValue(response);
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find reliability risks.');
+
+    submitDiagnosis(fixture);
+    submitDiagnosis(fixture);
+
+    expect(createDiagnosis).toHaveBeenCalledTimes(1);
+    expect(
+      (fixture.nativeElement.querySelector('.submit-button') as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    response.next({});
+    response.complete();
+  });
+
+  it('keeps the dialog and goal open with the backend detail after a 422 response', () => {
+    createDiagnosis.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            statusText: 'Unprocessable Entity',
+            error: {
+              title: 'Validation failed',
+              status: 422,
+              detail: 'The goal is not specific enough.',
+            },
+          }),
+      ),
+    );
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Review the system.');
+
+    submitDiagnosis(fixture);
+
+    expect(fixture.nativeElement.querySelector('dialog')).not.toBeNull();
+    expect((fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement).value).toBe(
+      'Review the system.',
+    );
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
+      'The goal is not specific enough.',
+    );
   });
 
   it('renders toolbar controls', () => {
@@ -69,3 +204,16 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(element.textContent).toContain('Diagnosis Service');
   });
 });
+
+function setGoal(fixture: ComponentFixture<PredeploymentDiagnosesPage>, value: string): void {
+  const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+  textarea.value = value;
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  fixture.detectChanges();
+}
+
+function submitDiagnosis(fixture: ComponentFixture<PredeploymentDiagnosesPage>): void {
+  const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  fixture.detectChanges();
+}
