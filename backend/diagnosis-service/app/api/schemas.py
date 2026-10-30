@@ -1,0 +1,86 @@
+"""Request and response schemas for diagnosis API."""
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, field_validator
+
+from app.spec.prompting import MAX_GOAL_CHARS
+
+
+class CreateDiagnosisRequest(BaseModel):
+    """Request body for creating a new diagnosis; the job reads request_payload["goal"]."""
+    request_payload: dict
+
+    @field_validator("request_payload")
+    @classmethod
+    def request_payload_not_empty(cls, v: dict) -> dict:
+        goal = v.get("goal")
+        if not isinstance(goal, str) or not goal.strip():
+            raise ValueError("request_payload.goal must be a non-empty string")
+        if len(goal) > MAX_GOAL_CHARS:
+            raise ValueError(f"request_payload.goal must be at most {MAX_GOAL_CHARS} characters")
+        return v
+
+
+class JobStatusResponse(BaseModel):
+    """The latest background job of a diagnosis: progress and, if it failed, why.
+
+    status is a job state (QUEUED, RUNNING, RETRYING, COMPLETED, FAILED), not a diagnosis state.
+    error_message is our own sentence, never provider text.
+    """
+    model_config = ConfigDict(from_attributes=True)
+
+    status: str
+    error_code: str | None = None
+    error_message: str | None = None
+    next_retry_at: datetime | None = None
+
+
+class DiagnosisResponse(BaseModel):
+    """A single diagnosis with its current state and metadata.
+
+    Exposes the diagnosis lifecycle plus a small `job` block with the latest job's status and error.
+    Status values: SPEC_DRAFT, SPEC_LOCKED, RUNNING, COMPLETED, FAILED.
+    """
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    project_id: UUID
+    owner_id: UUID
+    status: str
+    request_payload: dict
+    draft_spec_payload: dict | None
+    completed_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+    job: JobStatusResponse | None = None
+
+
+class DiagnosisSummary(BaseModel):
+    """One row of a project's diagnosis history.
+
+    top_bottleneck_type (the rank 1 recommendation's bottleneck type) and finding_count (how many
+    recommendations were saved) are null until the diagnosis has completed. job_status is the latest
+    job's status, or null if the diagnosis has no job.
+    """
+    id: UUID
+    project_id: UUID
+    goal: str | None
+    status: str
+    created_at: datetime
+    updated_at: datetime
+    completed_at: datetime | None
+    job_status: str | None
+    top_bottleneck_type: str | None
+    finding_count: int | None
+
+
+class DiagnosisPage(BaseModel):
+    """A page of diagnosis summaries; page starts at 0."""
+    content: list[DiagnosisSummary]
+    page: int
+    size: int
+    total_elements: int
+    total_pages: int
+    last: bool

@@ -5,6 +5,20 @@ spring:
       server:
         webflux:
           routes:
+            - id: diagnosis-service-health
+              order: -1
+              uri: ${DIAGNOSIS_SERVICE_URI:http://diagnosis-service:8080}
+              predicates:
+                - Path=/api/v1/diagnoses/health
+                - Method=GET
+              filters:
+                - SetPath=/health
+            - id: diagnosis-service-projects
+              uri: ${DIAGNOSIS_SERVICE_URI:http://diagnosis-service:8080}
+              predicates:
+                - Path=/api/v1/projects/*/diagnoses,/api/v1/projects/*/diagnoses/**
+              filters:
+                - ResolveUserIdentity
             - id: project-service
               uri: ${PROJECT_SERVICE_URI:http://project-service:8080}
               predicates:
@@ -25,18 +39,12 @@ spring:
                     backoff:
                       firstBackoff: 50ms
                       maxBackoff: 500ms
-            - id: diagnosis-service-health
-              order: -1
-              uri: ${DIAGNOSIS_SERVICE_URI:http://diagnosis-service:8080}
-              predicates:
-                - Path=/api/v1/diagnoses/health
-                - Method=GET
-              filters:
-                - SetPath=/health
             - id: diagnosis-service
               uri: ${DIAGNOSIS_SERVICE_URI:http://diagnosis-service:8080}
               predicates:
                 - Path=/api/v1/diagnoses,/api/v1/diagnoses/**
+              filters:
+                - ResolveUserIdentity
             - id: user-service
               uri: ${USER_SERVICE_URI:http://user-service:8080}
               predicates:

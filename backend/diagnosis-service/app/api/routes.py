@@ -1,0 +1,341 @@
+"""HTTP endpoints for diagnosis operations."""
+
+import asyncio
+from datetime import datetime, timezone
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from app.api.dependencies import get_db, get_job_runner, get_project_service
+from app.api.identity import current_owner
+from app.api.schemas import CreateDiagnosisRequest, DiagnosisPage, DiagnosisResponse, DiagnosisSummary, JobStatusResponse
+from app.api.project_service import ServiceUnavailableException
+from app.api.job_context import ProjectContextUnusable, package_job_context
+from app.jobs import JobRefused
+from app.storage.models import Diagnosis, DiagnosisJob
+from app.storage.results import ResultStorageError, get_diagnosis_result
+from app.storage.summaries import MAX_PAGE_SIZE, list_diagnosis_summaries
+
+router = APIRouter(prefix="/api/v1/projects", tags=["diagnoses"])
+
+
+@router.post("/{project_id}/diagnoses", response_model=DiagnosisResponse, status_code=201)
+async def create_diagnosis(
+    project_id: str,
+    request: CreateDiagnosisRequest,
+    background_tasks: BackgroundTasks,
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+    runner=Depends(get_job_runner),
+):
+    """Create a new diagnosis in SPEC_DRAFT status and start the job that drafts its spec.
+
+    Verifies the user owns the project first. The diagnosis and its queued job are saved in
+    one transaction; the job starts in the background only after that commit succeeds.
+
+    Args:
+        project_id: Project UUID
+        request: CreateDiagnosisRequest with request_payload
+        owner_id: Garage UUID (from X-User-Id header, validated by dependency)
+        db: SQLAlchemy session
+        project_service: Project Service HTTP client
+
+    Returns:
+        DiagnosisResponse with new diagnosis data (status SPEC_DRAFT)
+
+    Raises:
+        HTTPException: 404 if not owned, 409 if the runner refuses a job, 503 if Project Service unavailable
+    """
+    # 1. Verify project ownership via internal Project Service call
+    try:
+        project = await project_service.get_project(project_id, owner_id)
+    except ServiceUnavailableException:
+        raise HTTPException(status_code=503, detail="Project Service unavailable")
+
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    # 2. Create and insert diagnosis in thread (db is sync)
+    def _create_diagnosis():
+        now = datetime.now(timezone.utc)
+        diagnosis = Diagnosis(
+            id=uuid4(),
+            project_id=UUID(project_id),
+            owner_id=UUID(owner_id),
+            status="SPEC_DRAFT",
+            request_payload=request.request_payload,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(diagnosis)
+        db.flush()
+        try:
+            message = runner.enqueue(db, diagnosis.id)
+        except JobRefused:
+            db.rollback()
+            raise
+        db.commit()
+        db.refresh(diagnosis)
+        return diagnosis, message
+
+    try:
+        diagnosis, message = await asyncio.to_thread(_create_diagnosis)
+    except JobRefused as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    background_tasks.add_task(runner.run_until_settled, message.job_id)
+    response = DiagnosisResponse.model_validate(diagnosis)
+    response.job = JobStatusResponse(status="QUEUED")
+    return response
+
+
+@router.get("/{project_id}/diagnoses/{diagnosis_id}", response_model=DiagnosisResponse)
+async def get_diagnosis(
+    project_id: str,
+    diagnosis_id: str,
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+):
+    """Retrieve a single diagnosis by ID.
+
+    Verifies the user owns the project before returning the diagnosis.
+
+    Args:
+        project_id: Project UUID
+        diagnosis_id: Diagnosis UUID
+        owner_id: Garage UUID (from X-User-Id header, validated by dependency)
+        db: SQLAlchemy session
+        project_service: Project Service HTTP client
+
+    Returns:
+        DiagnosisResponse with diagnosis data
+
+    Raises:
+        HTTPException: 404 if not found or not owned, 503 if Project Service unavailable
+    """
+    # 1. Verify project ownership via internal Project Service call
+    try:
+        project = await project_service.get_project(project_id, owner_id)
+    except ServiceUnavailableException:
+        raise HTTPException(status_code=503, detail="Project Service unavailable")
+
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    # 2. Query diagnosis with ownership filters (in thread, since db is sync)
+    def _get_diagnosis():
+        diagnosis = db.query(Diagnosis).filter(
+            Diagnosis.id == UUID(diagnosis_id),
+            Diagnosis.project_id == UUID(project_id),
+            Diagnosis.owner_id == UUID(owner_id),
+        ).first()
+        if diagnosis is None:
+            return None, None
+        latest_job = db.query(DiagnosisJob).filter(
+            DiagnosisJob.diagnosis_id == diagnosis.id
+        ).order_by(DiagnosisJob.queued_at.desc()).first()
+        return diagnosis, latest_job
+
+    try:
+        diagnosis, latest_job = await asyncio.to_thread(_get_diagnosis)
+    except (ValueError, TypeError):
+        # Invalid UUID format
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+
+    if not diagnosis:
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+
+    response = DiagnosisResponse.model_validate(diagnosis)
+    if latest_job is not None:
+        response.job = JobStatusResponse.model_validate(latest_job)
+    return response
+
+
+@router.get("/{project_id}/diagnoses/{diagnosis_id}/result")
+async def get_diagnosis_result_endpoint(
+    project_id: str,
+    diagnosis_id: str,
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+):
+    """Return the saved final result of a COMPLETED diagnosis.
+
+    404 if the project or diagnosis is not found or not owned, 409 (with the
+    current status) if the diagnosis is not COMPLETED yet, 503 if Project Service
+    is unavailable.
+    """
+    try:
+        project = await project_service.get_project(project_id, owner_id)
+    except ServiceUnavailableException:
+        raise HTTPException(status_code=503, detail="Project Service unavailable")
+
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    def _load_result():
+        diagnosis = db.query(Diagnosis).filter(
+            Diagnosis.id == UUID(diagnosis_id),
+            Diagnosis.project_id == UUID(project_id),
+            Diagnosis.owner_id == UUID(owner_id),
+        ).first()
+        if diagnosis is None:
+            return None, None
+        if diagnosis.status != "COMPLETED":
+            return diagnosis.status, None
+        return diagnosis.status, get_diagnosis_result(db, diagnosis.id)
+
+    try:
+        status, result = await asyncio.to_thread(_load_result)
+    except ResultStorageError:
+        # Stored data disagrees with its own rules: a server problem, not a bad request.
+        raise HTTPException(status_code=500, detail="Stored result could not be read")
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+
+    if status is None:
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+    if status != "COMPLETED":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Result not available: diagnosis status is {status}",
+        )
+    if result is None:
+        raise HTTPException(status_code=500, detail="Stored result could not be read")
+
+    return result
+
+
+@router.post("/{project_id}/diagnoses/{diagnosis_id}/confirm-spec", response_model=DiagnosisResponse)
+async def confirm_spec(
+    project_id: str,
+    diagnosis_id: str,
+    background_tasks: BackgroundTasks,
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+    runner=Depends(get_job_runner),
+):
+    """Confirm the drafted spec: save the project context, lock the spec and start the experiment.
+
+    404 if the diagnosis or project is not found or not owned, 409 if the diagnosis is not a
+    SPEC_DRAFT with a finished draft (or a job is already active), 422 if the project cannot be
+    diagnosed as it is (for example it has no components), 503 if Project Service is unavailable.
+    Nothing is locked unless every check passes.
+    """
+    def _lookup(lock: bool):
+        query = db.query(Diagnosis).filter(
+            Diagnosis.id == UUID(diagnosis_id),
+            Diagnosis.project_id == UUID(project_id),
+            Diagnosis.owner_id == UUID(owner_id),
+        )
+        return (query.with_for_update() if lock else query).first()
+
+    def _confirmable(diagnosis) -> str | None:
+        if diagnosis.status != "SPEC_DRAFT":
+            return f"Only a diagnosis waiting for confirmation can be confirmed; this one is {diagnosis.status}"
+        if diagnosis.draft_spec_payload is None:
+            return "The spec draft is not ready yet"
+        return None
+
+    # 1. Cheap early check, then release the database connection before any network call.
+    def _peek():
+        diagnosis = _lookup(lock=False)
+        problem = _confirmable(diagnosis) if diagnosis is not None else None
+        db.rollback()
+        return diagnosis is not None, problem
+
+    try:
+        found, problem = await asyncio.to_thread(_peek)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+    if not found:
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+    if problem:
+        raise HTTPException(status_code=409, detail=problem)
+
+    # 2. Project context (Project Service also checks that this user owns the project).
+    try:
+        context = await project_service.get_project_context(project_id, owner_id)
+    except ServiceUnavailableException:
+        raise HTTPException(status_code=503, detail="Project Service unavailable")
+    if context is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    try:
+        analysis_context = package_job_context(context)
+    except ProjectContextUnusable as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+    # 3. Lock the diagnosis row, check again, then save the context and lock the spec in one transaction.
+    def _confirm():
+        diagnosis = _lookup(lock=True)
+        if diagnosis is None:
+            db.rollback()
+            return None, None, "Diagnosis not found"
+        problem = _confirmable(diagnosis)
+        if problem:
+            db.rollback()
+            return None, None, problem
+        diagnosis.analysis_context = analysis_context
+        try:
+            message = runner.confirm_spec(db, diagnosis.id)
+        except JobRefused as refusal:
+            db.rollback()
+            return None, None, str(refusal)
+        db.commit()
+        db.refresh(diagnosis)
+        return diagnosis, message, None
+
+    diagnosis, message, problem = await asyncio.to_thread(_confirm)
+    if problem:
+        raise HTTPException(status_code=404 if problem == "Diagnosis not found" else 409, detail=problem)
+
+    background_tasks.add_task(runner.run_until_settled, message.job_id)
+    response = DiagnosisResponse.model_validate(diagnosis)
+    response.job = JobStatusResponse(status="QUEUED")
+    return response
+
+
+@router.get("/{project_id}/diagnoses", response_model=DiagnosisPage)
+async def list_diagnoses(
+    project_id: str,
+    page: int = Query(0, ge=0),
+    size: int = Query(20, ge=1),
+    sort: str = Query("created_at,desc", pattern=r"^(created_at|createdAt),desc$"),
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+):
+    """A page of the project's diagnoses, newest first.
+
+    `sort` has one supported value, created_at,desc (default); createdAt,desc is accepted because the
+    history page already sends it. Any other value, a negative page or a size below 1 is a 422.
+    A size above 100 is cut to 100. 404 if the project is not found or not owned, 503 if Project
+    Service is unavailable.
+    """
+    size = min(size, MAX_PAGE_SIZE)
+    try:
+        project = await project_service.get_project(project_id, owner_id)
+    except ServiceUnavailableException:
+        raise HTTPException(status_code=503, detail="Project Service unavailable")
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    try:
+        project_uuid = UUID(project_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Project not found")
+    rows, total = await asyncio.to_thread(
+        list_diagnosis_summaries, db, project_uuid, UUID(owner_id), page, size)
+
+    total_pages = (total + size - 1) // size
+    return DiagnosisPage(
+        content=[DiagnosisSummary(**row) for row in rows],
+        page=page, size=size, total_elements=total, total_pages=total_pages,
+        last=page + 1 >= total_pages,
+    )

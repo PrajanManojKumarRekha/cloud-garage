@@ -42,7 +42,7 @@ Stop the server with Ctrl+C. Run `deactivate` to leave the virtual environment.
 From the repository root:
 
 ```sh
-docker build -t garage/diagnosis-service:dev backend/diagnosis-service
+docker build -f backend/diagnosis-service/Dockerfile -t garage/diagnosis-service:dev .
 docker run --rm -d --name garage-diagnosis-check -p 127.0.0.1:8082:8080 -e DIAGNOSIS_ENVIRONMENT=dev-local garage/diagnosis-service:dev
 curl --fail http://127.0.0.1:8082/health
 docker inspect --format '{{.State.Health.Status}}' garage-diagnosis-check
@@ -50,11 +50,22 @@ docker exec garage-diagnosis-check id
 docker stop garage-diagnosis-check
 ```
 
+**The build command changed.** It used to be `docker build -t garage/diagnosis-service:dev backend/diagnosis-service`
+(context: the service folder). That command no longer works, because the image now needs the repository-root
+`contracts/` folder; use the command above, run from the repository root. `docker compose` already does this.
+
 The container listens on port 8080; this example maps host port 8082 to avoid
 the gateway's host port 8080. The runtime user has UID/GID 10001, without root
 privileges. Application files are owned by root and readable by the runtime user.
 The image installs runtime dependencies only and excludes local environments,
-tests, caches, and Git files from its build context.
+tests, caches, and Git files from its build context. **The build context is the
+repository root** (note the final `.`), because the image includes the shared
+`contracts/` folder (schemas the service validates against; `DIAGNOSIS_CONTRACTS_DIR`
+points at it) and the database migrations (`alembic.ini`, `migrations/`). Its ignore
+rules are in `backend/diagnosis-service/Dockerfile.dockerignore`. Any deployment
+pipeline that builds this image must use the same context. Diagnoses also need
+`DIAGNOSIS_DATABASE_URL` (PostgreSQL) and `PROJECT_SERVICE_URI`; the example above sets
+neither, so it only shows `/health`.
 
 Pass `DIAGNOSIS_ENVIRONMENT=prod` instead to disable API documentation. Both
 environments retain `/health` as liveness only. The Docker health check requests
@@ -103,6 +114,13 @@ Compose starts Diagnosis Service in `dev-local` mode, matching the other service
 inherited Dockerfile health check to pass. Diagnosis has no published host port;
 other containers reach it at `http://diagnosis-service:8080`.
 
+Diagnosis has its own database. Three services start in order: `diagnosis-postgres` (its own PostgreSQL 17 with a
+`diagnosis-postgres-data` volume; development credentials only, like `project-postgres`), then
+`diagnosis-migrate` (runs once, `python -m alembic upgrade head`, then exits), then `diagnosis-service`
+(`DIAGNOSIS_DATABASE_URL`, and `PROJECT_SERVICE_URI` pointing at `http://project-service:8080`). The database is
+not published to the host. `docker compose down -v` deletes the volume and every stored diagnosis. Both model API
+keys are still required; the service refuses to start without them.
+
 With a valid access token for the configured issuer and audience in
 `ACCESS_TOKEN`, check through the gateway:
 
@@ -113,9 +131,9 @@ curl --fail --header "Authorization: Bearer ${ACCESS_TOKEN}" http://localhost:80
 The gateway maps this GET request to Diagnosis `/health`, returning
 `{"status":"UP"}`. All `/api/**` requests require authentication under existing
 gateway security rules. Direct Docker/Azure probes use `/health` without a token.
-The health route takes priority over the general diagnosis route. Other
-`/api/v1/diagnoses` requests retain their original path; diagnosis endpoints are
-not implemented yet and return 404 after successful gateway authentication.
+The health route takes priority over the general diagnosis route. Requests under
+`/api/v1/projects/{projectId}/diagnoses` are routed to Diagnosis as well (see the endpoint sections below); that
+routing is covered by the gateway's route tests and has not been tried through a running gateway with a real token.
 
 The gateway reads `DIAGNOSIS_SERVICE_URI`, defaulting to
 `http://diagnosis-service:8080`. Compose accepts an override through the same
@@ -127,6 +145,250 @@ setting accepts `dev-local` or `prod`; `dev` remains a compatibility alias for
 local development. `dev-cloud` is not currently a supported Diagnosis setting.
 
 Stop the local stack with `docker compose -f infrastructure/docker/compose.yml down`.
+
+## API Foundation
+
+All API endpoints follow RFC 9457 Problem Details for error responses and require the gateway-supplied `X-User-Id` header.
+
+### Identity & Ownership
+
+The gateway (ResolveUserIdentity filter) validates the JWT and maps Auth0's `sub` claim to a Garage UUID, then forwards all requests with the `X-User-Id` header.
+
+**Request flow:**
+1. Client sends JWT in Authorization header
+2. Gateway validates JWT with Auth0 public keys
+3. Gateway resolves Auth0 sub → Garage UUID
+4. Gateway adds `X-User-Id: {uuid}` header
+5. Gateway calls Project Service internally to verify ownership
+6. Request forwarded to Diagnosis Service with trusted header
+
+**Diagnosis Service perspective:**
+- Read `X-User-Id` header (required; 401 if missing)
+- Validate it's a UUID (401 if invalid format)
+- Call Project Service with that header to verify project ownership
+- All diagnosis operations filter by owner UUID
+
+### Error Responses
+
+All errors follow RFC 9457 Problem Details format with content-type `application/problem+json`.
+
+**Example 401 (missing identity):**
+```json
+{
+  "type": "https://garage-api.example.com/errors/missing-identity",
+  "title": "Missing Identity",
+  "status": 401,
+  "detail": "Missing X-User-Id header"
+}
+```
+
+**Example 404 (project not found or not owned):**
+```json
+{
+  "type": "https://garage-api.example.com/errors/not-found",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "Project not found"
+}
+```
+
+**Example 503 (Project Service unavailable):**
+```json
+{
+  "type": "https://garage-api.example.com/errors/service-unavailable",
+  "title": "Service Unavailable",
+  "status": 503,
+  "detail": "A required service is temporarily unavailable"
+}
+```
+
+**Error responses never expose:**
+- Stack traces
+- Database URLs or connection strings
+- Raw provider error messages
+- Credentials or tokens
+
+### Project Service Verification
+
+Before processing any diagnosis request, the service calls Project Service to verify the user owns the project:
+
+```
+GET /api/v1/projects/{projectId}
+Header: X-User-Id: {owner_id}
+Timeout: 5 seconds
+Retry: once on connection error, then 503
+```
+
+Project Service responses:
+- **200**: Project exists and user owns it; proceed
+- **404**: User doesn't own project or project doesn't exist; return 404 to client
+- **503**: Project Service unavailable; return 503 to client
+
+The ownership check happens for every diagnosis operation (create, read, delete, etc.).
+
+### HTTP Client Performance
+
+The service uses async HTTP (`httpx.AsyncClient`) to call Project Service, keeping the event loop responsive during network I/O. Database operations (`SQLAlchemy`) run in worker threads to avoid blocking the event loop with synchronous I/O.
+
+## Diagnosis Endpoints
+
+### GET /api/v1/projects/{projectId}/diagnoses
+
+A page of the project's diagnoses (the history list), newest first. The contract was confirmed with the
+history page's author (Himson, 2026-10-29).
+
+```http
+GET /api/v1/projects/proj-uuid/diagnoses?page=0&size=20&sort=created_at,desc
+X-User-Id: owner-uuid
+```
+
+```json
+{
+  "content": [{
+    "id": "uuid", "project_id": "uuid", "goal": "Make checkout faster", "status": "COMPLETED",
+    "created_at": "2026-10-28T18:30:00Z", "updated_at": "2026-10-28T18:31:12Z",
+    "completed_at": "2026-10-28T18:31:12Z", "job_status": "COMPLETED",
+    "top_bottleneck_type": "database", "finding_count": 5
+  }],
+  "page": 0, "size": 20, "total_elements": 1, "total_pages": 1, "last": true
+}
+```
+
+- **Every field is always present.** `goal`, `completed_at`, `job_status`, `top_bottleneck_type` and `finding_count` may be `null`.
+- `goal` is the first 200 characters of `request_payload.goal` (no ellipsis added), or `null` if there is none.
+- `status` is a diagnosis state (`SPEC_DRAFT`, `SPEC_LOCKED`, `RUNNING`, `COMPLETED`, `FAILED`). `job_status` is the
+  latest job's state (`QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, `FAILED`), or `null` if there is no job.
+- `top_bottleneck_type` is the bottleneck type of the rank 1 recommendation and `finding_count` is the number of saved
+  recommendations. Both are `null` until the diagnosis has completed. There is no severity: findings have none.
+- **Order is deterministic:** `created_at` newest first, ties broken by `id` descending. The latest job is the one with
+  the greatest `queued_at`, ties broken by the greatest job `id`. A page never repeats or skips a row.
+- **Paging:** `page` starts at 0; `size` is 1 or more and values above 100 are cut to 100 (the response reports the
+  size used). A negative `page` or a `size` below 1 is a 422.
+- **`sort`** has one supported order: `created_at,desc`, the default. `createdAt,desc` is accepted as an alias because the
+  history page already sends it. Any other value is a 422 that names `sort`; it is never silently ignored.
+- **Errors:** 401 without `X-User-Id`; 404 if the project is not found or not owned; 503 if Project Service is unavailable;
+  422 for a bad `page`, `size` or `sort`.
+
+Only the caller's own diagnoses for that project are listed or counted. Not done: other sort orders, filtering by
+status, and a severity field. The query is tested on PostgreSQL; those tests are skipped without
+`DIAGNOSIS_TEST_DATABASE_URL`.
+
+### POST /api/v1/projects/{projectId}/diagnoses
+
+Create a diagnosis in `SPEC_DRAFT` and queue the job that drafts its benchmark spec.
+
+**Request body:** `{"request_payload": {"goal": "Make my checkout API faster"}}`.
+`goal` is required: a non-empty string of at most 2000 characters (the spec compiler's limit).
+Other `request_payload` fields are stored unchanged.
+
+**What happens:** after the ownership check, the diagnosis and its queued job are saved in one
+transaction (`InProcessJobRunner.enqueue`). Only after that commit succeeds does the draft job
+start in the background (`run_until_settled`). The diagnosis stays `SPEC_DRAFT` while the draft
+is written to `draft_spec_payload`.
+
+- **201**: the new diagnosis (`status` `SPEC_DRAFT`, `draft_spec_payload` empty until the job finishes).
+- **422**: `request_payload.goal` is missing, blank, not a string, or too long. Nothing is saved.
+- **404**: project not found or not owned. **409**: the runner refused the job; nothing is saved.
+- **401 / 503**: missing or invalid `X-User-Id` / Project Service unavailable.
+
+**Startup:** when `DIAGNOSIS_DATABASE_URL` is set, the service settles jobs left queued or retrying
+by a restart (`resume_jobs`) in the background, without delaying startup. A failure there is logged and
+never stops the service. Without a database setting this step is skipped, so a health-only
+deployment still starts. A job left `RUNNING` by a stopped process is not recovered (SCRUM-88 limit).
+
+The job runner needs a configured database (`DIAGNOSIS_DATABASE_URL`). The service builds the runner with no
+benchmark runner, so a finished diagnosis ends as "not measured" (no benchmark runs). That needs the job runner
+change from SCRUM-112; with the SCRUM-88 runner alone, the run job would fail at the benchmark step.
+
+### POST /api/v1/projects/{projectId}/diagnoses/{diagnosisId}/confirm-spec
+
+Confirm the drafted spec: save the project context, lock the spec and start the experiment. No request body.
+
+1. The diagnosis must exist, belong to the caller, be `SPEC_DRAFT` and have a finished draft
+   (`draft_spec_payload` not null). Otherwise **404** or **409**, before any call to Project Service.
+2. The project context comes from Project Service `GET /api/v1/projects/{id}/context`, which also checks
+   that the caller owns the project (**404** if not, **503** if Project Service is unavailable).
+3. The answer is stored as `analysis_context` = `{"files": [], "project": <the Project Service answer, unchanged>}`,
+   the shape the job reads. A project with no components, or more than 50, or an answer in an unexpected form,
+   gets **422** with a message saying what to fix; nothing is locked.
+4. In one transaction the diagnosis row is locked and checked again, `analysis_context` is saved and
+   `confirm_spec` locks the spec (`SPEC_LOCKED`) and queues the run job. A refused job (for example an
+   active one) is **409** and nothing is saved.
+5. Only after the commit succeeds, the experiment starts in the background.
+
+**200**: the diagnosis with `status` `SPEC_LOCKED` and `job.status` `QUEUED`. Poll the single-diagnosis
+`GET` for progress. `analysis_context` is stored for the job to read and is **not** part of any response.
+
+Confirming twice returns 409. The database connection is released before the Project Service call.
+Not done: `analysis_context.files` is always empty, and an invalid stored draft (not expected, since the
+compiler checks it) would surface as a server error.
+
+### GET /api/v1/projects/{projectId}/diagnoses/{diagnosisId}
+
+Retrieve a single diagnosis by ID.
+
+**Request:**
+```http
+GET /api/v1/projects/proj-uuid/diagnoses/diag-uuid
+X-User-Id: owner-uuid
+```
+
+**Response (200 OK):**
+```json
+{
+  "id": "diag-uuid",
+  "project_id": "proj-uuid",
+  "owner_id": "owner-uuid",
+  "status": "SPEC_DRAFT",
+  "request_payload": {"prompt": "Make my API faster"},
+  "draft_spec_payload": null,
+  "completed_at": null,
+  "created_at": "2026-10-29T12:34:56+00:00",
+  "updated_at": "2026-10-29T12:34:56+00:00",
+  "job": {
+    "status": "QUEUED",
+    "error_code": null,
+    "error_message": null,
+    "next_retry_at": null
+  }
+}
+```
+
+**`job`** is the diagnosis's latest background job, or `null` if it has none. `job.status` is a job
+state (`QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, `FAILED`), separate from the diagnosis `status`.
+Show the diagnosis `status` as the main state and `job` as secondary progress ("Queued", "Retrying
+automatically..."). When a job fails, `error_code` is a short category (for example `llm_unavailable`,
+`spec_failed`, `bad_context`) and `error_message` is our own plain sentence, never provider text.
+`next_retry_at` is set only while `RETRYING`. The same `job` block is returned by `POST` (status
+`QUEUED`). Attempt counts and retry limits are not exposed.
+
+**Status values:**
+- `SPEC_DRAFT`: User is reviewing the candidate spec
+- `SPEC_LOCKED`: User confirmed the spec; diagnosis is queued or running
+- `RUNNING`: Diagnosis execution is in progress
+- `COMPLETED`: Diagnosis finished successfully; result is available
+- `FAILED`: Diagnosis failed; check error details
+
+**Error responses:**
+- **401**: Missing or invalid `X-User-Id` header
+- **404**: Diagnosis not found or user doesn't own the project
+- **503**: Project Service unavailable
+
+**Ownership verification:**
+The endpoint calls Project Service to verify the user owns the project before returning the diagnosis. Both the project and diagnosis must be owned by the request user.
+
+### GET /api/v1/projects/{projectId}/diagnoses/{diagnosisId}/result
+
+Return the saved final result (the existing DiagnosisResult contract, including its
+simulated/synthetic-workload labels) of a `COMPLETED` diagnosis.
+
+- **200**: the stored result, re-checked against its contract on every read.
+- **404**: project or diagnosis not found, or not owned by the caller.
+- **409**: the diagnosis exists but is not `COMPLETED`; `detail` names its current status.
+- **500**: the diagnosis is `COMPLETED` but its stored result is missing or fails its checks. The message is generic; stored details are not returned.
+- **401 / 503**: missing or invalid `X-User-Id` / Project Service unavailable.
+
+The read validates against the schemas in `contracts/`, which the Docker image does not copy yet (see the spec compiler notes), so this endpoint would return 500 in the container until that is fixed.
 Do not add `--volumes` unless you intend to delete local database data.
 
 ### Verified integration
@@ -296,11 +558,9 @@ Errors from the model client are not caught and not retried.
 - **The default spec values are placeholders.** Only the p95 latency primary metric, 3 runs and
   the `testsPass` plus max-error-rate gate were chosen. The error-rate limit, workload, weights
   and seed in `app/spec/defaults.py` still have to be confirmed by the team.
-- **The Docker image has no `contracts/` folder yet.** The compiler reads the schemas from
-  `contracts/` (or the folder in `DIAGNOSIS_CONTRACTS_DIR`), so it works in local runs and tests
-  but not in the container until the image copies that folder in. `check_contracts_dir` fails
-  clearly when the folder is missing, but it is not called at startup yet because that would
-  stop the current image from starting.
+- **Contracts in the image.** The compiler reads the schemas from `contracts/` (or the folder in
+  `DIAGNOSIS_CONTRACTS_DIR`). The Docker image now contains that folder and sets the variable. `check_contracts_dir`
+  fails clearly when the folder is missing, but it is not called at startup.
 - There is no endpoint for this yet.
 
 ## Ranked recommendations (SCRUM-99)
@@ -416,8 +676,8 @@ not a spec. Only a bad reply counts as a failed attempt; errors from the model c
   (5 requests a minute) was hit during the run and the fallback handled it. That is a single run on one
   small project, so how often real models return a valid list, whether their ranking is generally good, and
   how well the prompt resists hostile code are still unknown.
-- **The Docker image has no `contracts/` folder yet**, so the loop raises `ContractsNotFound` in the container
-  until the image copies it in. It works in local runs and tests.
+- **Contracts in the image.** The Docker image now contains `contracts/` and sets `DIAGNOSIS_CONTRACTS_DIR`, so the
+  loop no longer raises `ContractsNotFound` in the container because of a missing folder.
 - There is no endpoint for this yet.
 
 **The project context has no contract of its own.** `ProjectContext` (the goal, a repo summary, the files,

@@ -1,0 +1,13 @@
+# The build context is the repository root (see Dockerfile). Allow only what the image needs.
+**
+!backend/diagnosis-service/pyproject.toml
+!backend/diagnosis-service/README.md
+!backend/diagnosis-service/alembic.ini
+!backend/diagnosis-service/app/
+!backend/diagnosis-service/app/**
+!backend/diagnosis-service/migrations/
+!backend/diagnosis-service/migrations/**
+!contracts/
+!contracts/**
+**/__pycache__/
+**/*.pyc
