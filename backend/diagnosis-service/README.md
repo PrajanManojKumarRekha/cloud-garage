@@ -325,8 +325,19 @@ off for size; the prompt tells the model it has not seen them, and a caller can 
 user. Goals over 2000 characters raise `GoalTooLong`; a project with no components, or too many, raises
 `BadComponents`, because the model must cite a component.
 
+The project itself is shown too, each in its own data block: the project's name and architecture
+(`project`), every component with its type, technology, source path and description (`components`), which
+component talks to which (`relationships`, up to 100), and the database tables with their columns, indexes and
+foreign keys (`database_tables`, up to 40 tables or 20,000 characters, in the order given; tables that do not
+fit are named in `context_not_shown`). All of this text is reduced to plain single lines, so it cannot form a
+tag. A table with no column, index or foreign-key details says `column details: not provided`, and the model is
+told not to assume an index or key is missing; only `indexes: none` means there is none. A relationship or table
+pointing at a component that is not in the list shows `unknown component` instead of its id, so the only ids in
+the prompt are ones the model may cite.
+
 **The size limits are placeholders.** `app/recommendations/prompting.py` limits the summary, each file, all
-files together and the number of components, counted in characters, not tokens. The team has to confirm
+files together, the number of components, relationships and tables, and the size of the tables block, counted
+in characters, not tokens. The team has to confirm
 the numbers. Files are shown in the order given, so whoever supplies them must put the most relevant first.
 
 **Secrets in code are not handled yet.** Source files are sent to the model providers (Gemini and OpenAI)
@@ -392,11 +403,10 @@ not a spec. Only a bad reply counts as a failed attempt; errors from the model c
   until the image copies it in. It works in local runs and tests.
 - There is no endpoint for this yet.
 
-**The project context has no contract yet.** `ProjectContext` (the goal, a repo summary, `SourceFile`
-entries with a path and content, and `Component` entries with a UUID `id` and a `name`) is plain
-Python in `app/recommendations/context.py`. Nothing produces one yet, so there is no JSON schema for
-it. Add one under `contracts/` once we know what the sender can provide, and check what arrives
-against it before building a `ProjectContext`.
+**The project context has no contract of its own.** `ProjectContext` (the goal, a repo summary, the files,
+the components, the project, relationships and database tables) is plain Python in
+`app/recommendations/context.py`. The job builds it from the stored `analysis_context`, whose `project` part is
+Project Service's `/context` response unchanged, and `app/jobs/context.py` checks every field it reads.
 
 ## Sandbox variants (SCRUM-100)
 
