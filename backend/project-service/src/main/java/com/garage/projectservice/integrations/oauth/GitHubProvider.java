@@ -5,9 +5,12 @@ import com.garage.projectservice.integrations.oauth.OAuthProviderProperties.Prov
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -16,6 +19,9 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 class GitHubProvider implements RepositoryProvider {
@@ -24,6 +30,8 @@ class GitHubProvider implements RepositoryProvider {
   private static final String AUTHORIZE_URL = "https://github.com/login/oauth/authorize";
   private static final String TOKEN_URL = "https://github.com/login/oauth/access_token";
   private static final String API_URL = "https://api.github.com";
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final ProviderSettings settings;
   private final RestClient http;
@@ -105,6 +113,107 @@ class GitHubProvider implements RepositoryProvider {
       throw new InvalidRequestException("Repository not found or not accessible");
     } catch (RestClientException exception) {
       throw new ProviderCommunicationException("GitHub repository lookup failed", exception);
+    }
+  }
+
+  @Override
+  public RemoteFiles.Listing listFiles(
+      RepositoryCredential credential,
+      String repositoryUrl,
+      String branch,
+      RemoteFiles.Limits limits) {
+    ProviderFiles.Coordinates repository = ProviderFiles.coordinates(repositoryUrl);
+    URI uri =
+        UriComponentsBuilder.fromUriString(API_URL)
+            .pathSegment("repos", repository.owner(), repository.name(), "git", "trees", branch)
+            .queryParam("recursive", "1")
+            .build()
+            .encode()
+            .toUri();
+    long deadline = ProviderFiles.deadline(limits);
+    try {
+      Map<String, Object> body =
+          http.get()
+              .uri(uri)
+              .header(HttpHeaders.AUTHORIZATION, "Bearer " + credential.accessToken())
+              .accept(MediaType.parseMediaType("application/vnd.github+json"))
+              .exchange(
+                  (request, response) -> {
+                    HttpStatusCode status = response.getStatusCode();
+                    if (status.is4xxClientError()) {
+                      throw new InvalidRequestException("Repository not found or not accessible");
+                    }
+                    if (!status.is2xxSuccessful()) {
+                      throw new ProviderCommunicationException("GitHub file list failed", null);
+                    }
+                    // Read under the time budget, then parse: a slow response cannot hang the call.
+                    byte[] bytes =
+                        ProviderFiles.readAll(
+                            response.getBody(), ProviderFiles.MAX_LIST_BYTES, deadline);
+                    return JSON.readValue(bytes, new TypeReference<Map<String, Object>>() {});
+                  });
+      if (body == null || !(body.get("tree") instanceof List<?> tree)) {
+        throw new ProviderCommunicationException("GitHub returned an empty file list", null);
+      }
+      List<RemoteFiles.Entry> files = new ArrayList<>();
+      boolean truncated = Boolean.TRUE.equals(body.get("truncated"));
+      for (Object item : tree) {
+        if (item instanceof Map<?, ?> entry
+            && "blob".equals(entry.get("type"))
+            && entry.get("path") instanceof String path) {
+          if (files.size() >= limits.maxFiles()) {
+            truncated = true;
+            break;
+          }
+          long size = entry.get("size") instanceof Number number ? number.longValue() : 0L;
+          files.add(new RemoteFiles.Entry(path, size));
+        }
+      }
+      return new RemoteFiles.Listing(files, truncated);
+    } catch (RestClientException | JacksonException exception) {
+      throw new ProviderCommunicationException("GitHub file list failed", exception);
+    }
+  }
+
+  @Override
+  public RemoteFiles.Content readFile(
+      RepositoryCredential credential,
+      String repositoryUrl,
+      String branch,
+      String path,
+      RemoteFiles.Limits limits) {
+    ProviderFiles.Coordinates repository = ProviderFiles.coordinates(repositoryUrl);
+    URI uri =
+        UriComponentsBuilder.fromUriString(API_URL)
+            .pathSegment("repos", repository.owner(), repository.name(), "contents")
+            .pathSegment(ProviderFiles.pathSegments(path))
+            .queryParam("ref", branch)
+            .build()
+            .encode()
+            .toUri();
+    long deadline = ProviderFiles.deadline(limits);
+    try {
+      return http.get()
+          .uri(uri)
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + credential.accessToken())
+          .accept(MediaType.parseMediaType("application/vnd.github.raw+json"))
+          .exchange(
+              (request, response) -> {
+                HttpStatusCode status = response.getStatusCode();
+                if (status.value() == 404) {
+                  return RemoteFiles.Content.skipped(RemoteFiles.NOT_FOUND);
+                }
+                if (status.is4xxClientError()) {
+                  throw new InvalidRequestException("Repository not found or not accessible");
+                }
+                if (!status.is2xxSuccessful()) {
+                  throw new ProviderCommunicationException("GitHub file read failed", null);
+                }
+                return ProviderFiles.readText(
+                    response.getBody(), response.getHeaders().getContentLength(), limits, deadline);
+              });
+    } catch (RestClientException exception) {
+      throw new ProviderCommunicationException("GitHub file read failed", exception);
     }
   }
 }
