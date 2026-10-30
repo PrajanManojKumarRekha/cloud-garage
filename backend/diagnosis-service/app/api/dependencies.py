@@ -24,6 +24,11 @@ def _get_session_factory():
     return _session_factory
 
 
+def get_session_factory():
+    """The shared session factory, for work that runs outside a request (cleanup tasks)."""
+    return _get_session_factory()
+
+
 async def get_db() -> Generator[Session, None, None]:
     """
     Provide a SQLAlchemy session for the request.

@@ -450,6 +450,12 @@ Service client will implement it) and returns `files` (`[{path, content}]`) plus
   files affected. This is best effort, not a guarantee.
 - **Several repositories:** paths are prefixed with the repository id (not its name, which can repeat)
   so they cannot clash.
+- **Raw code is not kept:** file contents are stored in `analysis_context.files` only so the job can
+  build its prompt. `app/api/raw_code.py` empties them as soon as the run settles, even if it raises.
+  A sweep does the same for every COMPLETED or FAILED diagnosis and for any run left unchanged for an
+  hour (an interrupted run), once at startup after the resumed jobs have settled and then every 10
+  minutes. The project context, the warnings and `filesRead` (which files were read) stay. Emptying
+  a row also moves its `updated_at`, because a database trigger does that on any update.
 - **Failures:** a repository with no working credential, a missing repository, a provider (GitHub or
   Bitbucket) failure, a refused request, an unavailable service, a missing server setting, a hit
   budget or skipped files each produce one warning, and the diagnosis carries on with what was read.
