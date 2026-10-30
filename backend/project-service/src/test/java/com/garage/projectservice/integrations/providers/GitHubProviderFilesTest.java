@@ -16,6 +16,7 @@ import com.garage.projectservice.integrations.files.ProviderFiles;
 import com.garage.projectservice.integrations.files.RemoteFiles;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
+import com.garage.projectservice.shared.exceptions.RepositoryCredentialUnavailableException;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -207,10 +208,58 @@ class GitHubProviderFilesTest {
   }
 
   @Test
-  void rejectsARejectedTokenWhenReading() {
+  void asksForAReconnectWhenGitHubRejectsTheTokenWhileReading() {
+    for (HttpStatus status : new HttpStatus[] {HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN}) {
+      server.reset();
+      server
+          .expect(requestTo("https://api.github.com/repos/team-jawa/garage/contents/a.py?ref=main"))
+          .andRespond(withStatus(status));
+
+      assertThatThrownBy(() -> provider.readFile(CREDENTIAL, REPO_URL, "main", "a.py", LIMITS))
+          .as(status.toString())
+          .isInstanceOf(RepositoryCredentialUnavailableException.class)
+          .hasMessageContaining("reconnect");
+    }
+  }
+
+  @Test
+  void asksForAReconnectWhenGitHubRejectsTheTokenWhileListing() {
+    for (HttpStatus status : new HttpStatus[] {HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN}) {
+      server.reset();
+      server
+          .expect(
+              requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
+          .andRespond(withStatus(status));
+
+      assertThatThrownBy(() -> provider.listFiles(CREDENTIAL, REPO_URL, "main", LIMITS))
+          .as(status.toString())
+          .isInstanceOf(RepositoryCredentialUnavailableException.class)
+          .hasMessageContaining("reconnect");
+    }
+  }
+
+  @Test
+  void treatsGitHubThrottlingAsAProviderFailure() {
+    server
+        .expect(
+            requestTo("https://api.github.com/repos/team-jawa/garage/git/trees/main?recursive=1"))
+        .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+    assertThatThrownBy(() -> provider.listFiles(CREDENTIAL, REPO_URL, "main", LIMITS))
+        .isInstanceOf(ProviderCommunicationException.class);
+
+    server.reset();
     server
         .expect(requestTo("https://api.github.com/repos/team-jawa/garage/contents/a.py?ref=main"))
-        .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+        .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+    assertThatThrownBy(() -> provider.readFile(CREDENTIAL, REPO_URL, "main", "a.py", LIMITS))
+        .isInstanceOf(ProviderCommunicationException.class);
+  }
+
+  @Test
+  void keepsOtherClientErrorsNeutral() {
+    server
+        .expect(requestTo("https://api.github.com/repos/team-jawa/garage/contents/a.py?ref=main"))
+        .andRespond(withStatus(HttpStatus.BAD_REQUEST));
 
     assertThatThrownBy(() -> provider.readFile(CREDENTIAL, REPO_URL, "main", "a.py", LIMITS))
         .isInstanceOf(InvalidRequestException.class);

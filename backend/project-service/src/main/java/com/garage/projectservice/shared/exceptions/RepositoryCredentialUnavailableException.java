@@ -5,4 +5,8 @@ public final class RepositoryCredentialUnavailableException extends RuntimeExcep
   public RepositoryCredentialUnavailableException() {
     super("The repository has no connected credential, so its files cannot be read");
   }
+
+  public RepositoryCredentialUnavailableException(String message) {
+    super(message);
+  }
 }

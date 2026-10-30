@@ -14,6 +14,7 @@ import com.garage.projectservice.integrations.credentials.RepositoryCredential;
 import com.garage.projectservice.integrations.files.RemoteFiles;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
+import com.garage.projectservice.shared.exceptions.RepositoryCredentialUnavailableException;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -145,6 +146,58 @@ class BitbucketProviderFilesTest {
     server.expect(requestTo(ROOT)).andRespond(withStatus(HttpStatusCode.valueOf(555)));
     assertThatThrownBy(() -> provider.listFiles(CREDENTIAL, REPO_URL, "main", LIMITS))
         .isInstanceOf(ProviderCommunicationException.class);
+  }
+
+  @Test
+  void asksForAReconnectWhenBitbucketRejectsTheTokenWhileListing() {
+    for (HttpStatus status : new HttpStatus[] {HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN}) {
+      server.reset();
+      server.expect(requestTo(ROOT)).andRespond(withStatus(status));
+
+      assertThatThrownBy(() -> provider.listFiles(CREDENTIAL, REPO_URL, "main", LIMITS))
+          .as(status.toString())
+          .isInstanceOf(RepositoryCredentialUnavailableException.class)
+          .hasMessageContaining("reconnect");
+    }
+  }
+
+  @Test
+  void asksForAReconnectWhenBitbucketRejectsTheTokenWhileReading() {
+    for (HttpStatus status : new HttpStatus[] {HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN}) {
+      server.reset();
+      server
+          .expect(requestTo("https://api.bitbucket.org/2.0/repositories/ws/app/src/main/a.py"))
+          .andRespond(withStatus(status));
+
+      assertThatThrownBy(() -> provider.readFile(CREDENTIAL, REPO_URL, "main", "a.py", LIMITS))
+          .as(status.toString())
+          .isInstanceOf(RepositoryCredentialUnavailableException.class)
+          .hasMessageContaining("reconnect");
+    }
+  }
+
+  @Test
+  void treatsBitbucketThrottlingAsAProviderFailure() {
+    server.expect(requestTo(ROOT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+    assertThatThrownBy(() -> provider.listFiles(CREDENTIAL, REPO_URL, "main", LIMITS))
+        .isInstanceOf(ProviderCommunicationException.class);
+
+    server.reset();
+    server
+        .expect(requestTo("https://api.bitbucket.org/2.0/repositories/ws/app/src/main/a.py"))
+        .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+    assertThatThrownBy(() -> provider.readFile(CREDENTIAL, REPO_URL, "main", "a.py", LIMITS))
+        .isInstanceOf(ProviderCommunicationException.class);
+  }
+
+  @Test
+  void keepsOtherClientErrorsNeutral() {
+    server
+        .expect(requestTo("https://api.bitbucket.org/2.0/repositories/ws/app/src/main/a.py"))
+        .andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+    assertThatThrownBy(() -> provider.readFile(CREDENTIAL, REPO_URL, "main", "a.py", LIMITS))
+        .isInstanceOf(InvalidRequestException.class);
   }
 
   @Test

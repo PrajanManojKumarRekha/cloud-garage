@@ -147,7 +147,7 @@ class GitHubProvider implements RepositoryProvider {
                   (request, response) -> {
                     HttpStatusCode status = response.getStatusCode();
                     if (status.is4xxClientError()) {
-                      throw new InvalidRequestException("Repository not found or not accessible");
+                      throw ProviderFiles.rejection(status);
                     }
                     if (!status.is2xxSuccessful()) {
                       throw new ProviderCommunicationException("GitHub file list failed", null);
@@ -210,7 +210,7 @@ class GitHubProvider implements RepositoryProvider {
                   return RemoteFiles.Content.skipped(RemoteFiles.NOT_FOUND);
                 }
                 if (status.is4xxClientError()) {
-                  throw new InvalidRequestException("Repository not found or not accessible");
+                  throw ProviderFiles.rejection(status);
                 }
                 if (!status.is2xxSuccessful()) {
                   throw new ProviderCommunicationException("GitHub file read failed", null);

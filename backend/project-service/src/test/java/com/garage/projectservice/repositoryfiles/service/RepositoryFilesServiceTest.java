@@ -178,6 +178,48 @@ class RepositoryFilesServiceTest {
   }
 
   @Test
+  void asksForAReconnectWhenTheStoredConnectionCannotBeRenewed() {
+    when(repositories.findByRepositoryIdAndProjectId(repositoryId, projectId))
+        .thenReturn(Optional.of(repository));
+    when(providers.get("github")).thenReturn(provider);
+    when(provider.name()).thenReturn("github");
+    givenIntegration("active");
+    when(credentialRefresher.freshCredential(integrationId, provider))
+        .thenThrow(new InvalidRequestException("The connection has expired; reconnect"));
+
+    assertThatThrownBy(() -> service.list(projectId, repositoryId, ownerId))
+        .isInstanceOf(RepositoryCredentialUnavailableException.class)
+        .hasMessageContaining("reconnect the repository");
+  }
+
+  @Test
+  void passesARenewalOutageOnAsAProviderFailure() {
+    when(repositories.findByRepositoryIdAndProjectId(repositoryId, projectId))
+        .thenReturn(Optional.of(repository));
+    when(providers.get("github")).thenReturn(provider);
+    when(provider.name()).thenReturn("github");
+    givenIntegration("active");
+    when(credentialRefresher.freshCredential(integrationId, provider))
+        .thenThrow(new ProviderCommunicationException("down", null));
+
+    assertThatThrownBy(() -> service.list(projectId, repositoryId, ownerId))
+        .isInstanceOf(ProviderCommunicationException.class);
+  }
+
+  @Test
+  void keepsAnUnsupportedProviderAsABadRequest() {
+    when(repositories.findByRepositoryIdAndProjectId(repositoryId, projectId))
+        .thenReturn(Optional.of(repository));
+    when(providers.get("github"))
+        .thenThrow(new InvalidRequestException("Unsupported repository provider"));
+
+    assertThatThrownBy(() -> service.list(projectId, repositoryId, ownerId))
+        .isInstanceOf(InvalidRequestException.class)
+        .hasMessageContaining("Unsupported");
+    verifyNoInteractions(credentialRefresher);
+  }
+
+  @Test
   void passesAProviderFailureOn() {
     givenRepositoryAndCredential();
     when(provider.listFiles(any(), anyString(), anyString(), any()))

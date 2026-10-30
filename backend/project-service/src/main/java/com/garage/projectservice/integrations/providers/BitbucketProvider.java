@@ -162,7 +162,7 @@ class BitbucketProvider implements RepositoryProvider {
       }
       return new RemoteFiles.Listing(files, truncated);
     } catch (HttpClientErrorException exception) {
-      throw new InvalidRequestException("Repository not found or not accessible");
+      throw ProviderFiles.rejection(exception.getStatusCode());
     } catch (RestClientException exception) {
       throw new ProviderCommunicationException("Bitbucket file list failed", exception);
     }
@@ -199,7 +199,7 @@ class BitbucketProvider implements RepositoryProvider {
                   return RemoteFiles.Content.skipped(RemoteFiles.BINARY);
                 }
                 if (status.is4xxClientError()) {
-                  throw new InvalidRequestException("Repository not found or not accessible");
+                  throw ProviderFiles.rejection(status);
                 }
                 if (!status.is2xxSuccessful()) {
                   throw new ProviderCommunicationException("Bitbucket file read failed", null);

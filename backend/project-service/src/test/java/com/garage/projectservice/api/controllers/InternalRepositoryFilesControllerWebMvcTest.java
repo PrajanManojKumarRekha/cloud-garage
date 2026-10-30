@@ -109,6 +109,16 @@ class InternalRepositoryFilesControllerWebMvcTest {
   }
 
   @Test
+  void tellsTheCallerToReconnectWhenTheProviderRejectedTheCredential() {
+    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID))
+        .thenThrow(
+            new RepositoryCredentialUnavailableException(
+                "The hosting provider rejected the stored credential; reconnect the repository"));
+
+    assertThat(get(BASE)).hasStatus(HttpStatus.CONFLICT).bodyText().contains("reconnect");
+  }
+
+  @Test
   void answers502WhenTheProviderFails() {
     when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID))
         .thenThrow(new ProviderCommunicationException("down", null));

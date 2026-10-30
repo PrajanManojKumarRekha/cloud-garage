@@ -2,6 +2,7 @@ package com.garage.projectservice.integrations.files;
 
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
+import com.garage.projectservice.shared.exceptions.RepositoryCredentialUnavailableException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,6 +12,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
+import org.springframework.http.HttpStatusCode;
 
 /** Checks and download helpers shared by the providers' file reading. */
 public final class ProviderFiles {
@@ -24,6 +26,23 @@ public final class ProviderFiles {
   private static final int CHUNK = 8 * 1024;
 
   private ProviderFiles() {}
+
+  /**
+   * What a 4xx answer from the hosting provider means for a file call. A rejected token (401, 403)
+   * is a connection the user must renew; throttling (429) is the provider failing for now; anything
+   * else, such as a 404 for a private repository the token cannot see, stays neutral.
+   */
+  public static RuntimeException rejection(HttpStatusCode status) {
+    int code = status.value();
+    if (code == 401 || code == 403) {
+      return new RepositoryCredentialUnavailableException(
+          "The hosting provider rejected the stored credential; reconnect the repository");
+    }
+    if (code == 429) {
+      return new ProviderCommunicationException("The hosting provider is limiting requests", null);
+    }
+    return new InvalidRequestException("Repository not found or not accessible");
+  }
 
   /** The two parts of a repository address: owner (or workspace) and repository name. */
   public record Coordinates(String owner, String name) {}

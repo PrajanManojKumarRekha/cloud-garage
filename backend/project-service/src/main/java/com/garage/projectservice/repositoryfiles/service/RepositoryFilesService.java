@@ -189,6 +189,10 @@ public class RepositoryFilesService {
           repository, provider, credentialRefresher.freshCredential(integrationId, provider));
     } catch (IntegrationNotFoundException exception) {
       throw new RepositoryCredentialUnavailableException();
+    } catch (InvalidRequestException exception) {
+      // The provider refused to renew the stored connection (expired, revoked, no refresh token).
+      throw new RepositoryCredentialUnavailableException(
+          "The stored connection could not be renewed; reconnect the repository");
     }
   }
 

@@ -87,8 +87,10 @@ or wrong secret answers `401`.
   within a 20 second budget. A file is skipped, not an error, when it is missing (`not_found`),
   over 100 KB (`too_large`), not text (`binary`), or when a limit was reached (`response_limit`,
   `time_limit`, `provider_error`).
-- Errors: `404` project or repository not found for this caller, `409` no connected credential,
-  `400` bad or too many paths, `502` the provider failed.
+- Errors: `404` project or repository not found for this caller, `409` no connected credential or
+  the hosting provider rejected it (401/403) or the stored connection could not be renewed (reconnect
+  the repository), `400` bad or too many paths or a repository the provider cannot show (404),
+  `502` the provider failed or is throttling (429).
 - The credential never leaves Project Service and file contents are not logged.
 - Azure Repos is not supported.
 
