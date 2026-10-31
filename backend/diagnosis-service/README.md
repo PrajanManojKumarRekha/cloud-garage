@@ -909,6 +909,23 @@ the job retries them like any other step. With no repository files the model is 
   (applying a patch to a copy of the repository) reuses it.
 - Not done yet: the diagnosis job does not call this until the Docker sandboxes exist (later SCRUM-103 commits).
 
+### Repository snapshot and workspaces (`app/sandbox`)
+
+- **`safe_extract(data, dest)`** unpacks a repository `.tar.gz` (as GitHub and Bitbucket serve it) into a new or
+  empty folder and removes a single top folder. Every entry is checked before anything is written: no absolute
+  paths, nothing leading outside through `..`, no backslashes, no device or other special files, and links must
+  point inside. Limits: 50 MB downloaded, 200 MB unpacked, 20,000 files; the scan stops as soon as one is passed.
+  Hard links become plain copies; symbolic links are created last and checked again by their real target, so a
+  chain of links cannot lead outside, and nothing is ever written through a link. Any refusal raises
+  `UnsafeArchive` and leaves nothing behind.
+- **`build_workspaces(snapshot, variants, patches, root)`** makes one copy per variant under a new folder and
+  applies the variant's recommendations in ascending rank order, each patch to the result of the one before, with
+  the same rules as `apply_edits`. Files are read and written as UTF-8 with their line endings kept; binary files,
+  folders and anything reached through a symbolic link are never edited. A variant whose patches do not all apply
+  (or that holds a rank with no code change) is `patchDidNotApply` with a detail naming the recommendation and the
+  problem, and its copy is removed; the other variants are unaffected and the snapshot never changes.
+- Not done yet: downloading the archive needs Project Service's repository archive endpoint (Himson's ticket).
+
 ## Diagnosis jobs (SCRUM-88)
 
 `app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. The model calls, the spec, the
