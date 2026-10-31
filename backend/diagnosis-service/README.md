@@ -1007,7 +1007,47 @@ is "not measured".
 5. The measured runs (`source: "sandbox"`) and the scored result are saved like any other.
 
 The backend (`SandboxBackend`: build, start, finished, stop, remove_image) and the repository source are
-interfaces, tested here with fakes; the Docker backend and the Project Service archive client come next.
+interfaces. Real benchmarking is off unless `DIAGNOSIS_SANDBOX_BACKEND` turns it on (`app/sandbox/setup.py`):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DIAGNOSIS_SANDBOX_BACKEND` | `none` | `none` (results are "not measured") or `docker` |
+| `DIAGNOSIS_SANDBOX_HARNESS_IMAGE` | `garage/sandbox-harness:dev` | the harness image (`harness/Dockerfile`) |
+| `DIAGNOSIS_SANDBOX_RESULTS_URL` | `http://diagnosis-service:8080` | this service as the sandboxes reach it |
+| `DIAGNOSIS_SANDBOX_RESULTS_NETWORK` | unset | the Docker network this service is on; unset when it runs outside Docker |
+| `DIAGNOSIS_SANDBOX_WORKDIR` | system temp folder | where repositories are unpacked |
+
+**Docker backend (`app/sandbox/docker_backend.py`).** Each sandbox gets its own internal Docker network: the
+service, its dependencies and its seed and test commands reach each other by name (`app`, `db`, ...) but not the
+internet, the host or the other Compose services. Order: dependencies (pulled if missing, each waited for on its
+port for up to 60 s), the seed command, the test command (its exit code becomes `TESTS_EXIT_CODE`), the service,
+then the harness, which alone is also attached to `DIAGNOSIS_SANDBOX_RESULTS_NETWORK` (or to the default bridge
+with a route to the host) so it can report. The user's code runs with every Linux capability dropped,
+`no-new-privileges`, 1 CPU, 2 GB and 512 processes. A start that fails removes what it made; `stop` removes
+everything labelled `garage.sandbox=<ref>`. The results token is only in the harness's environment.
+
+**Repository source (`app/sandbox/project_source.py`).** Downloads
+`GET {PROJECT_SERVICE_URI}/internal/v1/projects/{projectId}/repositories/{repositoryId}/archive?ref=` with
+`X-User-Id` and `X-Internal-Secret` (`INTERNAL_API_SECRET`), streamed and stopped at 50 MB. A 4xx is final, no
+answer or a 5xx is retried. **Project Service does not have this endpoint yet** (Himson's ticket), so until it
+does a diagnosis with a sandbox target fails as `sandbox_failed` ("the repository could not be downloaded").
+
+**Running it locally** (development machines only: the service gets the Docker socket, which is root-equivalent
+on the host):
+
+```sh
+docker build -f harness/Dockerfile -t garage/sandbox-harness:dev .   # from this folder
+cd ../../infrastructure/docker
+docker compose -f compose.yml -f compose.sandbox.yml up --build
+```
+
+`compose.sandbox.yml` turns the Docker backend on, mounts the socket and runs the service as root inside its
+container (Docker Desktop's socket is root-owned). The base `compose.yml` is unchanged.
+
+**Tests.** The backend is tested against a fake Docker client, and `tests/test_docker_backend_live.py` runs a
+whole sandbox on a real engine (build, internal network, seed and test commands, real k6, a report with the
+bearer token, cleanup). It is marked `docker` and runs only with `SANDBOX_TEST_DOCKER=1` and the harness image
+built; verified on 2026-10-30 with Docker 29.7.2 (27 s).
 
 ## Diagnosis jobs (SCRUM-88)
 

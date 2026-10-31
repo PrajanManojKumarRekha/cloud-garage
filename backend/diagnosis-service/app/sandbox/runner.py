@@ -150,7 +150,7 @@ class SandboxBenchmarkRunner:
             data = await self.source.fetch_archive(request.project_id, target["repositoryId"], request.owner_id,
                                                    target.get("ref"))
         except SourceNotFound as error:
-            raise SandboxFailed("the repository could not be downloaded") from error
+            raise SandboxFailed(f"the repository could not be downloaded: {error}") from error
         with tempfile.TemporaryDirectory(prefix="garage-sandbox-", dir=self.workdir) as folder:
             root = Path(folder)
             try:
