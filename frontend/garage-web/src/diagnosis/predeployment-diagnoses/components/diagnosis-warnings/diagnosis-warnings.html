@@ -1,0 +1,16 @@
+@if (warnings().length > 0) {
+  <section class="diagnosis-warnings" aria-labelledby="diagnosis-warnings-heading">
+    <h2 id="diagnosis-warnings-heading">Some repository code wasn’t used</h2>
+    <ul>
+      @for (warning of warnings(); track $index) {
+        <li>{{ warning }}</li>
+      }
+    </ul>
+    <p>
+      The diagnosis still runs with everything else.
+      <a [routerLink]="['/projects', projectId(), 'settings', 'integrations']"
+        >Check repository integrations</a
+      >
+    </p>
+  </section>
+}

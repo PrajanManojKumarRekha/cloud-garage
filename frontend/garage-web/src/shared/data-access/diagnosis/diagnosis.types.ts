@@ -41,6 +41,7 @@ export interface DiagnosisDetail {
   draft_spec_payload?: unknown | null;
   job?: DiagnosisJob;
   recommendations?: DiagnosisRecommendation[];
+  warnings?: string[];
 }
 
 export interface DiagnosisJob {

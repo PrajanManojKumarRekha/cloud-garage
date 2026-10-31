@@ -41,6 +41,7 @@ import {
   DiagnosisToolbar,
   DiagnosisToolbarChange,
 } from './components/diagnosis-toolbar/diagnosis-toolbar';
+import { DiagnosisWarnings } from './components/diagnosis-warnings/diagnosis-warnings';
 import { DiagnosisLatestSummary } from './components/diagnosis-latest-summary/diagnosis-latest-summary';
 import { DiagnosisSummary } from './components/diagnosis-summary/diagnosis-summary';
 import { DiagnosisRecentRuns } from './components/diagnosis-recent-runs/diagnosis-recent-runs';
@@ -80,6 +81,7 @@ interface VariantMetricView {
     DiagnosisFindingsList,
     DiagnosisRecentRuns,
     DiagnosisComponentsAnalyzed,
+    DiagnosisWarnings,
   ],
   templateUrl: './predeployment-diagnoses.html',
   styleUrl: './predeployment-diagnoses.scss',
@@ -504,6 +506,11 @@ function diagnosisDetailFromResponse(value: unknown): DiagnosisDetail | null {
   if (Array.isArray(value['recommendations'])) {
     detail.recommendations = value['recommendations'].flatMap((recommendation) =>
       isDiagnosisRecommendation(recommendation) ? [recommendation] : [],
+    );
+  }
+  if (Array.isArray(value['warnings'])) {
+    detail.warnings = value['warnings'].filter(
+      (warning): warning is string => typeof warning === 'string',
     );
   }
   return detail;

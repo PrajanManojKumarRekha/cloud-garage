@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 
 import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
@@ -233,6 +233,33 @@ describe('PredeploymentDiagnosesPage', () => {
     fixture.detectChanges();
     expect(getDiagnosis).toHaveBeenCalledWith(projectId, 'diagnosis-id');
     expect(fixture.nativeElement.textContent).toContain('Diagnosis running…');
+    vi.useRealTimers();
+  });
+
+  it('shows the repository warnings saved when the spec was confirmed', async () => {
+    vi.useFakeTimers();
+    const warnings = ['Repository "app" needs reconnecting, so its files were not read.'];
+    createDiagnosis.mockReturnValue(of(diagnosis({ draft_spec_payload: { name: 'Draft' } })));
+    confirmDiagnosis.mockReturnValue(of(diagnosis({ status: 'SPEC_LOCKED', warnings })));
+    getDiagnosis.mockReturnValue(of(diagnosis({ status: 'RUNNING', warnings })));
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Improve checkout reliability.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.diagnosis-warnings')).toBeNull();
+
+    (fixture.nativeElement.querySelector('.confirm-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.diagnosis-warnings')?.textContent).toContain(
+      warnings[0],
+    );
+
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.diagnosis-warnings')?.textContent).toContain(
+      warnings[0],
+    );
     vi.useRealTimers();
   });
 
