@@ -1,13 +1,15 @@
 """Tests for GET /projects/{projectId}/diagnoses (history list): paging, sort and error rules."""
 
 import pytest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from unittest.mock import AsyncMock, MagicMock
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.api.dependencies import get_db, get_project_service
 from app.api.project_service import ServiceUnavailableException
+from app.api.schemas import DiagnosisSummary
 from app.config import Settings
 
 
@@ -94,6 +96,22 @@ def test_returns_the_agreed_envelope_and_row_fields(client, wired, helper, owner
         "job_status", "top_bottleneck_type", "finding_count"}
     assert body["content"][0]["created_at"] == "2026-10-28T18:30:00Z"
     assert "highest_severity" not in body["content"][0]
+
+
+def test_timestamps_from_a_non_utc_database_are_sent_in_utc(client, wired, helper, owner_id, project_id):
+    chicago = timezone(timedelta(hours=-5))
+    local = datetime(2026, 10, 28, 13, 30, tzinfo=chicago)
+    helper.return_value = ([row(project_id, created_at=local, updated_at=local, completed_at=local)], 1)
+
+    item = _list(client, project_id, owner_id).json()["content"][0]
+
+    assert [item[key] for key in ("created_at", "updated_at", "completed_at")] == ["2026-10-28T18:30:00Z"] * 3
+
+
+@pytest.mark.parametrize("naive", [datetime(2026, 10, 28, 18, 30), "2026-10-28T18:30:00"])
+def test_a_timestamp_without_a_time_zone_is_rejected_not_guessed(project_id, naive):
+    with pytest.raises(ValidationError, match="timezone"):
+        DiagnosisSummary(**row(project_id, completed_at=None, created_at=naive))
 
 
 def test_unfinished_rows_have_null_summaries(client, wired, helper, owner_id, project_id):

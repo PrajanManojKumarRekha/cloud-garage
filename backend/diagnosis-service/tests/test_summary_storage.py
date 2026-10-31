@@ -4,7 +4,9 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import text
 
+from app.api.schemas import DiagnosisSummary
 from app.storage.recommendations import save_recommendations
 from app.storage.summaries import GOAL_PREVIEW_CHARS, list_diagnosis_summaries
 from test_recommendation_storage import PROJECT, prepare, recommendation_list
@@ -84,6 +86,17 @@ def test_the_row_carries_the_diagnosis_fields(session):
         diagnosis.id, project, "COMPLETED", "Make checkout faster")
     assert (row["created_at"], row["completed_at"]) == (BASE, done)
     assert row["updated_at"] is not None
+
+
+def test_timestamps_serialize_as_utc_even_when_the_session_is_not(session):
+    session.execute(text("SET LOCAL TIME ZONE 'America/Chicago'"))
+    project, owner = uuid4(), uuid4()
+    make(session, project, owner, status="COMPLETED", completed_at=BASE + timedelta(minutes=1))
+
+    item = DiagnosisSummary(**rows(session, project, owner)[0][0]).model_dump(mode="json")
+
+    assert (item["created_at"], item["completed_at"]) == ("2026-10-28T12:00:00Z", "2026-10-28T12:01:00Z")
+    assert item["updated_at"].endswith("Z")
 
 
 def test_the_goal_preview_is_cut_to_200_characters_not_bytes(session):
