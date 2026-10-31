@@ -949,8 +949,8 @@ normal suite. The runner tests (`tests/test_jobs_runner.py`) need PostgreSQL and
 `DIAGNOSIS_TEST_DATABASE_URL`, like the other storage tests, so CI does not run them yet.
 
 **Not done**
-- The endpoints (SCRUM-33) start the jobs, and confirm-spec writes `analysis_context`. Its `files` stay empty
-  until repository files are read (SCRUM-32), so `queryInLoop` findings cannot appear yet.
+- The endpoints (SCRUM-33) start the jobs, and confirm-spec writes `analysis_context`, including the repository
+  files it could read (SCRUM-32), so `queryInLoop` findings come from the project's own Python files.
 - A job left `RUNNING` by a stopped process is not recovered; it needs a timeout or a heartbeat.
 - No Service Bus (SCRUM-91) and no real sandboxes (SCRUM-103+); jobs run inside the service process.
 
@@ -1305,9 +1305,10 @@ after publishing the repair.
 `tests/test_diagnosis_end_to_end.py` drives one diagnosis through the HTTP API with the real job runner and
 PostgreSQL: create, the draft spec, confirm-spec, recommendations, then the "not measured" result and the history
 list. Only the model (scripted replies) and Project Service (a fixed context answer with one table whose foreign
-key has no index) are fakes. It checks that the project context reaches the model's prompt, that a recommendation
-citing that finding is saved with its evidence, and that citing something the checks did not find fails the
-diagnosis with `recommendations_failed` after the retries. It is storage-marked, so it needs
+key has no index, and one repository file that queries inside a loop) are fakes. It checks that the project
+context and the file reach the model's prompt, that recommendations citing those two findings are saved with their
+evidence, that the stored code is removed after the run, and that citing something the checks did not find fails
+the diagnosis with `recommendations_failed` after the retries. It is storage-marked, so it needs
 `DIAGNOSIS_TEST_DATABASE_URL` like the other storage tests (see above).
 
 ### Provider fallback tests (SCRUM-51)
