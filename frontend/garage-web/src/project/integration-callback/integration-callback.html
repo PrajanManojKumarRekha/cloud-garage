@@ -1,0 +1,9 @@
+<main class="callback-page">
+  @if (failure(); as failed) {
+    <h1>{{ providerName }} wasn’t connected</h1>
+    <p role="alert">{{ failed.message }}</p>
+    <a [routerLink]="failed.backLink">{{ failed.backLabel }}</a>
+  } @else {
+    <p role="status">Finishing the {{ providerName }} connection…</p>
+  }
+</main>
