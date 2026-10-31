@@ -2,7 +2,14 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { ProjectApiClient } from './project-api.client';
-import { Project, ProjectContextResponse, ProjectDraft, ProjectPage } from './project.types';
+import {
+  Project,
+  ProjectComponentDto,
+  ProjectComponentRequest,
+  ProjectContextResponse,
+  ProjectDraft,
+  ProjectPage,
+} from './project.types';
 
 @Injectable({ providedIn: 'root' })
 export class ProjectService {
@@ -26,5 +33,12 @@ export class ProjectService {
 
   getProjectContext(id: string): Observable<ProjectContextResponse> {
     return this.api.getProjectContext(id);
+  }
+
+  createComponent(
+    projectId: string,
+    request: ProjectComponentRequest,
+  ): Observable<ProjectComponentDto> {
+    return this.api.createComponent(projectId, request);
   }
 }

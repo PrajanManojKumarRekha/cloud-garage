@@ -1,14 +1,24 @@
 import { Component, inject, input, output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import {
-  COMPONENT_TYPES,
-  ComponentType,
-} from '../../../../shared/data-access/project/project.types';
+import { RepositoryDto } from '../../../../shared/data-access/project/project.types';
+import { repositoryFullName } from '../../../../shared/data-access/project/repository-name';
+
+// Only the types the Project Service stores; its database rejects any other value.
+export const SAVED_COMPONENT_TYPES = [
+  'SERVICE',
+  'FRONTEND',
+  'GATEWAY',
+  'WORKER',
+  'DATABASE',
+  'OTHER',
+] as const;
+
+export type SavedComponentType = (typeof SAVED_COMPONENT_TYPES)[number];
 
 export interface ComponentDraft {
   name: string;
-  componentType: ComponentType;
+  componentType: SavedComponentType;
   description: string | null;
   technology: string | null;
   sourcePath: string | null;
@@ -27,24 +37,22 @@ export class ComponentForm {
   readonly submitted = output<ComponentDraft>();
   readonly cancelRequested = output<void>();
   readonly showCancel = input(false);
-  readonly componentTypes = COMPONENT_TYPES;
-  readonly componentTypeLabels: Record<ComponentType, string> = {
-    APPLICATION: 'Application',
-    MODULE: 'Module',
+  readonly repositories = input<RepositoryDto[]>([]);
+  readonly saving = input(false);
+  readonly componentTypes = SAVED_COMPONENT_TYPES;
+  readonly componentTypeLabels: Record<SavedComponentType, string> = {
     SERVICE: 'Service',
     FRONTEND: 'Frontend',
     GATEWAY: 'Gateway',
     WORKER: 'Worker',
     DATABASE: 'Database',
-    CACHE: 'Cache',
-    QUEUE: 'Queue',
-    EXTERNAL_SERVICE: 'External Service',
-    FUNCTION: 'Function',
+    OTHER: 'Other',
   };
+  protected readonly repositoryName = repositoryFullName;
 
   readonly form = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)]],
-    componentType: this.formBuilder.nonNullable.control<ComponentType | ''>(
+    componentType: this.formBuilder.nonNullable.control<SavedComponentType | ''>(
       '',
       Validators.required,
     ),
@@ -59,6 +67,7 @@ export class ComponentForm {
       this.form.markAllAsTouched();
       return;
     }
+    if (this.saving()) return;
 
     const value = this.form.getRawValue();
     if (!value.componentType) return;

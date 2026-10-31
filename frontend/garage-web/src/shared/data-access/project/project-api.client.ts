@@ -4,7 +4,14 @@ import { Observable, throwError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 
-import { Project, ProjectContextResponse, ProjectDraft, ProjectPage } from './project.types';
+import {
+  Project,
+  ProjectComponentDto,
+  ProjectComponentRequest,
+  ProjectContextResponse,
+  ProjectDraft,
+  ProjectPage,
+} from './project.types';
 
 // Injectable configuration lets tests verify both development and production behavior.
 export const PROJECT_IDENTITY_CONFIG = new InjectionToken<{
@@ -62,6 +69,17 @@ export class ProjectApiClient {
   getProjectContext(id: string): Observable<ProjectContextResponse> {
     return this.http.get<ProjectContextResponse>(
       `${this.baseUrl}/${encodeURIComponent(id)}/context`,
+    );
+  }
+
+  // No X-User-Id here: the gateway replaces it with the caller resolved from the access token.
+  createComponent(
+    projectId: string,
+    request: ProjectComponentRequest,
+  ): Observable<ProjectComponentDto> {
+    return this.http.post<ProjectComponentDto>(
+      `${this.baseUrl}/${encodeURIComponent(projectId)}/components`,
+      request,
     );
   }
 }

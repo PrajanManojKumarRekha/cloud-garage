@@ -1,16 +1,19 @@
 import { TitleCasePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { distinctUntilChanged, map } from 'rxjs';
+import { toUserMessage } from '../../core/http/api-error-message';
 import { InfoItem } from '../../shared/components/ui/info-item/info-item';
 import { PageHeader } from '../../shared/components/ui/page-header/page-header';
+import { ProjectService } from '../../shared/data-access/project/project.service';
 import { projectContextActions } from '../store/project-context/project-context.actions';
 import {
   selectArchitectureGraph,
   selectProjectDatabaseTables,
   selectProjectComponents,
+  selectProjectRepositories,
 } from '../store/project-context/project-context.selectors';
 import { projectDetailsActions } from '../store/project-details/project-details.actions';
 import { projectDetailsFeature } from '../store/project-details/project-details.reducer';
@@ -21,7 +24,6 @@ import { ProjectComponents } from './components/project-components/project-compo
 import { DatabaseTables } from './components/database-tables/database-tables';
 import { LatestFindings } from './components/latest-findings/latest-findings';
 import { ComponentDraft } from './components/component-form/component-form';
-import { ProjectComponentDto } from '../../shared/data-access/project/project.types';
 import { MOCK_LATEST_FINDINGS } from './project-details.mock-data';
 
 @Component({
@@ -43,6 +45,8 @@ import { MOCK_LATEST_FINDINGS } from './project-details.mock-data';
 })
 export class ProjectDetailsPage {
   private readonly store = inject(Store);
+  private readonly projectService = inject(ProjectService);
+  private readonly componentsPanel = viewChild(ProjectComponents);
 
   private readonly projectId$ = inject(ActivatedRoute).paramMap.pipe(
     map((params) => params.get('projectId') ?? ''),
@@ -55,18 +59,16 @@ export class ProjectDetailsPage {
   protected readonly status = this.store.selectSignal(projectDetailsFeature.selectStatus);
   protected readonly error = this.store.selectSignal(projectDetailsFeature.selectError);
   protected readonly architectureGraph = this.store.selectSignal(selectArchitectureGraph);
-  private readonly localProjectComponents = signal<ProjectComponentDto[]>([]);
-  private readonly storedProjectComponents = this.store.selectSignal(selectProjectComponents);
+  protected readonly projectComponents = this.store.selectSignal(selectProjectComponents);
+  protected readonly projectRepositories = this.store.selectSignal(selectProjectRepositories);
   protected readonly projectDatabaseTables = this.store.selectSignal(selectProjectDatabaseTables);
   protected readonly latestFindings = MOCK_LATEST_FINDINGS;
-  protected readonly projectComponents = computed(() => [
-    ...this.storedProjectComponents(),
-    ...this.localProjectComponents(),
-  ]);
+  protected readonly savingComponent = signal(false);
+  protected readonly componentSaveError = signal<string | null>(null);
 
   constructor() {
     this.projectId$.pipe(takeUntilDestroyed()).subscribe((projectId) => {
-      this.localProjectComponents.set([]);
+      this.componentSaveError.set(null);
       this.store.dispatch(projectContextActions.loadRequested({ projectId }));
     });
   }
@@ -76,9 +78,24 @@ export class ProjectDetailsPage {
   }
 
   protected addProjectComponent(draft: ComponentDraft): void {
-    this.localProjectComponents.update((components) => [
-      ...components,
-      { id: crypto.randomUUID(), ...draft },
-    ]);
+    if (this.savingComponent()) return;
+    const projectId = this.projectId();
+    this.savingComponent.set(true);
+    this.componentSaveError.set(null);
+
+    this.projectService.createComponent(projectId, draft).subscribe({
+      next: () => {
+        this.savingComponent.set(false);
+        this.componentsPanel()?.closeAddForm();
+        // Reload so the new component also reaches the architecture diagram and the counts.
+        this.store.dispatch(projectContextActions.reloadRequested({ projectId }));
+      },
+      error: (error: unknown) => {
+        this.savingComponent.set(false);
+        this.componentSaveError.set(
+          toUserMessage(error, 'We couldn’t save this component. Please try again.'),
+        );
+      },
+    });
   }
 }

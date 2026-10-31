@@ -52,3 +52,8 @@ export const selectArchitectureCounts = createSelector(
       relationships: context.relationships.length,
     },
 );
+
+export const selectProjectRepositories = createSelector(
+  projectContextFeature.selectContext,
+  (context): RepositoryDto[] => context?.repositories ?? [],
+);

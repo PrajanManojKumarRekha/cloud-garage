@@ -33,6 +33,9 @@
     <app-project-components
       class="panel"
       [components]="projectComponents()"
+      [repositories]="projectRepositories()"
+      [saving]="savingComponent()"
+      [saveError]="componentSaveError()"
       (componentAdded)="addProjectComponent($event)"
     />
 

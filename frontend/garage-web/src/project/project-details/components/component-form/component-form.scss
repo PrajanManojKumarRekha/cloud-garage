@@ -120,6 +120,18 @@ select:focus {
   background: var(--color-background);
 }
 
+.hint {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  margin: 0.4rem 0 0;
+}
+
+.form-actions button:disabled {
+  cursor: progress;
+  opacity: 0.65;
+}
+
 @media (max-width: 640px) {
   .form-row {
     grid-template-columns: minmax(0, 1fr);

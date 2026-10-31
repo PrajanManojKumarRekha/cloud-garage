@@ -73,6 +73,16 @@ export interface ProjectComponentDto {
   sourcePath: string | null;
 }
 
+/** Body of POST /api/v1/projects/{id}/components; the Project Service lower-cases componentType. */
+export interface ProjectComponentRequest {
+  name: string;
+  componentType: string;
+  description: string | null;
+  technology: string | null;
+  sourcePath: string | null;
+  repositoryId: string | null;
+}
+
 export interface ComponentRelationshipDto {
   id: string;
   sourceComponentId: string;

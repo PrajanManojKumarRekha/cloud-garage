@@ -9,7 +9,10 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { ProjectComponentDto } from '../../../../shared/data-access/project/project.types';
+import {
+  ProjectComponentDto,
+  RepositoryDto,
+} from '../../../../shared/data-access/project/project.types';
 import { ComponentDraft, ComponentForm } from '../component-form/component-form';
 
 @Component({
@@ -20,9 +23,14 @@ import { ComponentDraft, ComponentForm } from '../component-form/component-form'
 })
 export class ProjectComponents {
   readonly components = input.required<ProjectComponentDto[]>();
+  readonly repositories = input<RepositoryDto[]>([]);
+  readonly saving = input(false);
+  readonly saveError = input<string | null>(null);
   readonly componentAdded = output<ComponentDraft>();
 
   readonly addingComponent = signal(false);
+  // A save error belongs to the submission made in the open dialog, not to an earlier one.
+  protected readonly submittedSinceOpen = signal(false);
   private readonly componentDialog = viewChild<ElementRef<HTMLDialogElement>>('componentDialog');
 
   constructor() {
@@ -35,6 +43,7 @@ export class ProjectComponents {
   }
 
   showAddForm(): void {
+    this.submittedSinceOpen.set(false);
     this.addingComponent.set(true);
   }
 
@@ -42,8 +51,13 @@ export class ProjectComponents {
     this.addingComponent.set(false);
   }
 
+  // The page closes the dialog once the component is saved, so a failed save keeps what was typed.
   addComponent(draft: ComponentDraft): void {
+    this.submittedSinceOpen.set(true);
     this.componentAdded.emit(draft);
+  }
+
+  closeAddForm(): void {
     this.addingComponent.set(false);
   }
 

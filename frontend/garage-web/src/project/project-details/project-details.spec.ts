@@ -1,8 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ProjectService } from '../../shared/data-access/project/project.service';
+import { RepositoryDto } from '../../shared/data-access/project/project.types';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { projectContextActions } from '../store/project-context/project-context.actions';
 import {
   initialProjectContextState,
@@ -33,6 +36,23 @@ const loaded: ProjectDetailsState = {
   updateError: null,
 };
 
+function loadedContext(repositories: RepositoryDto[] = []): ProjectContextState {
+  return {
+    projectId: id,
+    status: 'success',
+    error: null,
+    context: {
+      project,
+      repositories,
+      components: [],
+      relationships: [],
+      environments: [],
+      integrations: [],
+      databaseMetadata: [],
+    },
+  };
+}
+
 class NoopResizeObserver {
   observe(): void {}
   unobserve(): void {}
@@ -41,7 +61,9 @@ class NoopResizeObserver {
 
 describe('ProjectDetailsPage', () => {
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let createComponent: ReturnType<typeof vi.fn>;
   beforeEach(() => {
+    createComponent = vi.fn();
     vi.stubGlobal('ResizeObserver', NoopResizeObserver);
     params = new BehaviorSubject(convertToParamMap({ projectId: id }));
     TestBed.configureTestingModule({
@@ -55,6 +77,7 @@ describe('ProjectDetailsPage', () => {
           },
         }),
         { provide: ActivatedRoute, useValue: { paramMap: params } },
+        { provide: ProjectService, useValue: { createComponent } },
       ],
     });
   });
@@ -225,81 +248,70 @@ describe('ProjectDetailsPage', () => {
     expect(databaseTables.tables()).toEqual([databaseTable]);
     expect(element.textContent).toContain('users');
   });
-  it('shows a newly added component for the current page session', () => {
-    const context: ProjectContextState = {
-      projectId: id,
-      status: 'success',
-      error: null,
-      context: {
-        project,
-        repositories: [],
-        components: [],
-        relationships: [],
-        environments: [],
-        integrations: [],
-        databaseMetadata: [],
-      },
-    };
 
-    const { fixture, element } = setup(loaded, context);
-    const componentDraft = {
-      name: 'Project Service',
-      componentType: 'SERVICE' as const,
-      description: 'Stores project metadata.',
-      technology: 'Spring Boot',
-      sourcePath: 'backend/project-service',
-      repositoryId: null,
-    };
-    const projectComponents = fixture.debugElement.query(By.directive(ProjectComponents))
+  const componentDraft = {
+    name: 'Project Service',
+    componentType: 'SERVICE' as const,
+    description: 'Stores project metadata.',
+    technology: 'Spring Boot',
+    sourcePath: 'backend/project-service',
+    repositoryId: null,
+  };
+
+  function componentsPanel(fixture: ReturnType<typeof setup>['fixture']): ProjectComponents {
+    return fixture.debugElement.query(By.directive(ProjectComponents))
       .componentInstance as ProjectComponents;
+  }
 
-    projectComponents.componentAdded.emit(componentDraft);
+  it('saves a new component, closes the dialog and reloads the project context', () => {
+    createComponent.mockReturnValue(of({ id: 'c1', ...componentDraft }));
+    const { fixture, dispatch, element } = setup(loaded, loadedContext());
+    const panel = componentsPanel(fixture);
+
+    panel.showAddForm();
+    fixture.detectChanges();
+    panel.addComponent(componentDraft);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Project Service');
-    expect(element.textContent).toContain('Spring Boot');
-    expect(element.textContent).toContain('backend/project-service');
-    expect(projectComponents.components()).toEqual([
-      expect.objectContaining({ id: expect.any(String), ...componentDraft }),
-    ]);
+    expect(createComponent).toHaveBeenCalledWith(id, componentDraft);
+    expect(dispatch).toHaveBeenCalledWith(projectContextActions.reloadRequested({ projectId: id }));
+    expect(element.querySelector('dialog')).toBeNull();
   });
-  it('clears locally added components when the project changes', () => {
-    const context: ProjectContextState = {
-      projectId: id,
-      status: 'success',
-      error: null,
-      context: {
-        project,
-        repositories: [],
-        components: [],
-        relationships: [],
-        environments: [],
-        integrations: [],
-        databaseMetadata: [],
-      },
+
+  it('keeps the dialog open with an error when the save fails', () => {
+    createComponent.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, statusText: 'Bad Request' })),
+    );
+    const { fixture, dispatch, element } = setup(loaded, loadedContext());
+    const panel = componentsPanel(fixture);
+
+    panel.showAddForm();
+    fixture.detectChanges();
+    panel.addComponent(componentDraft);
+    fixture.detectChanges();
+
+    expect(element.querySelector('dialog')).not.toBeNull();
+    expect(element.querySelector('.save-error')?.textContent).toContain(
+      'We couldn’t save this component.',
+    );
+    expect(dispatch).not.toHaveBeenCalledWith(
+      projectContextActions.reloadRequested({ projectId: id }),
+    );
+  });
+
+  it('passes the linked repositories to the components panel', () => {
+    const repository: RepositoryDto = {
+      id: '5d0f8e2a-3b1c-4f6e-9a7d-2c4b6e8f0a12',
+      name: 'test',
+      repositoryUrl: 'https://github.com/himson2006/test',
+      provider: 'github',
+      defaultBranch: 'main',
     };
+    const { fixture } = setup(loaded, loadedContext([repository]));
 
-    const { fixture, element } = setup(loaded, context);
-    const projectComponents = fixture.debugElement.query(By.directive(ProjectComponents))
-      .componentInstance as ProjectComponents;
-
-    projectComponents.componentAdded.emit({
-      name: 'Project Service',
-      componentType: 'SERVICE',
-      description: 'Stores project metadata.',
-      technology: 'Spring Boot',
-      sourcePath: 'backend/project-service',
-      repositoryId: null,
-    });
-    fixture.detectChanges();
-    expect(element.textContent).toContain('Project Service');
-
-    params.next(convertToParamMap({ projectId: 'another-id' }));
-    fixture.detectChanges();
-
-    expect(element.textContent).not.toContain('Project Service');
-    expect(element.textContent).toContain('No components have been configured yet.');
+    expect(componentsPanel(fixture).repositories()).toEqual([repository]);
   });
+
   it('offers navigation rather than retry for a missing project', () => {
     const { element } = setup({
       project: null,

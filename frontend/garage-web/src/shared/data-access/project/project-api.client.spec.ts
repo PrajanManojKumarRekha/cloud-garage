@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
 import { PROJECT_IDENTITY_CONFIG, ProjectApiClient } from './project-api.client';
-import { Project, ProjectContextResponse, ProjectPage } from './project.types';
+import { Project, ProjectComponentDto, ProjectContextResponse, ProjectPage } from './project.types';
 
 describe('ProjectApiClient project reads', () => {
   let client: ProjectApiClient;
@@ -97,6 +97,35 @@ describe('ProjectApiClient project reads', () => {
       .expectOne(`/api/v1/projects/${project.id}`)
       .flush({ message: 'Project not found' }, { status: 404, statusText: 'Not Found' });
     await assertion;
+  });
+
+  it('creates a component and leaves the caller to the gateway', async () => {
+    const request = {
+      name: 'Project Service',
+      componentType: 'SERVICE',
+      description: null,
+      technology: 'Spring Boot',
+      sourcePath: 'backend/project-service',
+      repositoryId: '5d0f8e2a-3b1c-4f6e-9a7d-2c4b6e8f0a12',
+    };
+    const created: ProjectComponentDto = {
+      id: 'c1d2e3f4-0000-4000-8000-000000000001',
+      name: 'Project Service',
+      componentType: 'SERVICE',
+      description: null,
+      technology: 'Spring Boot',
+      sourcePath: 'backend/project-service',
+      repositoryId: '5d0f8e2a-3b1c-4f6e-9a7d-2c4b6e8f0a12',
+    };
+
+    const result = firstValueFrom(client.createComponent(project.id, request));
+    const call = http.expectOne(`/api/v1/projects/${project.id}/components`);
+    expect(call.request.method).toBe('POST');
+    expect(call.request.body).toEqual(request);
+    expect(call.request.headers.has('X-User-Id')).toBe(false);
+    call.flush(created);
+
+    await expect(result).resolves.toEqual(created);
   });
 });
 

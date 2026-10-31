@@ -12,6 +12,7 @@ import {
   rememberPendingIntegration,
 } from '../../shared/data-access/integration/oauth-redirect';
 import { IntegrationDto, RepositoryDto } from '../../shared/data-access/project/project.types';
+import { repositoryFullName } from '../../shared/data-access/project/repository-name';
 
 // The Project Service's rule: "owner/name", where neither part is "." or "..".
 const FULL_NAME_PATTERN = /^(?!\.\.?\/)[\w.-]+\/(?!\.\.?$)[\w.-]+$/;
@@ -87,7 +88,7 @@ export class RepositoryIntegrationsPage implements OnInit {
         ...provider,
         integration,
         repository,
-        repositoryFullName: repository ? fullNameOf(repository) : '',
+        repositoryFullName: repository ? repositoryFullName(repository) : '',
         connected: integration?.status === 'active',
         statusLabel: statusLabel(integration),
       };
@@ -109,7 +110,7 @@ export class RepositoryIntegrationsPage implements OnInit {
         this.repositories.set(repositories);
         for (const provider of this.providers) {
           const linked = repositories.find((repository) => repository.provider === provider.id);
-          this.repositoryInputs[provider.id].reset(linked ? fullNameOf(linked) : '');
+          this.repositoryInputs[provider.id].reset(linked ? repositoryFullName(linked) : '');
         }
         this.loadStatus.set('ready');
       },
@@ -221,15 +222,6 @@ function repositoryInput(): FormControl<string> {
     nonNullable: true,
     validators: [Validators.required, Validators.pattern(FULL_NAME_PATTERN)],
   });
-}
-
-/** "owner/name" from the repository's web address, which the providers both use. */
-function fullNameOf(repository: RepositoryDto): string {
-  try {
-    return new URL(repository.repositoryUrl).pathname.replace(/^\/+|\/+$/g, '') || repository.name;
-  } catch {
-    return repository.name;
-  }
 }
 
 function statusLabel(integration: IntegrationDto | undefined): string {
