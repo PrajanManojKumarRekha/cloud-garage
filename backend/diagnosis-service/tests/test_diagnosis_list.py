@@ -5,9 +5,11 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from unittest.mock import AsyncMock, MagicMock
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.api.dependencies import get_db, get_project_service
 from app.api.project_service import ServiceUnavailableException
+from app.api.schemas import DiagnosisSummary
 from app.config import Settings
 
 
@@ -104,6 +106,12 @@ def test_timestamps_from_a_non_utc_database_are_sent_in_utc(client, wired, helpe
     item = _list(client, project_id, owner_id).json()["content"][0]
 
     assert [item[key] for key in ("created_at", "updated_at", "completed_at")] == ["2026-10-28T18:30:00Z"] * 3
+
+
+@pytest.mark.parametrize("naive", [datetime(2026, 10, 28, 18, 30), "2026-10-28T18:30:00"])
+def test_a_timestamp_without_a_time_zone_is_rejected_not_guessed(project_id, naive):
+    with pytest.raises(ValidationError, match="timezone"):
+        DiagnosisSummary(**row(project_id, completed_at=None, created_at=naive))
 
 
 def test_unfinished_rows_have_null_summaries(client, wired, helper, owner_id, project_id):

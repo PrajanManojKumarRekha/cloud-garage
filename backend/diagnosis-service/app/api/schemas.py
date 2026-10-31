@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, field_validator
 
 from app.spec.prompting import MAX_GOAL_CHARS
 
@@ -63,15 +63,15 @@ class DiagnosisSummary(BaseModel):
     top_bottleneck_type (the rank 1 recommendation's bottleneck type) and finding_count (how many
     recommendations were saved) are null until the diagnosis has completed. job_status is the latest
     job's status, or null if the diagnosis has no job. Timestamps are always UTC (serialized ending in Z),
-    whatever time zone the database session uses.
+    whatever time zone the database session uses. A timestamp without a time zone is rejected, not guessed.
     """
     id: UUID
     project_id: UUID
     goal: str | None
     status: str
-    created_at: datetime
-    updated_at: datetime
-    completed_at: datetime | None
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+    completed_at: AwareDatetime | None
     job_status: str | None
     top_bottleneck_type: str | None
     finding_count: int | None
