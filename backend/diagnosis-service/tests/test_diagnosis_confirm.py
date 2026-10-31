@@ -9,6 +9,10 @@ from fastapi.testclient import TestClient
 from app.api.dependencies import get_db, get_job_runner, get_project_service
 from app.config import Settings
 from app.api.project_service import ServiceUnavailableException
+from app.api.job_context import stored_warnings
+from app.api.repository_file_gatherer import (
+    CREDENTIAL_UNAVAILABLE, FileContents, FileListing, FileSourceError, ListedFile,
+)
 from app.jobs import JobMessage, JobRefused
 from app.storage.models import Diagnosis
 
@@ -46,6 +50,17 @@ def client(app):
 def clear_overrides(app):
     yield
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def no_database(monkeypatch):
+    """The confirm tests have no database: record the clean-up instead of running it."""
+    events = []
+    monkeypatch.setattr("app.api.routes.get_session_factory", lambda: "factory")
+    monkeypatch.setattr(
+        "app.api.raw_code.purge_raw_code", lambda factory, diagnosis_id: events.append(("purge", diagnosis_id)) or 1
+    )
+    return events
 
 
 @pytest.fixture
@@ -127,7 +142,11 @@ def test_confirm_locks_the_spec_stores_the_context_internally_and_returns_the_ne
     assert data["status"] == "SPEC_LOCKED"
     assert data["job"] == {"status": "QUEUED", "error_code": None, "error_message": None, "next_retry_at": None}
     assert "analysis_context" not in data
-    assert diagnosis.analysis_context == {"files": [], "project": CONTEXT}
+    no_repository = "The project has no linked repository, so the analysis uses project details only."
+    assert data["warnings"] == [no_repository]
+    assert diagnosis.analysis_context == {
+        "files": [], "filesRead": [], "project": CONTEXT, "warnings": [no_repository],
+    }
 
 
 def test_the_context_is_saved_before_the_spec_is_locked_and_the_run_starts_after_commit(
@@ -297,3 +316,129 @@ def test_too_many_components_is_422(client, wired, project_service, runner, owne
     assert response.status_code == 422
     assert "at most 50" in response.json()["detail"]
     runner.confirm_spec.assert_not_called()
+
+
+# --- repository files, warnings and clean-up ---
+
+REPO = "33333333-3333-4333-8333-333333333333"
+CONTEXT_WITH_REPOSITORY = dict(
+    CONTEXT,
+    repositories=[{"id": REPO, "name": "shop", "provider": "github"}],
+    components=[dict(c, repositoryId=REPO, sourcePath="src") for c in CONTEXT["components"]],
+)
+
+
+def serve_files(project_service, files, events=None):
+    """Make the fake Project Service answer file calls from {path: text}."""
+    async def list_files(project_id, repository_id, owner_id):
+        if events is not None:
+            events.append("list")
+        return FileListing([ListedFile(path, len(text)) for path, text in files.items()])
+
+    async def read_files(project_id, repository_id, owner_id, paths):
+        if events is not None:
+            events.append("read")
+        return FileContents({path: files[path] for path in paths}, {})
+
+    project_service.list_files = AsyncMock(side_effect=list_files)
+    project_service.read_files = AsyncMock(side_effect=read_files)
+
+
+def test_confirm_stores_the_repository_code_for_the_run_and_keeps_only_the_paths_in_the_answer(
+    client, wired, project_service, diagnosis, owner_id, project_id, diagnosis_id
+):
+    project_service.get_project_context.return_value = CONTEXT_WITH_REPOSITORY
+    serve_files(project_service, {"src/app.py": "print('hi')", "README.md": "outside the source folder"})
+
+    response = _confirm(client, project_id, diagnosis_id, owner_id)
+
+    assert response.status_code == 200
+    stored = diagnosis.analysis_context
+    assert stored["files"] == [{"path": "src/app.py", "content": "print('hi')"}]
+    assert stored["filesRead"] == [{"repositoryId": REPO, "paths": ["src/app.py"]}]
+    assert stored["warnings"] == []
+    assert stored["project"] == CONTEXT_WITH_REPOSITORY
+    assert response.json()["warnings"] == []
+    assert "print('hi')" not in response.text and "filesRead" not in response.text
+    project_service.list_files.assert_awaited_once_with(project_id, REPO, owner_id)
+
+
+def test_a_repository_that_needs_reconnecting_is_a_warning_and_the_diagnosis_still_goes_ahead(
+    client, wired, runner, project_service, diagnosis, owner_id, project_id, diagnosis_id
+):
+    project_service.get_project_context.return_value = CONTEXT_WITH_REPOSITORY
+    project_service.list_files = AsyncMock(side_effect=FileSourceError(CREDENTIAL_UNAVAILABLE))
+
+    response = _confirm(client, project_id, diagnosis_id, owner_id)
+
+    assert response.status_code == 200 and response.json()["status"] == "SPEC_LOCKED"
+    warning = response.json()["warnings"][0]
+    assert 'Files from "shop"' in warning and "Reconnect the repository" in warning
+    assert diagnosis.analysis_context["files"] == [] and diagnosis.analysis_context["filesRead"] == []
+    runner.run_until_settled.assert_awaited_once()
+
+
+def test_an_unexpected_failure_while_reading_files_never_blocks_the_confirm(
+    client, wired, runner, project_service, diagnosis, owner_id, project_id, diagnosis_id
+):
+    project_service.get_project_context.return_value = CONTEXT_WITH_REPOSITORY
+    project_service.list_files = AsyncMock(side_effect=RuntimeError("boom"))
+
+    response = _confirm(client, project_id, diagnosis_id, owner_id)
+
+    assert response.status_code == 200
+    assert response.json()["warnings"] == [
+        "Repository files could not be read, so the analysis uses project details only."
+    ]
+    runner.run_until_settled.assert_awaited_once()
+
+
+def test_files_are_read_before_the_diagnosis_is_locked(
+    client, wired, runner, project_service, owner_id, project_id, diagnosis_id
+):
+    events = []
+    project_service.get_project_context.side_effect = lambda *a: (events.append("context"), CONTEXT_WITH_REPOSITORY)[1]
+    serve_files(project_service, {"src/app.py": "x = 1"}, events)
+    original = runner.confirm_spec.side_effect
+    runner.confirm_spec.side_effect = lambda session, diagnosis_id: (events.append("lock"), original(session, diagnosis_id))[1]
+
+    _confirm(client, project_id, diagnosis_id, owner_id)
+
+    assert events == ["context", "list", "read", "lock"]
+
+
+def test_the_stored_code_is_removed_right_after_the_run(
+    client, wired, runner, no_database, diagnosis, owner_id, project_id, diagnosis_id
+):
+    runner.run_until_settled.side_effect = lambda job_id: no_database.append(("run", job_id))
+
+    _confirm(client, project_id, diagnosis_id, owner_id)
+
+    assert [event[0] for event in no_database] == ["run", "purge"]
+    assert no_database[1][1] == diagnosis.id
+
+
+def test_the_stored_code_is_removed_even_when_the_run_blows_up(
+    app, wired, runner, no_database, diagnosis, owner_id, project_id, diagnosis_id
+):
+    runner.run_until_settled.side_effect = RuntimeError("database went away")
+
+    _confirm(TestClient(app, raise_server_exceptions=False), project_id, diagnosis_id, owner_id)
+
+    assert no_database == [("purge", diagnosis.id)]
+
+
+def test_the_draft_job_started_by_create_is_not_wrapped_in_a_clean_up():
+    import inspect
+    from app.api import routes
+
+    source = inspect.getsource(routes.create_diagnosis)
+    assert "run_until_settled" in source and "run_and_clean" not in source  # no code exists yet at that point
+
+
+@pytest.mark.parametrize("value, expected", [
+    (None, []), ({}, []), ("nope", []), ({"warnings": None}, []), ({"warnings": "x"}, []),
+    ({"warnings": ["a", 1, None, "b"]}, ["a", "b"]), ({"warnings": ["only"]}, ["only"]),
+])
+def test_stored_warnings_copes_with_anything_in_the_database(value, expected):
+    assert stored_warnings(value) == expected

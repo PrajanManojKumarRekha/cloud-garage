@@ -13,7 +13,8 @@ from app.health import router as health_router
 from app.llm.factory import create_llm_client
 from app.api import problems
 from app.scoring.api import router as scoring_router
-from app.api.dependencies import build_job_runner
+from app.api.dependencies import build_job_runner, get_session_factory
+from app.api.raw_code import keep_sweeping
 from app.api.routes import router as diagnoses_router
 
 logger = logging.getLogger(__name__)
@@ -26,14 +27,25 @@ async def _resume_jobs(application: FastAPI) -> None:
         logger.exception("Could not resume queued or retrying diagnosis jobs at startup")
 
 
+async def _clean_up_raw_code(resumed: asyncio.Task) -> None:
+    # Wait until resumed jobs have settled (they still need their files), then sweep up for good.
+    await asyncio.wait({resumed})
+    await keep_sweeping(get_session_factory())
+
+
 @asynccontextmanager
 async def _lifespan(application: FastAPI):
-    # Settle jobs left queued or retrying by a restart, without delaying startup.
-    # Skipped when no database is configured, so a health-only deployment still starts.
-    task = asyncio.create_task(_resume_jobs(application)) if os.getenv("DIAGNOSIS_DATABASE_URL") else None
+    # Settle jobs left queued or retrying by a restart, without delaying startup, then keep removing
+    # stored repository code that no run needs any more. Skipped when no database is configured, so a
+    # health-only deployment still starts.
+    tasks = []
+    if os.getenv("DIAGNOSIS_DATABASE_URL"):
+        resumed = asyncio.create_task(_resume_jobs(application))
+        tasks = [resumed, asyncio.create_task(_clean_up_raw_code(resumed))]
     yield
-    if task is not None and not task.done():
-        task.cancel()
+    for task in tasks:
+        if not task.done():
+            task.cancel()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

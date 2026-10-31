@@ -6,8 +6,8 @@ import static com.garage.projectservice.connectintegration.service.IntegrationVa
 import com.garage.projectservice.connectintegration.repository.ProjectIntegrationRepository;
 import com.garage.projectservice.domain.model.ProjectIntegration;
 import com.garage.projectservice.integrations.credentials.CredentialStore;
-import com.garage.projectservice.integrations.oauth.RepositoryProvider;
-import com.garage.projectservice.integrations.oauth.RepositoryProviders;
+import com.garage.projectservice.integrations.providers.RepositoryProvider;
+import com.garage.projectservice.integrations.providers.RepositoryProviders;
 import com.garage.projectservice.shared.exceptions.IntegrationNotFoundException;
 import java.util.UUID;
 import org.springframework.stereotype.Service;

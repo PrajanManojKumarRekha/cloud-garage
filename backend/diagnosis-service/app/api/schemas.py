@@ -40,7 +40,8 @@ class JobStatusResponse(BaseModel):
 class DiagnosisResponse(BaseModel):
     """A single diagnosis with its current state and metadata.
 
-    Exposes the diagnosis lifecycle plus a small `job` block with the latest job's status and error.
+    Exposes the diagnosis lifecycle plus a small `job` block with the latest job's status and error, and
+    `warnings`: plain sentences about repository files that could not be used (shown after confirm-spec).
     Status values: SPEC_DRAFT, SPEC_LOCKED, RUNNING, COMPLETED, FAILED.
     """
     model_config = ConfigDict(from_attributes=True)
@@ -55,6 +56,7 @@ class DiagnosisResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     job: JobStatusResponse | None = None
+    warnings: list[str] = []
 
 
 class DiagnosisSummary(BaseModel):

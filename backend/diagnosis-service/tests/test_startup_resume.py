@@ -1,5 +1,6 @@
 """Startup picks up queued and retrying diagnosis jobs, but never blocks or breaks startup."""
 
+import asyncio
 import time
 from unittest.mock import AsyncMock, MagicMock
 
@@ -24,7 +25,7 @@ def make_app():
     return build
 
 
-def _wait_until(condition, seconds=2.0):
+def _wait_until(condition, seconds=15.0):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if condition():
@@ -81,3 +82,55 @@ def test_a_runner_that_cannot_be_built_does_not_stop_startup(monkeypatch, caplog
     with TestClient(application) as client:
         assert _wait_until(lambda: any("Could not resume" in r.message for r in caplog.records))
         assert client.get("/health").json() == {"status": "UP"}
+
+
+def test_after_resuming_jobs_the_service_keeps_sweeping_up_stored_code(monkeypatch, make_app):
+    from app import main
+
+    monkeypatch.setenv("DIAGNOSIS_DATABASE_URL", "postgresql+psycopg://user:pass@localhost/test_db")
+    events = []
+    sweeping = AsyncMock(side_effect=lambda factory: events.append("sweep"))
+    monkeypatch.setattr(main, "keep_sweeping", sweeping)
+    monkeypatch.setattr(main, "get_session_factory", lambda: "factory")
+    runner = MagicMock()
+
+    async def slow_resume():
+        events.append("resume started")
+        await asyncio.sleep(0.2)
+        events.append("resume finished")
+        return []
+
+    runner.resume_jobs = slow_resume
+
+    with TestClient(make_app(runner)):
+        assert _wait_until(lambda: "sweep" in events)
+
+    assert events == ["resume started", "resume finished", "sweep"]
+    sweeping.assert_awaited_once_with("factory")
+
+
+def test_a_failing_resume_does_not_stop_the_sweeping(monkeypatch, make_app):
+    from app import main
+
+    monkeypatch.setenv("DIAGNOSIS_DATABASE_URL", "postgresql+psycopg://user:pass@localhost/test_db")
+    sweeping = AsyncMock()
+    monkeypatch.setattr(main, "keep_sweeping", sweeping)
+    monkeypatch.setattr(main, "get_session_factory", lambda: "factory")
+    runner = MagicMock()
+    runner.resume_jobs = AsyncMock(side_effect=RuntimeError("boom"))
+
+    with TestClient(make_app(runner)):
+        assert _wait_until(lambda: sweeping.await_count == 1)
+
+
+def test_without_a_database_nothing_is_swept(monkeypatch, make_app):
+    from app import main
+
+    monkeypatch.delenv("DIAGNOSIS_DATABASE_URL", raising=False)
+    sweeping = AsyncMock()
+    monkeypatch.setattr(main, "keep_sweeping", sweeping)
+
+    with TestClient(make_app(MagicMock())):
+        time.sleep(0.1)
+
+    sweeping.assert_not_called()

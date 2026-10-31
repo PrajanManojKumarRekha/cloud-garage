@@ -1,7 +1,8 @@
 """The `analysis_context` a diagnosis job reads, built from the Project Service context answer.
 
-Shape (read by app/jobs/context.py): {"files": [], "project": <the answer, unchanged>}. `files` is
-empty until repository file retrieval exists. Projects the job could not use are refused here,
+Shape (read by app/jobs/context.py): {"files": [], "project": <the answer, unchanged>}. confirm-spec then
+fills `files` with repository code for the prompt (removed again once the run is over, see raw_code.py)
+and adds `filesRead` (which files were read) and `warnings`; the job ignores those two. Projects the job could not use are refused here,
 before anything is locked, with a message that tells the user what to fix.
 """
 
@@ -10,6 +11,12 @@ from app.recommendations.prompting import MAX_COMPONENTS
 
 class ProjectContextUnusable(Exception):
     """The project cannot be diagnosed as it is; the message tells the user what to fix."""
+
+
+def stored_warnings(analysis_context: object) -> list[str]:
+    """The warnings saved with a diagnosis' analysis_context, for the API response."""
+    warnings = analysis_context.get("warnings") if isinstance(analysis_context, dict) else None
+    return [item for item in warnings if isinstance(item, str)] if isinstance(warnings, list) else []
 
 
 def package_job_context(context: object) -> dict:

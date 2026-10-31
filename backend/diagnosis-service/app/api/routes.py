@@ -7,11 +7,13 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db, get_job_runner, get_project_service
+from app.api.dependencies import get_db, get_job_runner, get_project_service, get_session_factory
 from app.api.identity import current_owner
 from app.api.schemas import CreateDiagnosisRequest, DiagnosisPage, DiagnosisResponse, DiagnosisSummary, JobStatusResponse
 from app.api.project_service import ServiceUnavailableException
-from app.api.job_context import ProjectContextUnusable, package_job_context
+from app.api.job_context import ProjectContextUnusable, package_job_context, stored_warnings
+from app.api.raw_code import run_and_clean
+from app.api.repository_file_gatherer import gather_repository_files
 from app.jobs import JobRefused
 from app.storage.models import Diagnosis, DiagnosisJob
 from app.storage.results import ResultStorageError, get_diagnosis_result
@@ -151,6 +153,7 @@ async def get_diagnosis(
         raise HTTPException(status_code=404, detail="Diagnosis not found")
 
     response = DiagnosisResponse.model_validate(diagnosis)
+    response.warnings = stored_warnings(diagnosis.analysis_context)
     if latest_job is not None:
         response.job = JobStatusResponse.model_validate(latest_job)
     return response
@@ -271,6 +274,11 @@ async def confirm_spec(
     except ProjectContextUnusable as error:
         raise HTTPException(status_code=422, detail=str(error))
 
+    # 2b. Repository code for the analysis. It never raises: whatever cannot be read becomes a warning,
+    # and the diagnosis goes on with project details only. Done before the lock, like the call above.
+    gathered = await gather_repository_files(context, project_service, project_id, owner_id)
+    analysis_context.update(files=gathered.files, filesRead=gathered.files_read, warnings=gathered.warnings)
+
     # 3. Lock the diagnosis row, check again, then save the context and lock the spec in one transaction.
     def _confirm():
         diagnosis = _lookup(lock=True)
@@ -295,8 +303,10 @@ async def confirm_spec(
     if problem:
         raise HTTPException(status_code=404 if problem == "Diagnosis not found" else 409, detail=problem)
 
-    background_tasks.add_task(runner.run_until_settled, message.job_id)
+    # Run the job, then remove the stored code, even if the run fails.
+    background_tasks.add_task(run_and_clean, runner, message.job_id, diagnosis.id, get_session_factory())
     response = DiagnosisResponse.model_validate(diagnosis)
+    response.warnings = stored_warnings(diagnosis.analysis_context)
     response.job = JobStatusResponse(status="QUEUED")
     return response
 

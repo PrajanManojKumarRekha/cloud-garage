@@ -308,19 +308,25 @@ Confirm the drafted spec: save the project context, lock the spec and start the 
    (`draft_spec_payload` not null). Otherwise **404** or **409**, before any call to Project Service.
 2. The project context comes from Project Service `GET /api/v1/projects/{id}/context`, which also checks
    that the caller owns the project (**404** if not, **503** if Project Service is unavailable).
-3. The answer is stored as `analysis_context` = `{"files": [], "project": <the Project Service answer, unchanged>}`,
+3. The answer is packaged as `analysis_context` = `{"files": [], "project": <the Project Service answer, unchanged>}`,
    the shape the job reads. A project with no components, or more than 50, or an answer in an unexpected form,
    gets **422** with a message saying what to fix; nothing is locked.
-4. In one transaction the diagnosis row is locked and checked again, `analysis_context` is saved and
+4. The repository code the analysis needs is read through Project Service (see *Repository files* below,
+   at most 40 files and 20 seconds, so this step can make the call slower). It never fails the confirm: what
+   cannot be read becomes a `warnings` entry. `files`, `filesRead` (repository id and paths) and `warnings`
+   are added to `analysis_context`.
+5. In one transaction the diagnosis row is locked and checked again, `analysis_context` is saved and
    `confirm_spec` locks the spec (`SPEC_LOCKED`) and queues the run job. A refused job (for example an
    active one) is **409** and nothing is saved.
-5. Only after the commit succeeds, the experiment starts in the background.
+6. Only after the commit succeeds, the experiment starts in the background, and when it ends (or fails)
+   the stored file contents are removed.
 
-**200**: the diagnosis with `status` `SPEC_LOCKED` and `job.status` `QUEUED`. Poll the single-diagnosis
-`GET` for progress. `analysis_context` is stored for the job to read and is **not** part of any response.
+**200**: the diagnosis with `status` `SPEC_LOCKED`, `job.status` `QUEUED` and `warnings`. Poll the
+single-diagnosis `GET` for progress. `analysis_context` is stored for the job to read and is **not** part of
+any response.
 
-Confirming twice returns 409. The database connection is released before the Project Service call.
-Not done: `analysis_context.files` is always empty, and an invalid stored draft (not expected, since the
+Confirming twice returns 409. The database connection is released before the Project Service calls.
+Not done: an invalid stored draft (not expected, since the
 compiler checks it) would surface as a server error.
 
 ### GET /api/v1/projects/{projectId}/diagnoses/{diagnosisId}
@@ -350,9 +356,16 @@ X-User-Id: owner-uuid
     "error_code": null,
     "error_message": null,
     "next_retry_at": null
-  }
+  },
+  "warnings": []
 }
 ```
+
+**`warnings`** is a list of plain sentences about repository files that could not be used, saved when the
+spec was confirmed (for example a repository that needs reconnecting, a hit file or time limit, or "Only the
+project setup files of "app" were read because none of its components has a source folder"). It is `[]`
+before confirm-spec and when everything was read. It is returned by the single-diagnosis `GET` and by
+`confirm-spec`, not by the list. Show it next to the diagnosis; the diagnosis itself still runs.
 
 **`job`** is the diagnosis's latest background job, or `null` if it has none. `job.status` is a job
 state (`QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, `FAILED`), separate from the diagnosis `status`.
@@ -407,6 +420,60 @@ request completed with HTTP 200; this verification does not establish that the
 frontend timeout is resolved. Azure deployment and a production-mode container
 run were not verified.
 
+## Repository files (SCRUM-32)
+
+`app/api/repository_file_gatherer.py` collects the source files a diagnosis can read. `confirm-spec` calls
+it once, before the diagnosis is locked, and stores the result in `analysis_context`.
+
+`gather_repository_files(context, source, project_id, owner_id, budget)` takes the Project Service
+`/context` answer and a *file source* (an object with `list_files` and `read_files`; the Project
+Service client will implement it) and returns `files` (`[{path, content}]`) plus plain-language
+`warnings`. It never raises.
+
+- **Which repositories:** the ones components point at first, then the rest. Only GitHub and
+  Bitbucket are read; any other provider becomes a warning.
+- **Which files:** only the files inside a component's `sourcePath` (tests and docs there are kept, they
+  explain the code), shallower paths first. A repository whose components have no real source folder
+  (empty, `.` or `/` count as none) gets only its root-level setup files instead (README, `package.json`,
+  `pom.xml`, `pyproject.toml`, `requirements*.txt`, Dockerfile and a few more, at most 10) and a warning.
+  Junk folders (`node_modules`, `.git`, ...), binary extensions, empty files, files over 100 KB and files
+  that look like credentials (`.env`, `*.pem`, `*.key`, `id_rsa`, `*.tfstate`, ...) are never requested.
+  Reads go in batches of at most 20 paths.
+- **Budgets (`FetchBudget`):** at most 40 files, 20 seconds and 3 repositories per diagnosis, shared
+  across all requests. A call that hangs is cut off when the time runs out.
+- **The real source:** `ProjectServiceClient.list_files` and `read_files` call Project Service
+  `/internal/v1/projects/{p}/repositories/{r}/files` and `.../files/content?path=...` with the caller's
+  `X-User-Id` and the shared `X-Internal-Secret`. File calls are not retried (the shared time budget
+  already bounds them) and wait at most 25 seconds. Their answers become these outcomes:
+
+  | Project Service answers | Outcome |
+  |---|---|
+  | 200 | the files (a malformed body counts as *unavailable*) |
+  | 401, or 503 titled "Internal access refused" | not configured (secret missing or wrong) |
+  | 404 | repository not found |
+  | 409 | no working credential: reconnect the repository |
+  | 502 | the hosting provider failed |
+  | other 4xx, including 400 | could not be read, said neutrally (a 400 can mean a rejected token) |
+  | other 5xx, timeout, connection error | unavailable |
+
+- **Secrets:** before analysis, likely secrets are replaced by `[redacted]` (private keys, common token
+  formats, passwords inside URLs, and values assigned to names such as `password`, `secret`, `token` or
+  `api_key`; references like `${TOKEN}` or `os.environ[...]` are left alone; a private key is removed
+  whole however long, or to the end of the file if its end marker is missing) and one warning counts the
+  files affected. This is best effort, not a guarantee.
+- **Several repositories:** paths are prefixed with the repository id (not its name, which can repeat)
+  so they cannot clash.
+- **Raw code is not kept:** file contents are stored in `analysis_context.files` only so the job can
+  build its prompt. `app/api/raw_code.py` empties them as soon as the run settles, even if it raises.
+  A sweep does the same for every COMPLETED or FAILED diagnosis and for any run left unchanged for an
+  hour (an interrupted run), once at startup after the resumed jobs have settled and then every 10
+  minutes. The project context, the warnings and `filesRead` (which files were read) stay. Emptying
+  a row also moves its `updated_at`, because a database trigger does that on any update.
+- **Failures:** a repository with no working credential, a missing repository, a provider (GitHub or
+  Bitbucket) failure, a refused request, an unavailable service, a missing server setting, a hit
+  budget or skipped files each produce one warning, and the diagnosis carries on with what was read.
+  Repository names in warnings are cleaned of quotes and angle brackets.
+
 ## Health endpoint
 
 With the server running locally:
@@ -439,6 +506,15 @@ In `dev-local` (or legacy `dev`), FastAPI exposes `/docs`, `/redoc`, and `/opena
 three routes are disabled. This setting does not add authentication or change
 diagnosis behavior. Invalid settings cause a validation error and prevent startup.
 Unrecognized environment variable names do not override these settings.
+
+### Project Service settings
+
+These two are plain names, without the `DIAGNOSIS_` prefix, and are read when a request needs them.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PROJECT_SERVICE_URI` | `http://project-service:8080` | Where Project Service is reached inside the network |
+| `INTERNAL_API_SECRET` | unset | Shared secret sent as `X-Internal-Secret` on Project Service `/internal` calls (repository files). Set the **same** value on Project Service. Generate one with `openssl rand -hex 32`; never commit it. Unset means repository files are not read and the diagnosis gets a warning. |
 
 ### LLM provider settings (required)
 

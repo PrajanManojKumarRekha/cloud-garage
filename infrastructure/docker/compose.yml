@@ -53,6 +53,7 @@ services:
       DIAGNOSIS_OPENAI_MODEL: ${DIAGNOSIS_OPENAI_MODEL:-gpt-6.1-sol}
       DIAGNOSIS_DATABASE_URL: postgresql+psycopg://garage:garage@diagnosis-postgres:5432/garage_diagnosis
       PROJECT_SERVICE_URI: http://project-service:8080
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
     depends_on:
       diagnosis-migrate:
         condition: service_completed_successfully
@@ -101,6 +102,7 @@ services:
       GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
       BITBUCKET_OAUTH_CLIENT_ID: ${BITBUCKET_OAUTH_CLIENT_ID:-}
       BITBUCKET_OAUTH_CLIENT_SECRET: ${BITBUCKET_OAUTH_CLIENT_SECRET:-}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
 
     ports:
       - "8081:8080"

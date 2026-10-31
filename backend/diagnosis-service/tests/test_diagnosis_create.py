@@ -91,6 +91,7 @@ def test_create_diagnosis_success(client, wired, owner_id, project_id):
     assert "analysis_context" not in data
     assert data["draft_spec_payload"] is None
     assert data["completed_at"] is None
+    assert data["warnings"] == []
     assert data["job"] == {"status": "QUEUED", "error_code": None, "error_message": None, "next_retry_at": None}
 
 

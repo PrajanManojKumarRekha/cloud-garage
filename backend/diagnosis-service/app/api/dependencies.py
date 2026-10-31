@@ -24,6 +24,11 @@ def _get_session_factory():
     return _session_factory
 
 
+def get_session_factory():
+    """The shared session factory, for work that runs outside a request (cleanup tasks)."""
+    return _get_session_factory()
+
+
 async def get_db() -> Generator[Session, None, None]:
     """
     Provide a SQLAlchemy session for the request.
@@ -64,7 +69,9 @@ async def get_project_service() -> ProjectServiceClient:
         "PROJECT_SERVICE_URI",
         "http://project-service:8080"
     )
-    return ProjectServiceClient(base_url=base_url, timeout=5.0)
+    return ProjectServiceClient(
+        base_url=base_url, timeout=5.0, internal_secret=os.getenv("INTERNAL_API_SECRET")
+    )
 
 
 def build_job_runner(application) -> InProcessJobRunner:
