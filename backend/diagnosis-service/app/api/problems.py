@@ -39,6 +39,26 @@ def bad_request(detail: str) -> ProblemDetail:
     )
 
 
+def unauthorized(detail: str) -> ProblemDetail:
+    """401 Unauthorized error response."""
+    return ProblemDetail(
+        type="https://garage-api.example.com/errors/unauthorized",
+        title="Unauthorized",
+        status=401,
+        detail=detail,
+    )
+
+
+def unprocessable(detail: str) -> ProblemDetail:
+    """422 Unprocessable Content error response; callers may add an `errors` list to its dict."""
+    return ProblemDetail(
+        type="https://garage-api.example.com/errors/unprocessable-content",
+        title="Unprocessable Content",
+        status=422,
+        detail=detail,
+    )
+
+
 def not_found(detail: str) -> ProblemDetail:
     """404 Not Found error response."""
     return ProblemDetail(

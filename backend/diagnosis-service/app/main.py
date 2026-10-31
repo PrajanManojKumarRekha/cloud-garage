@@ -16,6 +16,7 @@ from app.scoring.api import router as scoring_router
 from app.api.dependencies import build_job_runner, get_session_factory
 from app.api.raw_code import keep_sweeping
 from app.api.routes import router as diagnoses_router
+from app.api.internal import router as internal_router
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(health_router)
     application.include_router(scoring_router)
     application.include_router(diagnoses_router)
+    application.include_router(internal_router)
     application.state.llm_client = create_llm_client(settings)
 
     # Register error handlers for RFC 9457 problem details

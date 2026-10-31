@@ -961,6 +961,29 @@ bundled script against a small service (20 ms per request) gave about 21 ms p50,
 every response with its expected status. Nothing starts the harness yet; the Docker sandbox does that in a later
 SCRUM-103 commit.
 
+### Receiving sandbox results (`app/storage/sandbox.py`, `app/api/internal.py`)
+
+Each variant's sandbox run is a row in `sandbox_executions` (migration `0007`): its diagnosis and variant, a status
+(`PENDING`, then `REPORTED` with the runs, or `FAILED` / `TIMED_OUT` with a reason), a deadline, and the SHA-256 of
+the token its harness reports with. `create_execution` returns the raw token once; it is never stored, logged or
+echoed. The same migration lets `benchmark_runs` hold runs with `source` `sandbox`.
+
+The harness posts all its runs to `POST /internal/v1/sandbox-executions/{executionId}/results` with
+`Authorization: Bearer <token>` and body `{"results": [...]}`. The gateway never routes `/internal/...` (it only
+forwards `/api/v1/...`), so only containers on the service's network can reach it.
+
+- **204**: recorded. The token is checked first (in constant time), then the body. The runs must pass the same checks
+  as scoring (contract, seed formula, the spec's metrics and gate checks, no duplicates) and also: every run from
+  this execution's variant, `source` `sandbox`, and every run the spec asks for present.
+- **401**: no bearer token, or not this execution's. **404**: unknown execution.
+- **409**: already reported, failed or timed out. A report after the deadline marks the execution `TIMED_OUT`
+  and is refused, so results are accepted exactly once.
+- **422**: problem+json with `errors`, one `{path, message}` per problem (for example
+  `results: run 3 is missing; the spec asks for 3 runs`). Nothing is changed.
+
+`fail_execution` (the runner gives up on one, for example the image did not build) and `expire_overdue` (close the
+diagnosis's executions past their deadline) settle the rest; neither touches an execution that already reported.
+
 ## Diagnosis jobs (SCRUM-88)
 
 `app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. The model calls, the spec, the

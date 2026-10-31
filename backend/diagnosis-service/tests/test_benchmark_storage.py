@@ -72,6 +72,14 @@ def test_all_variants_runs_survive_new_session(database):
                 connection.execute(Diagnosis.__table__.delete().where(Diagnosis.id == diagnosis_id))
 
 
+def test_a_run_measured_in_a_sandbox_can_be_saved(session):
+    diagnosis = with_plan(session)
+
+    save_benchmark_run(session, diagnosis.id, {**run(), "source": "sandbox"})
+
+    assert get_benchmark_run(session, diagnosis.id, "baseline", 1)["source"] == "sandbox"
+
+
 def test_errored_run_has_no_metrics_or_correctness(session):
     diagnosis = with_plan(session)
     raw = run()
