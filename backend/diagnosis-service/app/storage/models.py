@@ -8,7 +8,7 @@ from sqlalchemy import (
     CheckConstraint, DateTime, FetchedValue, ForeignKey, ForeignKeyConstraint, Index,
     Integer, Numeric, String, Text, UniqueConstraint, Uuid, text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import BYTEA, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -208,7 +208,7 @@ class BenchmarkRunRecord(Base):
         UniqueConstraint("diagnosis_id", "variant_id", "run_number", "outcome", name="uq_benchmark_runs_outcome"),
         CheckConstraint("run_number BETWEEN 1 AND 5", name="ck_benchmark_runs_number"),
         CheckConstraint("seed >= 0 AND seed = trunc(seed) AND seed < 'Infinity'::numeric", name="ck_benchmark_runs_seed"),
-        CheckConstraint("source = 'simulated'", name="ck_benchmark_runs_source"),
+        CheckConstraint("source IN ('simulated','sandbox')", name="ck_benchmark_runs_source"),
         CheckConstraint("outcome IN ('ok','errored')", name="ck_benchmark_runs_outcome"),
         CheckConstraint("finished_at >= started_at", name="ck_benchmark_runs_time_order"),
         CheckConstraint(
@@ -279,3 +279,38 @@ class DiagnosisResultRecord(Base):
     payload: Mapped[dict] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("clock_timestamp()"))
     diagnosis: Mapped[Diagnosis] = relationship(back_populates="result")
+
+
+class SandboxExecutionRecord(Base):
+    """One variant's sandbox run: the hash of the token its harness reports with, and what it reported.
+
+    PENDING until the harness reports (REPORTED, with its runs) or the runner gives up on it (FAILED or
+    TIMED_OUT, with a reason). Only the token's SHA-256 is stored, never the token.
+    """
+
+    __tablename__ = "sandbox_executions"
+    __table_args__ = (
+        CheckConstraint("variant_id IN ('baseline','sandboxA','sandboxB','solo')", name="ck_sandbox_executions_variant"),
+        CheckConstraint("status IN ('PENDING','REPORTED','FAILED','TIMED_OUT')", name="ck_sandbox_executions_status"),
+        CheckConstraint("octet_length(token_sha256) = 32", name="ck_sandbox_executions_token"),
+        CheckConstraint(
+            "CASE status WHEN 'PENDING' THEN results IS NULL AND error IS NULL "
+            "WHEN 'REPORTED' THEN COALESCE(jsonb_typeof(results) = 'array', FALSE) AND error IS NULL "
+            "ELSE results IS NULL AND error IS NOT NULL AND length(error) BETWEEN 1 AND 2000 END",
+            name="ck_sandbox_executions_outcome",
+        ),
+        Index("ix_sandbox_executions_diagnosis", "diagnosis_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_sandbox_executions_diagnosis", ondelete="RESTRICT"),
+    )
+    variant_id: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20), server_default="PENDING")
+    token_sha256: Mapped[bytes] = mapped_column(BYTEA)
+    results: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
+    error: Mapped[str | None] = mapped_column(Text)
+    deadline_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("clock_timestamp()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("clock_timestamp()"))

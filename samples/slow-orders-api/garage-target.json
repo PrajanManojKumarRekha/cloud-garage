@@ -1,0 +1,13 @@
+{
+  "repositoryId": "00000000-0000-4000-8000-000000000000",
+  "contextPath": ".",
+  "dockerfile": "Dockerfile",
+  "port": 8000,
+  "healthPath": "/health",
+  "testCommand": ["python", "-m", "unittest", "-q"],
+  "requests": [
+    {"method": "GET", "path": "/customers/17/orders", "weight": 3, "expectStatus": 200},
+    {"method": "GET", "path": "/customers/423/orders", "weight": 2, "expectStatus": 200},
+    {"method": "GET", "path": "/customers/999/orders", "weight": 1, "expectStatus": 200}
+  ]
+}

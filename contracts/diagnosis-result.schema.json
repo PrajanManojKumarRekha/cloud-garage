@@ -12,7 +12,7 @@
       "description": "Hash of the locked spec this result was scored against. Diagnoses are only comparable when this is equal."
     },
     "source": {
-      "enum": ["simulated", "none"],
+      "enum": ["simulated", "sandbox", "none"],
       "description": "Where the numbers came from: a BenchmarkResult source, or none when nothing was benchmarked."
     },
     "workloadKind": {
@@ -103,7 +103,11 @@
         "variantId": { "$ref": "variant.schema.json#/properties/id" },
         "disposition": {
           "enum": ["scored", "insufficientRuns", "violatedConstraint", "failedCorrectness", "notBenchmarked", "notMeasured"],
-          "description": "scored: enough good runs, the gate passed and every constraint is met. insufficientRuns: fewer than 3 good runs (checked first, since constraints cannot be judged). violatedConstraint: enough good runs and the gate passed, but a median breaks a spec constraint, so it cannot win; its numbers are kept as evidence. failedCorrectness: benchmarked, then failed a gate check. notBenchmarked: failed the gate before any benchmark run, so no BenchmarkResult records exist for it. notMeasured: nothing benchmarked any variant (source none)."
+          "description": "scored: enough good runs, the gate passed and every constraint is met. insufficientRuns: fewer than 3 good runs (checked first, since constraints cannot be judged). violatedConstraint: enough good runs and the gate passed, but a median breaks a spec constraint, so it cannot win; its numbers are kept as evidence. failedCorrectness: benchmarked, then failed a gate check. notBenchmarked: never benchmarked, so no BenchmarkResult records exist for it; failedChecks says which gate checks it failed before running, or notBenchmarkedReason says why it could not run. notMeasured: nothing benchmarked any variant (source none)."
+        },
+        "notBenchmarkedReason": {
+          "enum": ["patchDidNotApply", "buildFailed", "sandboxFailed"],
+          "description": "Only for notBenchmarked variants that could not run: a recommendation's edits did not apply, the image did not build, or the service did not start, become healthy or report its runs."
         },
         "runCount": {
           "type": "integer",
@@ -194,8 +198,11 @@
         {
           "if": { "required": ["disposition"], "properties": { "disposition": { "const": "notBenchmarked" } } },
           "then": {
-            "required": ["failedChecks"],
+            "oneOf": [{ "required": ["failedChecks"] }, { "required": ["notBenchmarkedReason"] }],
             "properties": { "runCount": { "const": 0 }, "violatedConstraints": false, "metrics": false, "score": false, "inParetoSet": false }
+          },
+          "else": {
+            "properties": { "notBenchmarkedReason": false }
           }
         }
       ]

@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from app.jobs.context import InvalidContext
 from app.llm.fallback import LlmServiceUnavailable
 from app.recommendations import RecommendationsFailed
+from app.sandbox.errors import SandboxFailed, SandboxUnavailable
 from app.scoring import ScoringInputInvalid
 from app.spec import GoalTooLong, SpecCompilationFailed, SpecHashMismatch
 from app.storage.benchmarks import BenchmarkStorageError
@@ -127,6 +128,11 @@ def job_kind(diagnosis_status: str, has_draft_spec: bool) -> str:
 _FAILURES: list[tuple[tuple[type[BaseException], ...], Failure]] = [
     ((LlmServiceUnavailable,), Failure("llm_unavailable", "The language model providers were unavailable.", True)),
     ((OperationalError,), Failure("database_unavailable", "The database could not be reached.", True)),
+    ((SandboxUnavailable,),
+     Failure("sandbox_unavailable", "The sandbox engine or the repository could not be reached.", True)),
+    ((SandboxFailed,),
+     Failure("sandbox_failed", "The service could not be downloaded, built, started or measured in its sandbox.",
+             False)),
     ((SpecCompilationFailed, GoalTooLong),
      Failure("spec_failed", "The goal could not be turned into a benchmark spec.", False)),
     ((RecommendationsFailed,),

@@ -71,7 +71,7 @@ def test_a_source_outside_the_contract_is_reported():
     runs = all_runs()
     runs[3]["source"] = "container"
 
-    assert problems_for(runs) == [("runs[3].source", "'container' is not one of: simulated")]
+    assert problems_for(runs) == [("runs[3].source", "'container' is not one of: simulated, sandbox")]
 
 
 def test_a_missing_required_field_is_reported():

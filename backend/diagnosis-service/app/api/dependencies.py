@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.identity import current_owner
 from app.api.project_service import ProjectServiceClient
 from app.jobs import InProcessJobRunner
+from app.sandbox.setup import build_sandbox_runner
 from app.storage.database import create_database_engine, create_session_factory
 
 _session_factory = None
@@ -78,8 +79,10 @@ def build_job_runner(application) -> InProcessJobRunner:
     """The one in-process job runner for an app, built on first use (needs the database)."""
     state = application.state
     if getattr(state, "job_runner", None) is None:
+        sessions = _get_session_factory()
+        # No simulated runner: without a sandbox runner (DIAGNOSIS_SANDBOX_BACKEND) results are "not measured".
         state.job_runner = InProcessJobRunner(
-            _get_session_factory(), state.llm_client, None
+            sessions, state.llm_client, None, sandbox_runner=build_sandbox_runner(sessions)
         )
     return state.job_runner
 

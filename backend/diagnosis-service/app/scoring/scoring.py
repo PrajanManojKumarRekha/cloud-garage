@@ -29,6 +29,27 @@ def _spec_path(path: str) -> str:
 WORKLOAD_KIND = "synthetic"
 
 
+NOT_BENCHMARKED_REASONS = ("patchDidNotApply", "buildFailed", "sandboxFailed")
+
+
+def _not_benchmarked_problems(runs: Sequence[dict], failed_before_run: Mapping[str, Sequence[str]],
+                              not_benchmarked: Mapping[str, str]) -> list:
+    with_runs = {run["variantId"] for run in runs}
+    problems = []
+    for variant_id, reason in not_benchmarked.items():
+        path = f"not_benchmarked.{variant_id}"
+        if variant_id not in VARIANT_ORDER:
+            problems.append(SpecProblem(path, f"'{variant_id}' is not a variant"))
+            continue
+        if reason not in NOT_BENCHMARKED_REASONS:
+            problems.append(SpecProblem(path, f"'{reason}' is not one of: {', '.join(NOT_BENCHMARKED_REASONS)}"))
+        if variant_id in with_runs:
+            problems.append(SpecProblem(path, f"{variant_id} has benchmark runs, so it cannot have been left unrun"))
+        if variant_id in failed_before_run:
+            problems.append(SpecProblem(path, f"{variant_id} already failed the gate before running"))
+    return problems
+
+
 def _pre_run_problems(spec: dict, runs: Sequence[dict], failed_before_run: Mapping[str, Sequence[str]]) -> list:
     gate = {check["type"] for check in spec["correctnessGate"]}
     with_runs = {run["variantId"] for run in runs}
@@ -49,9 +70,13 @@ def score_variants(
     runs: Sequence[dict],
     *,
     failed_before_run: Mapping[str, Sequence[str]] | None = None,
+    not_benchmarked: Mapping[str, str] | None = None,
     contracts_dir: Path | None = None,
 ) -> dict:
     """Score every variant and decide the outcome; raise rather than return a partial result.
+
+    `not_benchmarked` names variants a sandbox could not run (variant -> patchDidNotApply, buildFailed or
+    sandboxFailed); they are reported as notBenchmarked with that reason and must have no runs.
 
     Raises SpecHashMismatch if the locked spec was changed after locking, and
     ScoringInputInvalid listing every problem with the spec, the runs or `failed_before_run`.
@@ -66,15 +91,17 @@ def score_variants(
     if spec_problems:
         raise ScoringInputInvalid(spec_problems)
     failed_before_run = failed_before_run or {}
+    not_benchmarked = not_benchmarked or {}
     problems = check_runs(spec, runs, contracts_dir)
     if not problems:
-        problems = _pre_run_problems(spec, runs, failed_before_run)
+        problems = (_pre_run_problems(spec, runs, failed_before_run)
+                    + _not_benchmarked_problems(runs, failed_before_run, not_benchmarked))
     if problems:
         raise ScoringInputInvalid(sorted(problems, key=lambda problem: (problem.path, problem.message)))
     try:
         summaries = [
             summarize_variant(spec, variant_id, [run for run in runs if run["variantId"] == variant_id],
-                              failed_before_run.get(variant_id, ()))
+                              failed_before_run.get(variant_id, ()), not_benchmarked.get(variant_id))
             for variant_id in VARIANT_ORDER
         ]
         ranked = score_and_rank(spec, summaries)

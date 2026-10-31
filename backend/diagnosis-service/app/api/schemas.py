@@ -5,11 +5,29 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, field_validator
 
+from app.spec.contracts import load_validator
 from app.spec.prompting import MAX_GOAL_CHARS
+
+SANDBOX_TARGET_SCHEMA = "sandbox-target.schema.json"
+MAX_PROBLEM_CHARS = 300
+
+
+def sandbox_target_problems(sandbox: object) -> list[str]:
+    """Every way `sandbox` breaks the SandboxTarget contract, as `request_payload.sandbox.<path>: <message>`."""
+    problems = []
+    for error in load_validator(SANDBOX_TARGET_SCHEMA).iter_errors(sandbox):
+        path = "request_payload.sandbox" + "".join(
+            f"[{part}]" if isinstance(part, int) else f".{part}" for part in error.absolute_path)
+        problems.append(f"{path}: {error.message[:MAX_PROBLEM_CHARS]}")
+    return sorted(problems)
 
 
 class CreateDiagnosisRequest(BaseModel):
-    """Request body for creating a new diagnosis; the job reads request_payload["goal"]."""
+    """Request body for creating a new diagnosis; the job reads request_payload["goal"].
+
+    An optional request_payload["sandbox"] says how to build and load-test the service
+    (contracts/sandbox-target.schema.json); it is checked here so a bad one is refused before anything is saved.
+    """
     request_payload: dict
 
     @field_validator("request_payload")
@@ -20,6 +38,10 @@ class CreateDiagnosisRequest(BaseModel):
             raise ValueError("request_payload.goal must be a non-empty string")
         if len(goal) > MAX_GOAL_CHARS:
             raise ValueError(f"request_payload.goal must be at most {MAX_GOAL_CHARS} characters")
+        if "sandbox" in v:
+            problems = sandbox_target_problems(v["sandbox"])
+            if problems:
+                raise ValueError("; ".join(problems))
         return v
 
 

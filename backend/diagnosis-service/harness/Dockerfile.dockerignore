@@ -1,0 +1,5 @@
+# Only the harness goes into the image's build context.
+*
+!app/__init__.py
+!app/harness/
+app/harness/__pycache__/

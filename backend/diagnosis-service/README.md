@@ -297,8 +297,8 @@ never stops the service. Without a database setting this step is skipped, so a h
 deployment still starts. A job left `RUNNING` by a stopped process is not recovered (SCRUM-88 limit).
 
 The job runner needs a configured database (`DIAGNOSIS_DATABASE_URL`). The service builds the runner with no
-benchmark runner, so a finished diagnosis ends as "not measured" (no benchmark runs). That needs the job runner
-change from SCRUM-112; with the SCRUM-88 runner alone, the run job would fail at the benchmark step.
+benchmark runner, so a finished diagnosis ends as "not measured" (no benchmark runs) until real sandboxes exist
+(SCRUM-103).
 
 ### POST /api/v1/projects/{projectId}/diagnoses/{diagnosisId}/confirm-spec
 
@@ -401,7 +401,9 @@ simulated/synthetic-workload labels) of a `COMPLETED` diagnosis.
 - **500**: the diagnosis is `COMPLETED` but its stored result is missing or fails its checks. The message is generic; stored details are not returned.
 - **401 / 503**: missing or invalid `X-User-Id` / Project Service unavailable.
 
-The read validates against the schemas in `contracts/`, which the Docker image does not copy yet (see the spec compiler notes), so this endpoint would return 500 in the container until that is fixed.
+The read validates against the schemas in `contracts/`, which the Docker image includes (`DIAGNOSIS_CONTRACTS_DIR`).
+Until real sandboxes exist, every completed result is "not measured": `source` `none`, every variant `notMeasured`
+with no runs, and decision `notMeasured` (see Diagnosis jobs below).
 Do not add `--volumes` unless you intend to delete local database data.
 
 ### Verified integration
@@ -834,7 +836,7 @@ shaped to pass `complete_diagnosis`; nothing here imports storage, and a test ch
 body is `{"lockedSpec": ..., "runs": [...], "failedBeforeRun": {...}}` (the last is optional) and the response
 is the `DiagnosisResult`. `422` lists every input problem as `{"path", "message"}`, `409` means the spec was
 changed after locking, and `503` means the service cannot find the `contracts/` folder (set
-`DIAGNOSIS_CONTRACTS_DIR`; the Docker image does not include it yet).
+`DIAGNOSIS_CONTRACTS_DIR`; the Docker image sets it).
 
 Sample inputs live in `tests/fixtures/scoring/`: a locked spec and three sets of **simulated** runs for a toy
 checkout service (`runs-winner.json`, `runs-tie.json`, `runs-broken.json`). With the service running locally:
@@ -863,11 +865,221 @@ python -c "import json; d='tests/fixtures/scoring/'; print(json.dumps({'lockedSp
 10. All runs share one `source`; with no runs it is `simulated`.
 
 **Not done**
-- Real sandboxes do not exist yet, so the only runs are simulated (the diagnosis job below uses
-  `SimulatedBenchmarkRunner`). `source` is always `simulated` until the contract gains another value.
+- Real sandboxes do not exist yet (SCRUM-103). The diagnosis job passes no benchmark runner, so it never calls
+  the scoring and ends "not measured"; only tests and this endpoint score simulated runs.
 - Nothing records a pre-run gate failure; `failedBeforeRun` is passed in by the caller.
 - The endpoint returns the result without storing it; the diagnosis job below stores it with `complete_diagnosis`.
 - The endpoint has no authentication of its own; it relies on the gateway like the rest of the service.
+
+## Real benchmarking contracts (SCRUM-103)
+
+Real benchmarking builds the user's service once per variant, with that variant's recommendations applied as code,
+and load-tests it. These contracts describe the pieces; the code that uses them follows in later SCRUM-103 commits.
+
+- **`sandbox-target.schema.json`**: how to build, start and load-test the service, given by the user as
+  `request_payload.sandbox` on create (the model never invents it). Repository and optional `ref`, build context and
+  Dockerfile, port and health path, plain `env` settings (never secrets), optional `testCommand` and `seedCommand`
+  (argument lists, run without a shell), up to 3 dependency containers with a pinned tag or digest, and 1 to 20
+  weighted requests with the status each must return. Paths can never be absolute or go through `..`.
+  `POST .../diagnoses` refuses a bad one with **422**, one `request_payload.sandbox.<path>: <problem>` per problem,
+  before anything is saved. Without `sandbox` a diagnosis still ends "not measured".
+- **`recommendation-patch.schema.json`**: one recommendation's code change as up to 10 exact edits, either replace
+  (`search` text copied from a file, swapped for `replace`) or create (a new file's content). Exact text instead of
+  a unified diff, because models get diff line numbers and context wrong far more often than they quote text.
+- **`benchmark-result.schema.json`** and **`diagnosis-result.schema.json`**: `source` can now be `sandbox`
+  (measured). A `notBenchmarked` variant gives exactly one reason: `failedChecks` (failed the gate before running,
+  as before) or `notBenchmarkedReason`: `patchDidNotApply`, `buildFailed` or `sandboxFailed`.
+
+### Turning recommendations into code (`app/patches`)
+
+`generate_patches(project, recommendations, llm)` asks the model once per recommendation, in rank order, for a
+RecommendationPatch, and returns a `PatchSet`: checked patches by rank, and for each rank without one, the problems
+with its last reply. A reply that is unreadable, breaks the contract, has the wrong rank or whose edits do not apply
+is sent back once with its problems (2 attempts). A rank that still fails only makes the variants holding it
+unbenchmarkable (`patchDidNotApply`); the others go on. Model outages (`LlmServiceUnavailable`) are not caught, so
+the job retries them like any other step. With no repository files the model is not asked and every rank fails.
+
+- **Files are shown in full or not at all**, because a replace edit quotes the file: at most 20,000 characters per
+  file and 60,000 in total, the bottleneck component's files first. A file that is too long, past the budget, has
+  a path the contract refuses, or contains one of the prompt's block markers is listed as not shown and cannot be
+  edited.
+- **`apply_edits(files, edits)`** applies edits in order without touching disk. The search text must appear exactly
+  once, replace edits only touch files shown, and create edits only make new files. Every problem is reported and
+  no files are returned unless there are none, so a half-applied patch is never used. The workspace step
+  (applying a patch to a copy of the repository) reuses it.
+- Not done yet: the diagnosis job does not call this until the Docker sandboxes exist (later SCRUM-103 commits).
+
+### Repository snapshot and workspaces (`app/sandbox`)
+
+- **`safe_extract(data, dest)`** unpacks a repository `.tar.gz` (as GitHub and Bitbucket serve it) into a new or
+  empty folder and removes a single top folder. Every entry is checked before anything is written: no absolute
+  paths, nothing leading outside through `..`, no backslashes, no device or other special files, and links must
+  point inside. Limits: 50 MB downloaded, 200 MB unpacked, 20,000 files; the scan stops as soon as one is passed.
+  Hard links become plain copies; symbolic links are created last and checked again by their real target, so a
+  chain of links cannot lead outside, and nothing is ever written through a link. Any refusal raises
+  `UnsafeArchive` and leaves nothing behind.
+- **`build_workspaces(snapshot, variants, patches, root)`** makes one copy per variant under a new folder and
+  applies the variant's recommendations in ascending rank order, each patch to the result of the one before, with
+  the same rules as `apply_edits`. Files are read and written as UTF-8 with their line endings kept; binary files,
+  folders and anything reached through a symbolic link are never edited. A variant whose patches do not all apply
+  (or that holds a rank with no code change) is `patchDidNotApply` with a detail naming the recommendation and the
+  problem, and its copy is removed; the other variants are unaffected and the snapshot never changes.
+- Not done yet: downloading the archive needs Project Service's repository archive endpoint (Himson's ticket).
+
+### Benchmark harness (`app/harness`, `harness/Dockerfile`)
+
+The harness runs inside each variant's sandbox, next to the service, and load-tests it with k6:
+
+1. Wait until `TARGET_URL` + `HEALTH_PATH` answers 2xx, polling every second for at most 120 s. If it never does,
+   every run is `errored` with "service did not become healthy within 120 s" and nothing is load-tested.
+2. One warmup run (10 s by default), not measured.
+3. One k6 run per seed. The request order is computed in Python from the seed (`request_schedule`, weighted) and
+   written to a file the k6 script walks, so run N of every variant sends exactly the same traffic.
+4. Each k6 summary becomes a BenchmarkResult with `source: "sandbox"`: latencyP50/P95/P99 from
+   `http_req_duration` p(50)/p(95)/p(99) in ms, throughput from `http_reqs` rate, errorRate from `http_req_failed`
+   rate, and only the spec's metrics. Gate checks: `testsPass` passes only with `TESTS_EXIT_CODE` 0 (none given
+   fails it), `maxErrorRate` compares the measured error rate, and `responseMatchesContract` passes only when
+   every response had the status its request expects. A k6 failure or a run with no completed request is
+   `errored` for that run only.
+5. All runs are posted together to `RESULTS_URL` with `Authorization: Bearer RESULTS_TOKEN`. No answer or a 5xx is
+   retried (3 tries, 1 s then 2 s apart); a 4xx is not. The token is never logged.
+
+Settings come from the environment: `TARGET_URL`, `HEALTH_PATH`, `REQUESTS_JSON`, `DURATION_SECONDS`,
+`VIRTUAL_USERS`, `SEEDS` (1 to 5, comma-separated), `VARIANT_ID`, `METRICS_JSON`, `GATE_JSON`, `RESULTS_URL`,
+`RESULTS_TOKEN`, and optionally `TESTS_EXIT_CODE`, `WARMUP_SECONDS`, `HEALTH_TIMEOUT_SECONDS`. A bad or missing
+setting stops the harness with exit code 2 and a message naming each one (never its value).
+
+The harness uses the standard library only, so its image is k6 plus Python (`grafana/k6:0.54.0`, whose Alpine
+Python is 3.12: keep `app/harness` compatible with 3.12). Build it from this folder:
+
+```sh
+docker build -f harness/Dockerfile -t garage/sandbox-harness:dev .
+```
+
+Verified on 2026-10-30 with Docker: the image builds, rejects missing settings with exit 2, and real k6 with the
+bundled script against a small service (20 ms per request) gave about 21 ms p50, 223 requests/s, error rate 0 and
+every response with its expected status. Nothing starts the harness yet; the Docker sandbox does that in a later
+SCRUM-103 commit.
+
+### Receiving sandbox results (`app/storage/sandbox.py`, `app/api/internal.py`)
+
+Each variant's sandbox run is a row in `sandbox_executions` (migration `0007`): its diagnosis and variant, a status
+(`PENDING`, then `REPORTED` with the runs, or `FAILED` / `TIMED_OUT` with a reason), a deadline, and the SHA-256 of
+the token its harness reports with. `create_execution` returns the raw token once; it is never stored, logged or
+echoed. The same migration lets `benchmark_runs` hold runs with `source` `sandbox`.
+
+The harness posts all its runs to `POST /internal/v1/sandbox-executions/{executionId}/results` with
+`Authorization: Bearer <token>` and body `{"results": [...]}`. The gateway never routes `/internal/...` (it only
+forwards `/api/v1/...`), so only containers on the service's network can reach it.
+
+- **204**: recorded. The token is checked first (in constant time), then the body. The runs must pass the same checks
+  as scoring (contract, seed formula, the spec's metrics and gate checks, no duplicates) and also: every run from
+  this execution's variant, `source` `sandbox`, and every run the spec asks for present.
+- **401**: no bearer token, or not this execution's. **404**: unknown execution.
+- **409**: already reported, failed or timed out. A report after the deadline marks the execution `TIMED_OUT`
+  and is refused, so results are accepted exactly once.
+- **422**: problem+json with `errors`, one `{path, message}` per problem (for example
+  `results: run 3 is missing; the spec asks for 3 runs`). Nothing is changed.
+
+`fail_execution` (the runner gives up on one, for example the image did not build) and `expire_overdue` (close the
+diagnosis's executions past their deadline) settle the rest; neither touches an execution that already reported.
+
+### Measuring the variants (`app/sandbox/runner.py`, `app/jobs/pipeline.py`)
+
+When the job runner has a sandbox runner (`InProcessJobRunner(..., sandbox_runner=...)`) and the diagnosis was
+created with `request_payload.sandbox`, runExperiment measures for real; otherwise nothing changes and the result
+is "not measured".
+
+1. After the recommendations and the variant plan, `generate_patches` asks for each recommendation's code change.
+2. `SandboxBenchmarkRunner.measure` downloads the repository at the target's `ref` (through a `RepositorySource`),
+   unpacks it with `safe_extract`, and makes one patched copy per variant with `build_workspaces`.
+3. The variants are measured **one at a time, baseline first**: on one machine, variants running together would
+   compete for CPU and bias the comparison. For each: build its image in the target's `contextPath` with its
+   `dockerfile`, create a sandbox execution (deadline 300 s + runs x (duration + 15 s)), start the sandbox with
+   the workload (seeds from the spec's seed, duration, virtual users, metrics, gate) and its results URL and
+   token, then poll until the harness reports, the deadline passes (`TIMED_OUT`), or the sandbox stops without
+   reporting (`FAILED`). The sandbox and the image are always removed afterwards.
+4. A variant whose code changes did not apply, whose image did not build or whose sandbox failed is left unrun
+   with that reason (`patchDidNotApply`, `buildFailed`, `sandboxFailed`) and the others go on; scoring reports it
+   as `notBenchmarked` with the reason. If the baseline cannot be measured the job fails as `sandbox_failed`,
+   since there is nothing to compare with. If the backend or the repository source cannot be reached, the job
+   retries as `sandbox_unavailable`.
+5. The measured runs (`source: "sandbox"`) and the scored result are saved like any other.
+
+The backend (`SandboxBackend`: build, start, finished, stop, remove_image) and the repository source are
+interfaces. Real benchmarking is off unless `DIAGNOSIS_SANDBOX_BACKEND` turns it on (`app/sandbox/setup.py`):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DIAGNOSIS_SANDBOX_BACKEND` | `none` | `none` (results are "not measured") or `docker` |
+| `DIAGNOSIS_SANDBOX_HARNESS_IMAGE` | `garage/sandbox-harness:dev` | the harness image (`harness/Dockerfile`) |
+| `DIAGNOSIS_SANDBOX_RESULTS_URL` | `http://diagnosis-service:8080` | this service as the sandboxes reach it |
+| `DIAGNOSIS_SANDBOX_RESULTS_NETWORK` | unset | the Docker network this service is on; unset when it runs outside Docker |
+| `DIAGNOSIS_SANDBOX_WORKDIR` | system temp folder | where repositories are unpacked |
+| `DIAGNOSIS_SANDBOX_PIN_CPUS` | `auto` | `auto`: dedicated cores when the engine has 6 or more; `off`: CPU quotas |
+
+**Docker backend (`app/sandbox/docker_backend.py`).** Each sandbox gets its own internal Docker network: the
+service, its dependencies and its seed and test commands reach each other by name (`app`, `db`, ...) but not the
+internet, the host or the other Compose services. Order: dependencies (pulled if missing, each waited for on its
+port for up to 60 s), the seed command, the test command (its exit code becomes `TESTS_EXIT_CODE`), the service,
+then the harness, which alone is also attached to `DIAGNOSIS_SANDBOX_RESULTS_NETWORK` (or to the default bridge
+with a route to the host) so it can report. The user's code runs with every Linux capability dropped,
+`no-new-privileges`, 1 CPU, 2 GB and 512 processes. With `DIAGNOSIS_SANDBOX_PIN_CPUS=auto` the measured
+containers get dedicated cores instead of a CPU quota (service core 2, harness cores 3-4, dependencies core 5;
+cores 0-1 stay with the engine), and only one variant is built and measured at a time on the machine, even
+across diagnoses (see "Measurement accuracy" below). A start that fails removes what it made; `stop` removes
+everything labelled `garage.sandbox=<ref>`. The results token is only in the harness's environment.
+
+**Repository source (`app/sandbox/project_source.py`).** Downloads
+`GET {PROJECT_SERVICE_URI}/internal/v1/projects/{projectId}/repositories/{repositoryId}/archive?ref=` with
+`X-User-Id` and `X-Internal-Secret` (`INTERNAL_API_SECRET`), streamed and stopped at 50 MB. A 4xx is final, no
+answer or a 5xx is retried. **Project Service does not have this endpoint yet** (Himson's ticket), so until it
+does a diagnosis with a sandbox target fails as `sandbox_failed` ("the repository could not be downloaded").
+
+**Running it locally** (development machines only: the service gets the Docker socket, which is root-equivalent
+on the host):
+
+```sh
+docker build -f harness/Dockerfile -t garage/sandbox-harness:dev .   # from this folder
+cd ../../infrastructure/docker
+docker compose -f compose.yml -f compose.sandbox.yml up --build
+```
+
+`compose.sandbox.yml` turns the Docker backend on, mounts the socket and runs the service as root inside its
+container (Docker Desktop's socket is root-owned). The base `compose.yml` is unchanged.
+
+**Tests.** The backend is tested against a fake Docker client, and `tests/test_docker_backend_live.py` runs a
+whole sandbox on a real engine (build, internal network, seed and test commands, real k6, a report with the
+bearer token, cleanup). It is marked `docker` and runs only with `SANDBOX_TEST_DOCKER=1` and the harness image
+built; verified on 2026-10-30 with Docker 29.7.2 (27 s).
+
+### Measurement accuracy (verified 2026-10-30, Docker Desktop with 10 cores)
+
+A CPU quota pauses a container whenever it has used its share of a 100 ms period. That adds tens of milliseconds
+to the slowest requests, in the service and in the load generator. With quotas (service 1 CPU, harness 0.5),
+five runs of the same no-index image measured p95 between 90 and 118 ms (about 30% apart), and in a whole
+diagnosis two variants with the same code as the baseline measured about 40% faster than it. With dedicated
+cores the same image measured 52.5 to 56.5 ms (within 7%), and the index fix showed its real size (p50 40 ms to
+2.8 ms).
+
+**End-to-end test** (`tests/test_real_benchmark_e2e.py`, docker and storage markers, about 3.5 minutes): a whole
+diagnosis of `samples/slow-orders-api` through the real HTTP API, job runner, PostgreSQL, Docker sandboxes and
+k6, with the harnesses reporting through the real internal endpoint. Only the model (scripted, including one real
+fix: an index on `orders.customer_id`) and Project Service (the sample's context and files) are fakes. It checks
+that every variant is scored with `source: "sandbox"`, that every correctness check passed, that the variant
+holding the index fix wins with p95 under half the baseline's, and, as a fairness check, that variants running
+the same code as the baseline measure within 25% of it. Latest run (p95 medians): baseline 113.5 ms, sandboxA
+98.8 ms, sandboxB 87.5 ms (both the baseline's code), solo 19.5 ms (the index fix, the winner).
+
+```sh
+docker build -f harness/Dockerfile -t garage/sandbox-harness:dev .
+SANDBOX_TEST_DOCKER=1 DIAGNOSIS_TEST_DATABASE_URL=... python -m pytest -m docker
+```
+
+**Known limit:** variants are measured one after another and the machine speeds up a little over a diagnosis
+(113.5, 98.8, then 87.5 ms for the same code, in measuring order). A large change like the index (5.8x) is
+measured correctly, but a change worth less than about 25% cannot be told apart from that drift yet.
+Interleaving the runs of all variants (run 1 of each, then run 2 of each, ...) would cancel it.
 
 ## Diagnosis jobs (SCRUM-88)
 
@@ -918,10 +1130,12 @@ index and foreign-key lists arrive empty until it stores them.
 
 1. `attempt_count` goes up each time an attempt starts; `started_at` is the first start only; `retry_limit`
    is the number of extra attempts (default 2, so 3 in total).
-2. Only an LLM outage (`llm_unavailable`) or a database connection error (`database_unavailable`) is retried,
-   after 30 s and then 120 s. Every other error fails the job at once with a short `error_code`:
-   `spec_failed`, `recommendations_failed`, `no_variant_plan`, `scoring_input_invalid`, `storage_rejected`,
-   `bad_context` or `internal`. `error_message` is our own sentence, never the error's text.
+2. Only an LLM outage (`llm_unavailable`), a database connection error (`database_unavailable`) or an
+   unreachable sandbox engine or repository source (`sandbox_unavailable`) is retried, after 30 s and then 120 s.
+   Every other error fails the job at once with a short `error_code`: `spec_failed`, `recommendations_failed`,
+   `no_variant_plan`, `sandbox_failed` (the repository could not be read, or the baseline could not be built,
+   started or measured), `scoring_input_invalid`, `storage_rejected`, `bad_context` or `internal`.
+   `error_message` is our own sentence, never the error's text.
 3. A failed job stays failed and fails the diagnosis, which is then final: to try again, create a new
    diagnosis. A job whose diagnosis can no longer run it fails as `internal` without changing the diagnosis.
 4. A worker claims a job with `SELECT ... FOR UPDATE SKIP LOCKED`, from `QUEUED`, or from `RETRYING` once
@@ -947,7 +1161,8 @@ normal suite. The runner tests (`tests/test_jobs_runner.py`) need PostgreSQL and
 `DIAGNOSIS_TEST_DATABASE_URL`, like the other storage tests, so CI does not run them yet.
 
 **Not done**
-- No endpoint calls the runner yet (SCRUM-33), and nothing writes `analysis_context` yet (SCRUM-32).
+- The endpoints (SCRUM-33) start the jobs, and confirm-spec writes `analysis_context`, including the repository
+  files it could read (SCRUM-32), so `queryInLoop` findings come from the project's own Python files.
 - A job left `RUNNING` by a stopped process is not recovered; it needs a timeout or a heartbeat.
 - No Service Bus (SCRUM-91) and no real sandboxes (SCRUM-103+); jobs run inside the service process.
 
@@ -1297,6 +1512,17 @@ real credentials; bytecode compilation and wheel packaging passed. The existing
 Google SDK deprecation warning remains. A new Bitbucket pipeline run is required
 after publishing the repair.
 
+### End-to-end diagnosis test
+
+`tests/test_diagnosis_end_to_end.py` drives one diagnosis through the HTTP API with the real job runner and
+PostgreSQL: create, the draft spec, confirm-spec, recommendations, then the "not measured" result and the history
+list. Only the model (scripted replies) and Project Service (a fixed context answer with one table whose foreign
+key has no index, and one repository file that queries inside a loop) are fakes. It checks that the project
+context and the file reach the model's prompt, that recommendations citing those two findings are saved with their
+evidence, that the stored code is removed after the run, and that citing something the checks did not find fails
+the diagnosis with `recommendations_failed` after the retries. It is storage-marked, so it needs
+`DIAGNOSIS_TEST_DATABASE_URL` like the other storage tests (see above).
+
 ### Provider fallback tests (SCRUM-51)
 
 Coordinator tests using simulated providers cover:
@@ -1321,5 +1547,14 @@ integration with fallback (Gemini primary, OpenAI secondary), and comprehensive 
 API keys are required at startup (DIAGNOSIS_GEMINI_API_KEY, DIAGNOSIS_OPENAI_API_KEY);
 service fails with clear error if missing. Fallback flow handles eligible errors (timeout,
 connection, rate limit, 50x) and propagates non-eligible errors (bad request, invalid
-credentials, model not found, safety refusal). The only diagnosis endpoint is the stateless
-`POST /scoring/score` (SCRUM-101); requesting `/` returns 404. Docker and gateway integration belong to SCRUM-104.
+credentials, model not found, safety refusal).
+
+A diagnosis runs end to end through the endpoints under `/api/v1/projects/{projectId}/diagnoses`: create (drafts
+the spec), confirm-spec (reads the project context and runs the experiment), the single and history reads, and the
+result. Recommendations are grounded in the project's components, relationships and tables and cite the findings
+our own checks produced. With `DIAGNOSIS_SANDBOX_BACKEND=docker` and a `sandbox` target on the diagnosis, each
+recommendation becomes a code change and the variants are built and load-tested in Docker sandboxes (SCRUM-103);
+otherwise the result is "not measured". Downloading a project's repository needs Project Service's archive
+endpoint, which does not exist yet. The stateless `POST /scoring/score` (SCRUM-101) remains for scoring supplied
+runs; requesting `/` returns 404. The service runs in Docker Compose behind the gateway; it is not deployed to
+Azure yet, and Azure sandboxes are not built.

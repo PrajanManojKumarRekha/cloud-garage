@@ -21,8 +21,8 @@
       "description": "The seed this run used, saved so the run can be reproduced."
     },
     "source": {
-      "enum": ["simulated"],
-      "description": "Where the numbers came from. Only the mock runner exists this sprint; real sandbox runs add a value later."
+      "enum": ["simulated", "sandbox"],
+      "description": "Where the numbers came from: simulated (made up by the mock runner, tests only) or sandbox (measured by load-testing the variant's built service)."
     },
     "outcome": {
       "enum": ["ok", "errored"],

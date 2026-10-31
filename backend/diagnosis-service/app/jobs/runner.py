@@ -32,7 +32,7 @@ from app.jobs.lifecycle import (
     diagnosis_transition, job_kind, start_attempt,
 )
 from app.jobs.messages import JobMessage
-from app.jobs.pipeline import ExperimentOutcome, draft_spec, run_experiment
+from app.jobs.pipeline import ExperimentOutcome, SandboxJob, SandboxRunner, draft_spec, run_experiment
 from app.llm.client import LlmClient
 from app.recommendations import ProjectContext
 from app.spec import LockedSpec, lock_spec, utc_now
@@ -59,6 +59,8 @@ class JobRefused(Exception):
 class _Claim:
     kind: str
     diagnosis_id: UUID
+    project_id: UUID
+    owner_id: UUID
     request: object
     context: object
     locked: LockedSpec | None
@@ -97,6 +99,7 @@ class InProcessJobRunner:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         retry_limit: int = DEFAULT_RETRY_LIMIT,
         contracts_dir: Path | None = None,
+        sandbox_runner: SandboxRunner | None = None,
     ) -> None:
         self.sessions = session_factory
         self.llm = llm
@@ -105,6 +108,7 @@ class InProcessJobRunner:
         self.sleep = sleep
         self.retry_limit = retry_limit
         self.contracts_dir = contracts_dir
+        self.sandbox_runner = sandbox_runner
 
     # Called by endpoints inside their transaction; the caller commits.
 
@@ -157,12 +161,20 @@ class InProcessJobRunner:
                 spec = await draft_spec(goal, self.llm)
                 return await asyncio.to_thread(self._finish_draft, job_id, spec)
             context = project_context_from_json(goal, claim.context)
-            outcome = await run_experiment(claim.locked, context, self.llm, self.benchmark_runner)
+            outcome = await run_experiment(claim.locked, context, self.llm, self.benchmark_runner,
+                                           self._sandbox_job(claim))
             return await asyncio.to_thread(self._finish_experiment, job_id, claim.diagnosis_id, outcome, context)
         except Exception as error:
             failure = classify(error)
             logger.warning("Diagnosis job %s attempt failed: %s (%s)", job_id, failure.code, type(error).__name__)
             return await asyncio.to_thread(self._record_failure, job_id, failure)
+
+    def _sandbox_job(self, claim: _Claim) -> SandboxJob | None:
+        """Real benchmarking only with a sandbox runner configured and a target given with the goal."""
+        target = claim.request.get("sandbox") if isinstance(claim.request, dict) else None
+        if self.sandbox_runner is None or not isinstance(target, dict):
+            return None
+        return SandboxJob(self.sandbox_runner, claim.diagnosis_id, claim.project_id, claim.owner_id, target)
 
     async def run_until_settled(self, job_id: UUID) -> JobState:
         """Run attempts, waiting out each retry delay, until the job is no longer RETRYING.
@@ -223,7 +235,8 @@ class InProcessJobRunner:
             if kind == "runExperiment" and diagnosis.status == "SPEC_LOCKED":
                 diagnosis.status = diagnosis_transition(diagnosis.status, "RUNNING")
             locked = get_locked_spec(session, diagnosis.id, self.contracts_dir) if kind == "runExperiment" else None
-            return _Claim(kind, diagnosis.id, copy.deepcopy(diagnosis.request_payload),
+            return _Claim(kind, diagnosis.id, diagnosis.project_id, diagnosis.owner_id,
+                          copy.deepcopy(diagnosis.request_payload),
                           copy.deepcopy(diagnosis.analysis_context), locked)
 
     def _finish_draft(self, job_id: UUID, spec: dict) -> JobState:
