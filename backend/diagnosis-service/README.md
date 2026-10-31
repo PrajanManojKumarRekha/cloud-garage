@@ -890,6 +890,25 @@ and load-tests it. These contracts describe the pieces; the code that uses them 
   (measured). A `notBenchmarked` variant gives exactly one reason: `failedChecks` (failed the gate before running,
   as before) or `notBenchmarkedReason`: `patchDidNotApply`, `buildFailed` or `sandboxFailed`.
 
+### Turning recommendations into code (`app/patches`)
+
+`generate_patches(project, recommendations, llm)` asks the model once per recommendation, in rank order, for a
+RecommendationPatch, and returns a `PatchSet`: checked patches by rank, and for each rank without one, the problems
+with its last reply. A reply that is unreadable, breaks the contract, has the wrong rank or whose edits do not apply
+is sent back once with its problems (2 attempts). A rank that still fails only makes the variants holding it
+unbenchmarkable (`patchDidNotApply`); the others go on. Model outages (`LlmServiceUnavailable`) are not caught, so
+the job retries them like any other step. With no repository files the model is not asked and every rank fails.
+
+- **Files are shown in full or not at all**, because a replace edit quotes the file: at most 20,000 characters per
+  file and 60,000 in total, the bottleneck component's files first. A file that is too long, past the budget, has
+  a path the contract refuses, or contains one of the prompt's block markers is listed as not shown and cannot be
+  edited.
+- **`apply_edits(files, edits)`** applies edits in order without touching disk. The search text must appear exactly
+  once, replace edits only touch files shown, and create edits only make new files. Every problem is reported and
+  no files are returned unless there are none, so a half-applied patch is never used. The workspace step
+  (applying a patch to a copy of the repository) reuses it.
+- Not done yet: the diagnosis job does not call this until the Docker sandboxes exist (later SCRUM-103 commits).
+
 ## Diagnosis jobs (SCRUM-88)
 
 `app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. The model calls, the spec, the
