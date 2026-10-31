@@ -1,5 +1,6 @@
 """OpenAI GPT LLM provider."""
 
+import asyncio
 import logging
 
 from openai import (
@@ -27,7 +28,9 @@ class OpenAIProvider(LlmClient):
     async def complete(self, prompt: str) -> str:
         """Send prompt to OpenAI and return generated text."""
         try:
-            response = self.client.chat.completions.create(
+            # The OpenAI client is synchronous; a thread keeps the service answering other requests.
+            response = await asyncio.to_thread(
+                self.client.chat.completions.create,
                 model=self.model_id,
                 messages=[{"role": "user", "content": prompt}],
                 timeout=30.0,
