@@ -297,8 +297,8 @@ never stops the service. Without a database setting this step is skipped, so a h
 deployment still starts. A job left `RUNNING` by a stopped process is not recovered (SCRUM-88 limit).
 
 The job runner needs a configured database (`DIAGNOSIS_DATABASE_URL`). The service builds the runner with no
-benchmark runner, so a finished diagnosis ends as "not measured" (no benchmark runs). That needs the job runner
-change from SCRUM-112; with the SCRUM-88 runner alone, the run job would fail at the benchmark step.
+benchmark runner, so a finished diagnosis ends as "not measured" (no benchmark runs) until real sandboxes exist
+(SCRUM-103).
 
 ### POST /api/v1/projects/{projectId}/diagnoses/{diagnosisId}/confirm-spec
 
@@ -401,7 +401,9 @@ simulated/synthetic-workload labels) of a `COMPLETED` diagnosis.
 - **500**: the diagnosis is `COMPLETED` but its stored result is missing or fails its checks. The message is generic; stored details are not returned.
 - **401 / 503**: missing or invalid `X-User-Id` / Project Service unavailable.
 
-The read validates against the schemas in `contracts/`, which the Docker image does not copy yet (see the spec compiler notes), so this endpoint would return 500 in the container until that is fixed.
+The read validates against the schemas in `contracts/`, which the Docker image includes (`DIAGNOSIS_CONTRACTS_DIR`).
+Until real sandboxes exist, every completed result is "not measured": `source` `none`, every variant `notMeasured`
+with no runs, and decision `notMeasured` (see Diagnosis jobs below).
 Do not add `--volumes` unless you intend to delete local database data.
 
 ### Verified integration
@@ -834,7 +836,7 @@ shaped to pass `complete_diagnosis`; nothing here imports storage, and a test ch
 body is `{"lockedSpec": ..., "runs": [...], "failedBeforeRun": {...}}` (the last is optional) and the response
 is the `DiagnosisResult`. `422` lists every input problem as `{"path", "message"}`, `409` means the spec was
 changed after locking, and `503` means the service cannot find the `contracts/` folder (set
-`DIAGNOSIS_CONTRACTS_DIR`; the Docker image does not include it yet).
+`DIAGNOSIS_CONTRACTS_DIR`; the Docker image sets it).
 
 Sample inputs live in `tests/fixtures/scoring/`: a locked spec and three sets of **simulated** runs for a toy
 checkout service (`runs-winner.json`, `runs-tie.json`, `runs-broken.json`). With the service running locally:
@@ -863,8 +865,8 @@ python -c "import json; d='tests/fixtures/scoring/'; print(json.dumps({'lockedSp
 10. All runs share one `source`; with no runs it is `simulated`.
 
 **Not done**
-- Real sandboxes do not exist yet, so the only runs are simulated (the diagnosis job below uses
-  `SimulatedBenchmarkRunner`). `source` is always `simulated` until the contract gains another value.
+- Real sandboxes do not exist yet (SCRUM-103). The diagnosis job passes no benchmark runner, so it never calls
+  the scoring and ends "not measured"; only tests and this endpoint score simulated runs.
 - Nothing records a pre-run gate failure; `failedBeforeRun` is passed in by the caller.
 - The endpoint returns the result without storing it; the diagnosis job below stores it with `complete_diagnosis`.
 - The endpoint has no authentication of its own; it relies on the gateway like the rest of the service.
@@ -947,7 +949,8 @@ normal suite. The runner tests (`tests/test_jobs_runner.py`) need PostgreSQL and
 `DIAGNOSIS_TEST_DATABASE_URL`, like the other storage tests, so CI does not run them yet.
 
 **Not done**
-- No endpoint calls the runner yet (SCRUM-33), and nothing writes `analysis_context` yet (SCRUM-32).
+- The endpoints (SCRUM-33) start the jobs, and confirm-spec writes `analysis_context`. Its `files` stay empty
+  until repository files are read (SCRUM-32), so `queryInLoop` findings cannot appear yet.
 - A job left `RUNNING` by a stopped process is not recovered; it needs a timeout or a heartbeat.
 - No Service Bus (SCRUM-91) and no real sandboxes (SCRUM-103+); jobs run inside the service process.
 
@@ -1297,6 +1300,16 @@ real credentials; bytecode compilation and wheel packaging passed. The existing
 Google SDK deprecation warning remains. A new Bitbucket pipeline run is required
 after publishing the repair.
 
+### End-to-end diagnosis test
+
+`tests/test_diagnosis_end_to_end.py` drives one diagnosis through the HTTP API with the real job runner and
+PostgreSQL: create, the draft spec, confirm-spec, recommendations, then the "not measured" result and the history
+list. Only the model (scripted replies) and Project Service (a fixed context answer with one table whose foreign
+key has no index) are fakes. It checks that the project context reaches the model's prompt, that a recommendation
+citing that finding is saved with its evidence, and that citing something the checks did not find fails the
+diagnosis with `recommendations_failed` after the retries. It is storage-marked, so it needs
+`DIAGNOSIS_TEST_DATABASE_URL` like the other storage tests (see above).
+
 ### Provider fallback tests (SCRUM-51)
 
 Coordinator tests using simulated providers cover:
@@ -1321,5 +1334,11 @@ integration with fallback (Gemini primary, OpenAI secondary), and comprehensive 
 API keys are required at startup (DIAGNOSIS_GEMINI_API_KEY, DIAGNOSIS_OPENAI_API_KEY);
 service fails with clear error if missing. Fallback flow handles eligible errors (timeout,
 connection, rate limit, 50x) and propagates non-eligible errors (bad request, invalid
-credentials, model not found, safety refusal). The only diagnosis endpoint is the stateless
-`POST /scoring/score` (SCRUM-101); requesting `/` returns 404. Docker and gateway integration belong to SCRUM-104.
+credentials, model not found, safety refusal).
+
+A diagnosis runs end to end through the endpoints under `/api/v1/projects/{projectId}/diagnoses`: create (drafts
+the spec), confirm-spec (reads the project context and runs the experiment), the single and history reads, and the
+result. Recommendations are grounded in the project's components, relationships and tables and cite the findings
+our own checks produced. Nothing benchmarks the variants yet, so every result is "not measured" (real sandboxes:
+SCRUM-103). The stateless `POST /scoring/score` (SCRUM-101) remains for scoring supplied runs; requesting `/`
+returns 404. The service runs in Docker Compose behind the gateway; it is not deployed to Azure yet.
