@@ -926,6 +926,41 @@ the job retries them like any other step. With no repository files the model is 
   problem, and its copy is removed; the other variants are unaffected and the snapshot never changes.
 - Not done yet: downloading the archive needs Project Service's repository archive endpoint (Himson's ticket).
 
+### Benchmark harness (`app/harness`, `harness/Dockerfile`)
+
+The harness runs inside each variant's sandbox, next to the service, and load-tests it with k6:
+
+1. Wait until `TARGET_URL` + `HEALTH_PATH` answers 2xx, polling every second for at most 120 s. If it never does,
+   every run is `errored` with "service did not become healthy within 120 s" and nothing is load-tested.
+2. One warmup run (10 s by default), not measured.
+3. One k6 run per seed. The request order is computed in Python from the seed (`request_schedule`, weighted) and
+   written to a file the k6 script walks, so run N of every variant sends exactly the same traffic.
+4. Each k6 summary becomes a BenchmarkResult with `source: "sandbox"`: latencyP50/P95/P99 from
+   `http_req_duration` p(50)/p(95)/p(99) in ms, throughput from `http_reqs` rate, errorRate from `http_req_failed`
+   rate, and only the spec's metrics. Gate checks: `testsPass` passes only with `TESTS_EXIT_CODE` 0 (none given
+   fails it), `maxErrorRate` compares the measured error rate, and `responseMatchesContract` passes only when
+   every response had the status its request expects. A k6 failure or a run with no completed request is
+   `errored` for that run only.
+5. All runs are posted together to `RESULTS_URL` with `Authorization: Bearer RESULTS_TOKEN`. No answer or a 5xx is
+   retried (3 tries, 1 s then 2 s apart); a 4xx is not. The token is never logged.
+
+Settings come from the environment: `TARGET_URL`, `HEALTH_PATH`, `REQUESTS_JSON`, `DURATION_SECONDS`,
+`VIRTUAL_USERS`, `SEEDS` (1 to 5, comma-separated), `VARIANT_ID`, `METRICS_JSON`, `GATE_JSON`, `RESULTS_URL`,
+`RESULTS_TOKEN`, and optionally `TESTS_EXIT_CODE`, `WARMUP_SECONDS`, `HEALTH_TIMEOUT_SECONDS`. A bad or missing
+setting stops the harness with exit code 2 and a message naming each one (never its value).
+
+The harness uses the standard library only, so its image is k6 plus Python (`grafana/k6:0.54.0`, whose Alpine
+Python is 3.12: keep `app/harness` compatible with 3.12). Build it from this folder:
+
+```sh
+docker build -f harness/Dockerfile -t garage/sandbox-harness:dev .
+```
+
+Verified on 2026-10-30 with Docker: the image builds, rejects missing settings with exit 2, and real k6 with the
+bundled script against a small service (20 ms per request) gave about 21 ms p50, 223 requests/s, error rate 0 and
+every response with its expected status. Nothing starts the harness yet; the Docker sandbox does that in a later
+SCRUM-103 commit.
+
 ## Diagnosis jobs (SCRUM-88)
 
 `app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. The model calls, the spec, the
