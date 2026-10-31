@@ -367,6 +367,12 @@ project setup files of "app" were read because none of its components has a sour
 before confirm-spec and when everything was read. It is returned by the single-diagnosis `GET` and by
 `confirm-spec`, not by the list. Show it next to the diagnosis; the diagnosis itself still runs.
 
+**`recommendations`** is the saved list of ranked fixes (rank 1 first, each in the
+`contracts/recommendation-list.schema.json` shape: `title`, `bottleneck`, `rationale`, `proposedChange`,
+`strategy`, `expectedGain`, `evidence`, ...). It is read only once the diagnosis is `COMPLETED`, and is `[]`
+before that or when none were saved. Saved data that fails the schema is a **500**. Returned by the
+single-diagnosis `GET`, not by the list.
+
 **`job`** is the diagnosis's latest background job, or `null` if it has none. `job.status` is a job
 state (`QUEUED`, `RUNNING`, `RETRYING`, `COMPLETED`, `FAILED`), separate from the diagnosis `status`.
 Show the diagnosis `status` as the main state and `job` as secondary progress ("Queued", "Retrying

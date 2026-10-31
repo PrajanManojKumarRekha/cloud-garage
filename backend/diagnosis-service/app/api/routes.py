@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from jsonschema import ValidationError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db, get_job_runner, get_project_service, get_session_factory
@@ -16,6 +17,7 @@ from app.api.raw_code import run_and_clean
 from app.api.repository_file_gatherer import gather_repository_files
 from app.jobs import JobRefused
 from app.storage.models import Diagnosis, DiagnosisJob
+from app.storage.recommendations import get_recommendations
 from app.storage.results import ResultStorageError, get_diagnosis_result
 from app.storage.summaries import MAX_PAGE_SIZE, list_diagnosis_summaries
 
@@ -137,14 +139,19 @@ async def get_diagnosis(
             Diagnosis.owner_id == UUID(owner_id),
         ).first()
         if diagnosis is None:
-            return None, None
+            return None, None, None
         latest_job = db.query(DiagnosisJob).filter(
             DiagnosisJob.diagnosis_id == diagnosis.id
         ).order_by(DiagnosisJob.queued_at.desc()).first()
-        return diagnosis, latest_job
+        # Only a finished run has saved recommendations; ownership was checked above.
+        stored = get_recommendations(db, diagnosis.id) if diagnosis.status == "COMPLETED" else None
+        return diagnosis, latest_job, stored
 
     try:
-        diagnosis, latest_job = await asyncio.to_thread(_get_diagnosis)
+        diagnosis, latest_job, stored_recommendations = await asyncio.to_thread(_get_diagnosis)
+    except ValidationError:
+        # Stored data disagrees with its own contract: a server problem, not a bad request.
+        raise HTTPException(status_code=500, detail="Stored recommendations could not be read")
     except (ValueError, TypeError):
         # Invalid UUID format
         raise HTTPException(status_code=404, detail="Diagnosis not found")
@@ -156,6 +163,8 @@ async def get_diagnosis(
     response.warnings = stored_warnings(diagnosis.analysis_context)
     if latest_job is not None:
         response.job = JobStatusResponse.model_validate(latest_job)
+    if stored_recommendations is not None:
+        response.recommendations = stored_recommendations["recommendations"]
     return response
 
 

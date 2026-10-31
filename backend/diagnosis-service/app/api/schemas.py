@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from app.spec.contracts import load_validator
 from app.spec.prompting import MAX_GOAL_CHARS
@@ -63,7 +63,8 @@ class DiagnosisResponse(BaseModel):
     """A single diagnosis with its current state and metadata.
 
     Exposes the diagnosis lifecycle plus a small `job` block with the latest job's status and error, and
-    `warnings`: plain sentences about repository files that could not be used (shown after confirm-spec).
+    `warnings`: plain sentences about repository files that could not be used (shown after confirm-spec), and
+    `recommendations`: the saved ranked fixes, in rank order, once the diagnosis is COMPLETED (empty before).
     Status values: SPEC_DRAFT, SPEC_LOCKED, RUNNING, COMPLETED, FAILED.
     """
     model_config = ConfigDict(from_attributes=True)
@@ -79,6 +80,9 @@ class DiagnosisResponse(BaseModel):
     updated_at: datetime
     job: JobStatusResponse | None = None
     warnings: list[str] = []
+    # The Diagnosis table has its own `recommendations` (raw rows), so this field is never read from it;
+    # the route fills it with the validated payloads. JSON still names it `recommendations`.
+    recommendations: list[dict] = Field(default_factory=list, validation_alias="saved_recommendations")
 
 
 class DiagnosisSummary(BaseModel):

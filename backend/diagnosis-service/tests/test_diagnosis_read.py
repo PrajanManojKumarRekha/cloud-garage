@@ -347,3 +347,91 @@ def test_get_diagnosis_without_stored_warnings_returns_an_empty_list(
     response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
 
     assert response.json()["warnings"] == []
+
+def test_get_completed_diagnosis_includes_its_ranked_recommendations(
+    client, app, monkeypatch, owner_id, project_id, diagnosis_id, sample_diagnosis
+):
+    from app.api import routes
+
+    sample_diagnosis.status = "COMPLETED"
+    stored = {"recommendations": [{"rank": 1, "title": "Cache the lookup"}, {"rank": 2, "title": "Batch the writes"}]}
+    reads = []
+    monkeypatch.setattr(routes, "get_recommendations", lambda db, diagnosis: reads.append(diagnosis) or stored)
+    wire(app, project_id, make_db(sample_diagnosis))
+
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
+
+    assert response.status_code == 200
+    assert response.json()["recommendations"] == stored["recommendations"]
+    assert reads == [UUID(diagnosis_id)]
+
+
+def test_unfinished_diagnosis_does_not_read_recommendations(
+    client, app, monkeypatch, owner_id, project_id, diagnosis_id, sample_diagnosis
+):
+    from app.api import routes
+
+    def unexpected(*_args):
+        raise AssertionError("recommendations are only read for a completed diagnosis")
+
+    monkeypatch.setattr(routes, "get_recommendations", unexpected)
+    wire(app, project_id, make_db(sample_diagnosis))
+
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
+
+    assert response.status_code == 200
+    assert response.json()["recommendations"] == []
+
+def test_completed_diagnosis_without_saved_recommendations_returns_an_empty_list(
+    client, app, monkeypatch, owner_id, project_id, diagnosis_id, sample_diagnosis
+):
+    from app.api import routes
+
+    sample_diagnosis.status = "COMPLETED"
+    monkeypatch.setattr(routes, "get_recommendations", lambda db, diagnosis: None)
+    wire(app, project_id, make_db(sample_diagnosis))
+
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
+
+    assert response.json()["recommendations"] == []
+
+def test_unreadable_stored_recommendations_are_a_server_error(
+    client, app, monkeypatch, owner_id, project_id, diagnosis_id, sample_diagnosis
+):
+    from jsonschema import ValidationError
+
+    from app.api import routes
+
+    def broken(*_args):
+        raise ValidationError("rank is missing")
+
+    sample_diagnosis.status = "COMPLETED"
+    monkeypatch.setattr(routes, "get_recommendations", broken)
+    wire(app, project_id, make_db(sample_diagnosis))
+
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Stored recommendations could not be read"
+
+
+def test_completed_diagnosis_with_linked_recommendation_rows_still_reads(
+    client, app, monkeypatch, owner_id, project_id, diagnosis_id, sample_diagnosis
+):
+    """The Diagnosis row's own `recommendations` relationship must not leak into the response."""
+    from app.api import routes
+    from app.storage.models import RecommendationRecord
+
+    sample_diagnosis.status = "COMPLETED"
+    payload = {"rank": 1, "title": "Cache the lookup", "bottleneck": {"type": "cpu", "componentId": "c1"}}
+    sample_diagnosis.recommendations = [
+        RecommendationRecord(diagnosis_id=UUID(diagnosis_id), rank=1, payload=payload, bottleneck_type="cpu")
+    ]
+    monkeypatch.setattr(routes, "get_recommendations", lambda db, diagnosis: {"recommendations": [payload]})
+    wire(app, project_id, make_db(sample_diagnosis))
+
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}", headers={"X-User-Id": owner_id})
+
+    assert response.status_code == 200
+    assert response.json()["recommendations"] == [payload]
+
