@@ -11,12 +11,18 @@ stop() removes exactly what start() made; a start that fails removes what it mad
 The user's code (seed, tests, service) runs with every Linux capability dropped, no privilege escalation, and
 CPU, memory and process limits. The results credential is passed only in the harness's environment.
 
+Measured containers (the service, its dependencies and the harness) get dedicated CPU cores (`cpu_sets`) rather
+than a CPU quota when the engine has enough cores: a quota pauses a container whenever it uses up its share of a
+100 ms period, which adds tens of milliseconds to the slowest requests and made identical code measure 30% apart.
+With pinned cores identical code measured within 7% (see the README). Cores 0-1 are left to the engine.
+
 Docker access is root-equivalent on the host: give this service the Docker socket only on a development machine.
 """
 
 import asyncio
 import json
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 
 import docker
@@ -52,6 +58,27 @@ PORT_CHECK = (
 _UNREACHABLE = (requests.exceptions.RequestException, DockerException)
 
 
+@dataclass(frozen=True)
+class CpuSets:
+    """Dedicated cores (Docker cpuset syntax, e.g. "3-4") for each measured role."""
+
+    app: str
+    harness: str
+    dependencies: str
+
+
+AUTO = "auto"  # pin when the engine has at least MIN_CPUS_TO_PIN cores, else use quotas
+PINNED = CpuSets(app="2", harness="3-4", dependencies="5")
+MIN_CPUS_TO_PIN = 6
+
+
+def _limits(base: dict, cpuset: str | None) -> dict:
+    """`base` with its CPU quota replaced by dedicated cores, when there are any."""
+    if not cpuset:
+        return base
+    return {**{key: value for key, value in base.items() if key != "nano_cpus"}, "cpuset_cpus": cpuset}
+
+
 def _clip(text: str) -> str:
     return " ".join(str(text).split())[:MAX_REASON_CHARS]
 
@@ -65,10 +92,21 @@ def _is_client_error(error: APIError) -> bool:
 class DockerBackend:
     """SandboxBackend on a Docker engine. The engine is found from the environment (DOCKER_HOST or the socket)."""
 
-    def __init__(self, harness_image: str, results_network: str | None = None, *, client=None) -> None:
+    def __init__(self, harness_image: str, results_network: str | None = None, *, client=None,
+                 cpu_sets: CpuSets | str | None = None) -> None:
         self.harness_image = harness_image
         self.results_network = results_network
         self._client = client
+        self.cpu_sets = cpu_sets
+
+    def _pinned(self, client) -> CpuSets | None:
+        if self.cpu_sets == AUTO:
+            cores = int(client.info().get("NCPU", 0))
+            self.cpu_sets = PINNED if cores >= MIN_CPUS_TO_PIN else None
+            if self.cpu_sets is None:
+                logger.warning("The Docker engine has %d cores; sandboxes use CPU quotas, which measure less evenly",
+                               cores)
+        return self.cpu_sets
 
     def _docker(self):
         if self._client is None:
@@ -124,10 +162,12 @@ class DockerBackend:
     def _start_inside(self, client, ref: str, spec: ExecutionSpec) -> None:
         target = spec.target
         env = dict(target.get("env", {}))
+        pinned = self._pinned(client)
         for dependency in target.get("dependencies", []):
             self._ensure_image(client, dependency["image"])
             self._container(client, ref, dependency["image"], f"{ref}-{dependency['name']}", dependency["name"],
-                            environment=dict(dependency.get("env", {})), **DEPENDENCY_LIMITS, **TRUSTED).start()
+                            environment=dict(dependency.get("env", {})),
+                            **_limits(DEPENDENCY_LIMITS, pinned and pinned.dependencies), **TRUSTED).start()
         for dependency in target.get("dependencies", []):
             if "port" in dependency and not self._port_opens(client, ref, dependency):
                 raise StartFailed(f"the dependency {dependency['name']} did not open port {dependency['port']} "
@@ -139,12 +179,12 @@ class DockerBackend:
         tests_exit = None
         if target.get("testCommand"):
             tests_exit = self._run_once(client, ref, spec.image, f"{ref}-tests", target["testCommand"], env)
-        self._container(client, ref, spec.image, f"{ref}-app", APP_ALIAS, environment=env, **APP_LIMITS,
-                        **USER_CODE).start()
+        self._container(client, ref, spec.image, f"{ref}-app", APP_ALIAS, environment=env,
+                        **_limits(APP_LIMITS, pinned and pinned.app), **USER_CODE).start()
         extra = {} if self.results_network else {"extra_hosts": {"host.docker.internal": "host-gateway"}}
         harness = self._container(client, ref, self.harness_image, f"{ref}-harness", "harness",
-                                  environment=self._harness_env(spec, tests_exit), **HARNESS_LIMITS, **TRUSTED,
-                                  **extra)
+                                  environment=self._harness_env(spec, tests_exit),
+                                  **_limits(HARNESS_LIMITS, pinned and pinned.harness), **TRUSTED, **extra)
         client.networks.get(self.results_network or "bridge").connect(harness)
         harness.start()
         logger.info("Sandbox %s started for %s", ref, spec.variant_id)

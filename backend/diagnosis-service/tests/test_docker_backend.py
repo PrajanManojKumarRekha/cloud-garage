@@ -9,7 +9,7 @@ import pytest
 import requests
 from docker.errors import APIError, BuildError, ImageNotFound, NotFound
 
-from app.sandbox.docker_backend import LABEL, DockerBackend
+from app.sandbox.docker_backend import AUTO, LABEL, CpuSets, DockerBackend
 from app.sandbox.errors import BackendUnavailable, BuildFailed, StartFailed
 from app.sandbox.runner import ExecutionSpec
 
@@ -69,12 +69,15 @@ class Network:
 
 
 class Client:
-    def __init__(self, exit_codes=None, missing_images=(), build_error=None, down=False, unpullable=()):
-        self.exit_codes, self.missing, self.build_error = exit_codes or {}, set(missing_images), build_error
+    def __init__(self, exit_codes=None, missing_images=(), build_error=None, down=False, unpullable=(), cpus=10):
+        self.exit_codes, self.missing, self.build_error, self.cpus = exit_codes or {}, set(missing_images), build_error, cpus
         self.down, self.unpullable = down, set(unpullable)
         self.events, self.containers_made, self.networks_made, self.built, self.pulled, self.removed_images = (
             [], {}, {}, [], [], [])
         self.containers, self.networks, self.images, self.api = self, _Networks(self), _Images(self), _Api()
+
+    def info(self):
+        return {"NCPU": self.cpus}
 
     # containers
     def create(self, image, **kwargs):
@@ -145,8 +148,8 @@ class _Api:
         return {"Aliases": aliases}
 
 
-def backend(client, results_network="garage_default") -> DockerBackend:
-    return DockerBackend("garage/sandbox-harness:dev", results_network, client=client)
+def backend(client, results_network="garage_default", cpu_sets=None) -> DockerBackend:
+    return DockerBackend("garage/sandbox-harness:dev", results_network, client=client, cpu_sets=cpu_sets)
 
 
 # --- build ---------------------------------------------------------------------------------------
@@ -341,3 +344,46 @@ async def test_removing_an_image_that_is_already_gone_is_fine():
     await docker.remove_image("x:1")
 
     assert client.removed_images == ["x:1"]
+
+
+# --- CPU pinning ---------------------------------------------------------------------------------
+
+
+def limits(client, role: str) -> dict:
+    made = client.containers_made[f"{REF}-{role}"].kwargs
+    return {key: made.get(key) for key in ("cpuset_cpus", "nano_cpus")}
+
+
+@pytest.mark.asyncio
+async def test_measured_containers_get_dedicated_cores_instead_of_a_cpu_quota():
+    client = Client()
+
+    await backend(client, cpu_sets=CpuSets(app="2", harness="3-4", dependencies="5")).start(spec())
+
+    assert limits(client, "app") == {"cpuset_cpus": "2", "nano_cpus": None}
+    assert limits(client, "harness") == {"cpuset_cpus": "3-4", "nano_cpus": None}
+    assert limits(client, "db") == {"cpuset_cpus": "5", "nano_cpus": None}
+    assert limits(client, "seed")["nano_cpus"] == 1_000_000_000  # not measured, so a quota is enough
+    assert limits(client, "app") | {"mem": client.containers_made[f"{REF}-app"].kwargs["mem_limit"]} == {
+        "cpuset_cpus": "2", "nano_cpus": None, "mem": "2g"}
+
+
+@pytest.mark.parametrize("cpus, expected", [(10, "2"), (6, "2"), (5, None)])
+@pytest.mark.asyncio
+async def test_auto_pins_cores_only_when_the_engine_has_enough(cpus, expected):
+    client = Client(cpus=cpus)
+
+    await backend(client, cpu_sets=AUTO).start(spec())
+
+    assert limits(client, "app")["cpuset_cpus"] == expected
+    assert (limits(client, "app")["nano_cpus"] is None) == (expected is not None)
+
+
+@pytest.mark.asyncio
+async def test_without_cpu_sets_every_container_gets_a_quota():
+    client = Client()
+
+    await backend(client).start(spec())
+
+    assert limits(client, "app") == {"cpuset_cpus": None, "nano_cpus": 1_000_000_000}
+    assert limits(client, "harness") == {"cpuset_cpus": None, "nano_cpus": 500_000_000}

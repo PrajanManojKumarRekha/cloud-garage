@@ -4,6 +4,7 @@ The fake backend plays the sandbox: on start it reports runs through the same st
 uses, with the token it was given, or it fails, stops silently or hangs, as each test asks.
 """
 
+import asyncio
 import io
 import tarfile
 from datetime import datetime, timedelta, timezone
@@ -82,11 +83,15 @@ class Backend:
         self.started: list[ExecutionSpec] = []
         self.stopped: list[str] = []
         self.removed: list[str] = []
+        self.active = self.most_active = 0
 
     def _for(self, image: str) -> str:
         return next(v for v in ("baseline", "sandboxA", "sandboxB", "solo") if f"-{v.lower()}:" in image)
 
     async def build(self, context_dir: Path, dockerfile: str, image: str) -> None:
+        self.active += 1
+        self.most_active = max(self.most_active, self.active)
+        await asyncio.sleep(0)  # let another measurement run here if nothing stops it
         variant = self._for(image)
         self.built.append((variant, {p.name: p.read_text() for p in context_dir.glob("*.py")}))
         if self.behaviour.get(variant) == "unavailable":
@@ -114,6 +119,7 @@ class Backend:
 
     async def remove_image(self, image: str) -> None:
         self.removed.append(image)
+        self.active -= 1
 
 
 @pytest.fixture
@@ -249,3 +255,28 @@ async def test_nothing_is_left_in_the_work_folder(setup):
     await measure(setup)
 
     assert list(workdir.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_two_diagnoses_never_measure_at_the_same_time(setup):
+    sessions, (diagnosis_id, project_id, owner_id), workdir = setup
+    with sessions.begin() as session:
+        other = Diagnosis(project_id=uuid4(), owner_id=uuid4(), request_payload={"goal": "faster"})
+        session.add(other)
+        session.flush()
+        save_locked_spec(session, other.id, LOCKED)
+        other_id = other.id
+    backend, clock = Backend(sessions), Clock()
+    runner = SandboxBenchmarkRunner(backend, Source(), sessions, "http://diagnosis:8080", workdir=workdir,
+                                    clock=clock, sleep=clock.sleep)
+    try:
+        await asyncio.gather(*(runner.measure(SandboxRequest(d, project_id, owner_id, LOCKED, VARIANTS, PATCHES, TARGET))
+                               for d in (diagnosis_id, other_id)))
+    finally:
+        with sessions.begin() as session:
+            session.execute(SandboxExecutionRecord.__table__.delete().where(SandboxExecutionRecord.diagnosis_id == other_id))
+            session.execute(LockedSpecRecord.__table__.delete().where(LockedSpecRecord.diagnosis_id == other_id))
+            session.execute(Diagnosis.__table__.delete().where(Diagnosis.id == other_id))
+
+    assert len(backend.started) == 8
+    assert backend.most_active == 1  # one variant built and measured at a time, across both diagnoses

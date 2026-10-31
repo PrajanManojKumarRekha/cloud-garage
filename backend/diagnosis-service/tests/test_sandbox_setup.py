@@ -30,6 +30,7 @@ def test_the_docker_backend_uses_the_defaults():
     assert isinstance(runner.source, ProjectServiceArchiveSource)
     assert runner.source.base_url == "http://project-service:8080"
     assert runner.workdir is None
+    assert runner.backend.cpu_sets == "auto"
 
 
 def test_every_setting_can_be_changed():
@@ -41,6 +42,17 @@ def test_every_setting_can_be_changed():
     assert (runner.backend.harness_image, runner.backend.results_network) == ("registry/harness:7", "garage-local")
     assert runner.results_base_url == "http://host.docker.internal:8000"
     assert runner.workdir == Path("/tmp/sandboxes")
+
+
+def test_core_pinning_can_be_turned_off():
+    runner = build_sandbox_runner(SESSIONS, {"DIAGNOSIS_SANDBOX_BACKEND": "docker", "DIAGNOSIS_SANDBOX_PIN_CPUS": "off"})
+
+    assert runner.backend.cpu_sets is None
+
+
+def test_an_unknown_pinning_choice_is_refused_by_name():
+    with pytest.raises(ValueError, match="DIAGNOSIS_SANDBOX_PIN_CPUS must be auto or off"):
+        build_sandbox_runner(SESSIONS, {"DIAGNOSIS_SANDBOX_BACKEND": "docker", "DIAGNOSIS_SANDBOX_PIN_CPUS": "always"})
 
 
 def test_an_unknown_backend_is_refused_by_name():

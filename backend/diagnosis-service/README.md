@@ -1016,6 +1016,7 @@ interfaces. Real benchmarking is off unless `DIAGNOSIS_SANDBOX_BACKEND` turns it
 | `DIAGNOSIS_SANDBOX_RESULTS_URL` | `http://diagnosis-service:8080` | this service as the sandboxes reach it |
 | `DIAGNOSIS_SANDBOX_RESULTS_NETWORK` | unset | the Docker network this service is on; unset when it runs outside Docker |
 | `DIAGNOSIS_SANDBOX_WORKDIR` | system temp folder | where repositories are unpacked |
+| `DIAGNOSIS_SANDBOX_PIN_CPUS` | `auto` | `auto`: dedicated cores when the engine has 6 or more; `off`: CPU quotas |
 
 **Docker backend (`app/sandbox/docker_backend.py`).** Each sandbox gets its own internal Docker network: the
 service, its dependencies and its seed and test commands reach each other by name (`app`, `db`, ...) but not the
@@ -1023,7 +1024,10 @@ internet, the host or the other Compose services. Order: dependencies (pulled if
 port for up to 60 s), the seed command, the test command (its exit code becomes `TESTS_EXIT_CODE`), the service,
 then the harness, which alone is also attached to `DIAGNOSIS_SANDBOX_RESULTS_NETWORK` (or to the default bridge
 with a route to the host) so it can report. The user's code runs with every Linux capability dropped,
-`no-new-privileges`, 1 CPU, 2 GB and 512 processes. A start that fails removes what it made; `stop` removes
+`no-new-privileges`, 1 CPU, 2 GB and 512 processes. With `DIAGNOSIS_SANDBOX_PIN_CPUS=auto` the measured
+containers get dedicated cores instead of a CPU quota (service core 2, harness cores 3-4, dependencies core 5;
+cores 0-1 stay with the engine), and only one variant is built and measured at a time on the machine, even
+across diagnoses (see "Measurement accuracy" below). A start that fails removes what it made; `stop` removes
 everything labelled `garage.sandbox=<ref>`. The results token is only in the harness's environment.
 
 **Repository source (`app/sandbox/project_source.py`).** Downloads
@@ -1048,6 +1052,34 @@ container (Docker Desktop's socket is root-owned). The base `compose.yml` is unc
 whole sandbox on a real engine (build, internal network, seed and test commands, real k6, a report with the
 bearer token, cleanup). It is marked `docker` and runs only with `SANDBOX_TEST_DOCKER=1` and the harness image
 built; verified on 2026-10-30 with Docker 29.7.2 (27 s).
+
+### Measurement accuracy (verified 2026-10-30, Docker Desktop with 10 cores)
+
+A CPU quota pauses a container whenever it has used its share of a 100 ms period. That adds tens of milliseconds
+to the slowest requests, in the service and in the load generator. With quotas (service 1 CPU, harness 0.5),
+five runs of the same no-index image measured p95 between 90 and 118 ms (about 30% apart), and in a whole
+diagnosis two variants with the same code as the baseline measured about 40% faster than it. With dedicated
+cores the same image measured 52.5 to 56.5 ms (within 7%), and the index fix showed its real size (p50 40 ms to
+2.8 ms).
+
+**End-to-end test** (`tests/test_real_benchmark_e2e.py`, docker and storage markers, about 3.5 minutes): a whole
+diagnosis of `samples/slow-orders-api` through the real HTTP API, job runner, PostgreSQL, Docker sandboxes and
+k6, with the harnesses reporting through the real internal endpoint. Only the model (scripted, including one real
+fix: an index on `orders.customer_id`) and Project Service (the sample's context and files) are fakes. It checks
+that every variant is scored with `source: "sandbox"`, that every correctness check passed, that the variant
+holding the index fix wins with p95 under half the baseline's, and, as a fairness check, that variants running
+the same code as the baseline measure within 25% of it. Latest run (p95 medians): baseline 113.5 ms, sandboxA
+98.8 ms, sandboxB 87.5 ms (both the baseline's code), solo 19.5 ms (the index fix, the winner).
+
+```sh
+docker build -f harness/Dockerfile -t garage/sandbox-harness:dev .
+SANDBOX_TEST_DOCKER=1 DIAGNOSIS_TEST_DATABASE_URL=... python -m pytest -m docker
+```
+
+**Known limit:** variants are measured one after another and the machine speeds up a little over a diagnosis
+(113.5, 98.8, then 87.5 ms for the same code, in measuring order). A large change like the index (5.8x) is
+measured correctly, but a change worth less than about 25% cannot be told apart from that drift yet.
+Interleaving the runs of all variants (run 1 of each, then run 2 of each, ...) would cancel it.
 
 ## Diagnosis jobs (SCRUM-88)
 
@@ -1520,6 +1552,9 @@ credentials, model not found, safety refusal).
 A diagnosis runs end to end through the endpoints under `/api/v1/projects/{projectId}/diagnoses`: create (drafts
 the spec), confirm-spec (reads the project context and runs the experiment), the single and history reads, and the
 result. Recommendations are grounded in the project's components, relationships and tables and cite the findings
-our own checks produced. Nothing benchmarks the variants yet, so every result is "not measured" (real sandboxes:
-SCRUM-103). The stateless `POST /scoring/score` (SCRUM-101) remains for scoring supplied runs; requesting `/`
-returns 404. The service runs in Docker Compose behind the gateway; it is not deployed to Azure yet.
+our own checks produced. With `DIAGNOSIS_SANDBOX_BACKEND=docker` and a `sandbox` target on the diagnosis, each
+recommendation becomes a code change and the variants are built and load-tested in Docker sandboxes (SCRUM-103);
+otherwise the result is "not measured". Downloading a project's repository needs Project Service's archive
+endpoint, which does not exist yet. The stateless `POST /scoring/score` (SCRUM-101) remains for scoring supplied
+runs; requesting `/` returns 404. The service runs in Docker Compose behind the gateway; it is not deployed to
+Azure yet, and Azure sandboxes are not built.

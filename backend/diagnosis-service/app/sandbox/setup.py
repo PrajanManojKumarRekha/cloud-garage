@@ -5,6 +5,7 @@ DIAGNOSIS_SANDBOX_HARNESS_IMAGE     the harness image (default garage/sandbox-ha
 DIAGNOSIS_SANDBOX_RESULTS_URL       this service as the sandboxes reach it (default http://diagnosis-service:8080)
 DIAGNOSIS_SANDBOX_RESULTS_NETWORK   the Docker network this service is on; unset when it runs outside Docker
 DIAGNOSIS_SANDBOX_WORKDIR           where repositories are unpacked (default: the system's temporary folder)
+DIAGNOSIS_SANDBOX_PIN_CPUS          auto (default: dedicated cores when the engine has 6 or more) or off
 Repositories come from Project Service (PROJECT_SERVICE_URI, INTERNAL_API_SECRET), like the file reads.
 """
 
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import sessionmaker
 
-from app.sandbox.docker_backend import DockerBackend
+from app.sandbox.docker_backend import AUTO, DockerBackend
 from app.sandbox.project_source import ProjectServiceArchiveSource
 from app.sandbox.runner import SandboxBenchmarkRunner
 
@@ -34,8 +35,12 @@ def build_sandbox_runner(sessions: sessionmaker, env: Mapping[str, str] = os.env
         return None
     if backend_name != "docker":
         raise ValueError("DIAGNOSIS_SANDBOX_BACKEND must be none or docker")
+    pin = (_setting(env, "DIAGNOSIS_SANDBOX_PIN_CPUS") or "auto").lower()
+    if pin not in ("auto", "off"):
+        raise ValueError("DIAGNOSIS_SANDBOX_PIN_CPUS must be auto or off")
     backend = DockerBackend(_setting(env, "DIAGNOSIS_SANDBOX_HARNESS_IMAGE") or DEFAULT_HARNESS_IMAGE,
-                            _setting(env, "DIAGNOSIS_SANDBOX_RESULTS_NETWORK"))
+                            _setting(env, "DIAGNOSIS_SANDBOX_RESULTS_NETWORK"),
+                            cpu_sets=AUTO if pin == "auto" else None)
     source = ProjectServiceArchiveSource(_setting(env, "PROJECT_SERVICE_URI") or DEFAULT_PROJECT_SERVICE_URI,
                                          _setting(env, "INTERNAL_API_SECRET"))
     workdir = _setting(env, "DIAGNOSIS_SANDBOX_WORKDIR")

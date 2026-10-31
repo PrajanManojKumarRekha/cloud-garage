@@ -1,8 +1,8 @@
 """Measure every variant for real: build the user's service with its code changes, run it, and collect the runs.
 
 For one diagnosis: download the repository at the target's ref, unpack it safely, make one patched copy per
-variant, then measure the variants one at a time, baseline first. One at a time is deliberate: on one machine,
-variants running together would compete for CPU and bias the comparison. For each variant: build its image,
+variant, then measure the variants one at a time, baseline first. One at a time is deliberate, and holds across diagnoses
+too: on one machine, variants running together would compete for CPU and bias the comparison. For each variant: build its image,
 create a sandbox execution (a database row with a token), start the sandbox, and wait until its harness reports
 through POST /internal/v1/sandbox-executions/{id}/results, the deadline passes, or the sandbox stops without
 reporting. The sandbox and the image are always removed afterwards.
@@ -137,6 +137,9 @@ class SandboxBenchmarkRunner:
         self.clock = clock
         self.sleep = sleep
         self.poll_seconds = poll_seconds
+        # One variant built and measured at a time on this machine, even across diagnoses: two at once would share
+        # the same cores and distort each other's numbers.
+        self._measuring = asyncio.Lock()
 
     async def measure(self, request: SandboxRequest) -> Measurement:
         try:
@@ -177,6 +180,10 @@ class SandboxBenchmarkRunner:
     async def _variant(self, request: SandboxRequest, space: Workspace) -> list[dict]:
         if space.status != READY:
             raise _Unrun("patchDidNotApply", space.detail or "the code changes did not apply")
+        async with self._measuring:
+            return await self._build_and_measure(request, space)
+
+    async def _build_and_measure(self, request: SandboxRequest, space: Workspace) -> list[dict]:
         target = request.target
         context = space.path / target.get("contextPath", ".")
         if not context.is_dir():
