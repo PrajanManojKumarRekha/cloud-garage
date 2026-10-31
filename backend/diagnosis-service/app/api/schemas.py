@@ -1,6 +1,6 @@
 """Request and response schemas for diagnosis API."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -62,7 +62,8 @@ class DiagnosisSummary(BaseModel):
 
     top_bottleneck_type (the rank 1 recommendation's bottleneck type) and finding_count (how many
     recommendations were saved) are null until the diagnosis has completed. job_status is the latest
-    job's status, or null if the diagnosis has no job.
+    job's status, or null if the diagnosis has no job. Timestamps are always UTC (serialized ending in Z),
+    whatever time zone the database session uses.
     """
     id: UUID
     project_id: UUID
@@ -74,6 +75,11 @@ class DiagnosisSummary(BaseModel):
     job_status: str | None
     top_bottleneck_type: str | None
     finding_count: int | None
+
+    @field_validator("created_at", "updated_at", "completed_at")
+    @classmethod
+    def in_utc(cls, v: datetime | None) -> datetime | None:
+        return v.astimezone(timezone.utc) if v is not None else None
 
 
 class DiagnosisPage(BaseModel):
