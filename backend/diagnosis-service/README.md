@@ -871,6 +871,25 @@ python -c "import json; d='tests/fixtures/scoring/'; print(json.dumps({'lockedSp
 - The endpoint returns the result without storing it; the diagnosis job below stores it with `complete_diagnosis`.
 - The endpoint has no authentication of its own; it relies on the gateway like the rest of the service.
 
+## Real benchmarking contracts (SCRUM-103)
+
+Real benchmarking builds the user's service once per variant, with that variant's recommendations applied as code,
+and load-tests it. These contracts describe the pieces; the code that uses them follows in later SCRUM-103 commits.
+
+- **`sandbox-target.schema.json`**: how to build, start and load-test the service, given by the user as
+  `request_payload.sandbox` on create (the model never invents it). Repository and optional `ref`, build context and
+  Dockerfile, port and health path, plain `env` settings (never secrets), optional `testCommand` and `seedCommand`
+  (argument lists, run without a shell), up to 3 dependency containers with a pinned tag or digest, and 1 to 20
+  weighted requests with the status each must return. Paths can never be absolute or go through `..`.
+  `POST .../diagnoses` refuses a bad one with **422**, one `request_payload.sandbox.<path>: <problem>` per problem,
+  before anything is saved. Without `sandbox` a diagnosis still ends "not measured".
+- **`recommendation-patch.schema.json`**: one recommendation's code change as up to 10 exact edits, either replace
+  (`search` text copied from a file, swapped for `replace`) or create (a new file's content). Exact text instead of
+  a unified diff, because models get diff line numbers and context wrong far more often than they quote text.
+- **`benchmark-result.schema.json`** and **`diagnosis-result.schema.json`**: `source` can now be `sandbox`
+  (measured). A `notBenchmarked` variant gives exactly one reason: `failedChecks` (failed the gate before running,
+  as before) or `notBenchmarkedReason`: `patchDidNotApply`, `buildFailed` or `sandboxFailed`.
+
 ## Diagnosis jobs (SCRUM-88)
 
 `app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. The model calls, the spec, the

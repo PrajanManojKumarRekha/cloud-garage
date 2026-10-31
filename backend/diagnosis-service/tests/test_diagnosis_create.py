@@ -186,3 +186,34 @@ def test_create_diagnosis_project_service_unavailable(client, wired, runner, own
     assert response.status_code == 503
     assert "Project Service unavailable" in response.json()["detail"]
     runner.enqueue.assert_not_called()
+
+
+SANDBOX = {
+    "repositoryId": "33333333-3333-4333-8333-333333333333", "port": 8000, "healthPath": "/health",
+    "requests": [{"method": "GET", "path": "/orders", "expectStatus": 200}],
+}
+
+
+def test_a_sandbox_target_is_kept_with_the_goal(client, wired, owner_id, project_id):
+    payload = {"goal": "Make my API faster", "sandbox": SANDBOX}
+
+    response = _post(client, project_id, payload, owner_id)
+
+    assert response.status_code == 201
+    assert response.json()["request_payload"] == payload
+
+
+@pytest.mark.parametrize("sandbox, field", [
+    ({**SANDBOX, "port": 0}, "sandbox.port"),
+    ({**SANDBOX, "requests": [{"method": "GET", "path": "orders", "expectStatus": 200}]}, "sandbox.requests[0].path"),
+    ({key: value for key, value in SANDBOX.items() if key != "healthPath"}, "sandbox"),
+    ("run it with docker", "sandbox"),
+], ids=["bad port", "bad request path", "missing health path", "not an object"])
+def test_an_unusable_sandbox_target_returns_422_and_creates_nothing(client, wired, db, runner, owner_id, project_id,
+                                                                    sandbox, field):
+    response = _post(client, project_id, {"goal": "Make my API faster", "sandbox": sandbox}, owner_id)
+
+    assert response.status_code == 422
+    assert f"request_payload.{field}" in str(response.json()["detail"])
+    db.add.assert_not_called()
+    runner.enqueue.assert_not_called()
