@@ -1,5 +1,6 @@
 """Job and diagnosis status rules: which state may follow which, attempt counting, retries, error categories."""
 
+from app.sandbox.errors import SandboxFailed, SandboxUnavailable
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -182,6 +183,8 @@ def problems():
     (BenchmarkStorageError("duplicate"), "storage_rejected", False),
     (ResultStorageError("bad"), "storage_rejected", False),
     (IntegrityError("INSERT", {}, Exception("dup")), "storage_rejected", False),
+    (SandboxUnavailable("the Docker engine is not running"), "sandbox_unavailable", True),
+    (SandboxFailed("the baseline could not be measured"), "sandbox_failed", False),
     (KeyError("boom"), "internal", False),
 ])
 def test_classify(error, code, retryable):

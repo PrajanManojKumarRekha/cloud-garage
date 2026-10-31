@@ -984,6 +984,31 @@ forwards `/api/v1/...`), so only containers on the service's network can reach i
 `fail_execution` (the runner gives up on one, for example the image did not build) and `expire_overdue` (close the
 diagnosis's executions past their deadline) settle the rest; neither touches an execution that already reported.
 
+### Measuring the variants (`app/sandbox/runner.py`, `app/jobs/pipeline.py`)
+
+When the job runner has a sandbox runner (`InProcessJobRunner(..., sandbox_runner=...)`) and the diagnosis was
+created with `request_payload.sandbox`, runExperiment measures for real; otherwise nothing changes and the result
+is "not measured".
+
+1. After the recommendations and the variant plan, `generate_patches` asks for each recommendation's code change.
+2. `SandboxBenchmarkRunner.measure` downloads the repository at the target's `ref` (through a `RepositorySource`),
+   unpacks it with `safe_extract`, and makes one patched copy per variant with `build_workspaces`.
+3. The variants are measured **one at a time, baseline first**: on one machine, variants running together would
+   compete for CPU and bias the comparison. For each: build its image in the target's `contextPath` with its
+   `dockerfile`, create a sandbox execution (deadline 300 s + runs x (duration + 15 s)), start the sandbox with
+   the workload (seeds from the spec's seed, duration, virtual users, metrics, gate) and its results URL and
+   token, then poll until the harness reports, the deadline passes (`TIMED_OUT`), or the sandbox stops without
+   reporting (`FAILED`). The sandbox and the image are always removed afterwards.
+4. A variant whose code changes did not apply, whose image did not build or whose sandbox failed is left unrun
+   with that reason (`patchDidNotApply`, `buildFailed`, `sandboxFailed`) and the others go on; scoring reports it
+   as `notBenchmarked` with the reason. If the baseline cannot be measured the job fails as `sandbox_failed`,
+   since there is nothing to compare with. If the backend or the repository source cannot be reached, the job
+   retries as `sandbox_unavailable`.
+5. The measured runs (`source: "sandbox"`) and the scored result are saved like any other.
+
+The backend (`SandboxBackend`: build, start, finished, stop, remove_image) and the repository source are
+interfaces, tested here with fakes; the Docker backend and the Project Service archive client come next.
+
 ## Diagnosis jobs (SCRUM-88)
 
 `app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. The model calls, the spec, the
@@ -1033,10 +1058,12 @@ index and foreign-key lists arrive empty until it stores them.
 
 1. `attempt_count` goes up each time an attempt starts; `started_at` is the first start only; `retry_limit`
    is the number of extra attempts (default 2, so 3 in total).
-2. Only an LLM outage (`llm_unavailable`) or a database connection error (`database_unavailable`) is retried,
-   after 30 s and then 120 s. Every other error fails the job at once with a short `error_code`:
-   `spec_failed`, `recommendations_failed`, `no_variant_plan`, `scoring_input_invalid`, `storage_rejected`,
-   `bad_context` or `internal`. `error_message` is our own sentence, never the error's text.
+2. Only an LLM outage (`llm_unavailable`), a database connection error (`database_unavailable`) or an
+   unreachable sandbox engine or repository source (`sandbox_unavailable`) is retried, after 30 s and then 120 s.
+   Every other error fails the job at once with a short `error_code`: `spec_failed`, `recommendations_failed`,
+   `no_variant_plan`, `sandbox_failed` (the repository could not be read, or the baseline could not be built,
+   started or measured), `scoring_input_invalid`, `storage_rejected`, `bad_context` or `internal`.
+   `error_message` is our own sentence, never the error's text.
 3. A failed job stays failed and fails the diagnosis, which is then final: to try again, create a new
    diagnosis. A job whose diagnosis can no longer run it fails as `internal` without changing the diagnosis.
 4. A worker claims a job with `SELECT ... FOR UPDATE SKIP LOCKED`, from `QUEUED`, or from `RETRYING` once
