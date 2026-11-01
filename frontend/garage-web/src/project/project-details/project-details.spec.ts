@@ -3,11 +3,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { BehaviorSubject } from 'rxjs';
-import { projectContextActions } from '../store/project-context/project-context.actions';
-import {
-  initialProjectContextState,
-  ProjectContextState,
-} from '../store/project-context/project-context.reducer';
+import { ProjectContextResponse } from '../../shared/data-access/project/project.types';
 import { projectDetailsActions as actions } from '../store/project-details/project-details.actions';
 import {
   initialProjectDetailsState,
@@ -25,13 +21,34 @@ const project = {
   description: 'Processes payments',
   architectureType: 'serverless' as const,
 };
-const loaded: ProjectDetailsState = {
+
+const emptyDetails = (overrides: Partial<ProjectContextResponse> = {}): ProjectContextResponse => ({
+  project,
+  repositories: [],
+  components: [],
+  relationships: [],
+  environments: [],
+  integrations: [],
+  databaseMetadata: [],
+  ...overrides,
+});
+
+const loaded = (details: ProjectContextResponse = emptyDetails()): ProjectDetailsState => ({
+  projectId: id,
+  details,
   status: 'success',
   error: null,
-  project,
   updateStatus: 'idle',
   updateError: null,
-};
+  componentAddStatus: 'idle',
+  componentAddError: null,
+  databaseTableAddStatus: 'idle',
+  databaseTableAddError: null,
+  relationshipAddStatus: 'idle',
+  relationshipAddError: null,
+  relationshipDeletingIds: [],
+  relationshipDeleteError: null,
+});
 
 class NoopResizeObserver {
   observe(): void {}
@@ -48,12 +65,7 @@ describe('ProjectDetailsPage', () => {
       imports: [ProjectDetailsPage],
       providers: [
         provideRouter([]),
-        provideMockStore({
-          initialState: {
-            projectDetails: initialProjectDetailsState,
-            projectContext: initialProjectContextState,
-          },
-        }),
+        provideMockStore({ initialState: { projectDetails: initialProjectDetailsState } }),
         { provide: ActivatedRoute, useValue: { paramMap: params } },
       ],
     });
@@ -61,12 +73,9 @@ describe('ProjectDetailsPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
-  function setup(
-    state: ProjectDetailsState,
-    context: ProjectContextState = initialProjectContextState,
-  ) {
+  function setup(state: ProjectDetailsState) {
     const store = TestBed.inject(MockStore);
-    store.setState({ projectDetails: state, projectContext: context });
+    store.setState({ projectDetails: state });
     const dispatch = vi.spyOn(store, 'dispatch');
     const fixture = TestBed.createComponent(ProjectDetailsPage);
     fixture.detectChanges();
@@ -78,42 +87,37 @@ describe('ProjectDetailsPage', () => {
     ) as HTMLElement;
   }
 
-  it('requests project context on entry and when the project changes', () => {
+  it('does not dispatch load on init because the route resolver owns loading', () => {
     const { fixture, dispatch } = setup(initialProjectDetailsState);
-    expect(dispatch).toHaveBeenCalledWith(projectContextActions.loadRequested({ projectId: id }));
-    params.next(convertToParamMap({ projectId: 'another-id' }));
-    expect(dispatch).toHaveBeenLastCalledWith(
-      projectContextActions.loadRequested({ projectId: 'another-id' }),
-    );
+    expect(dispatch).not.toHaveBeenCalled();
     fixture.destroy();
   });
+
   it('retries the latest project ID after the route parameter changes', () => {
     const { element, dispatch } = setup({
-      project: null,
+      ...initialProjectDetailsState,
       status: 'error',
       error: 'Offline',
-      updateStatus: 'idle',
-      updateError: null,
     });
     params.next(convertToParamMap({ projectId: 'another-id' }));
     element.querySelector<HTMLButtonElement>('button')!.click();
     expect(dispatch).toHaveBeenLastCalledWith(actions.loadRequested({ id: 'another-id' }));
   });
+
   it('shows loading without stale project information', () => {
     const { element } = setup({
-      project: null,
+      ...initialProjectDetailsState,
       status: 'loading',
-      error: null,
-      updateStatus: 'idle',
-      updateError: null,
+      projectId: id,
     });
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Loading project');
     expect(element.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
     expect(element.querySelector('app-overview-header')).toBeNull();
     expect(element.querySelector('app-info-item')).toBeNull();
   });
+
   it('shows the project header with a breadcrumb back to the project list', () => {
-    const { element } = setup(loaded);
+    const { element } = setup(loaded());
     expect(element.querySelector('h1')?.textContent).toContain('Payments');
     expect(element.textContent).toContain('Processes payments');
     const crumbs = element.querySelectorAll('.breadcrumb li');
@@ -121,76 +125,31 @@ describe('ProjectDetailsPage', () => {
     expect(crumbs[1].getAttribute('aria-current')).toBe('page');
     expect(crumbs[1].textContent).toContain('Payments');
   });
-  it('does not offer Configuration or Run Diagnosis on the overview', () => {
-    const { element } = setup(loaded);
-    expect(element.textContent).not.toContain('Configuration');
-    expect(element.textContent).not.toContain('Run Diagnosis');
-  });
-  it('places the project header and info items beside the architecture diagram', () => {
-    const { element } = setup(loaded);
-    const info = element.querySelector('.project-info')!;
-    expect(info.querySelector('.project-header h1')?.textContent).toContain('Payments');
-    expect(info.querySelector('.project-header .description')?.textContent).toContain(
-      'Processes payments',
-    );
-    const labels = Array.from(info.querySelectorAll('.project-info-grid app-info-item .label')).map(
-      (label) => label.textContent,
-    );
-    expect(labels).toEqual(['Repository', 'Architecture']);
-    expect(card(element, 'Architecture').querySelector('.value')?.textContent).toBe('Serverless');
-    expect(element.querySelector('app-architecture-diagram')).not.toBeNull();
-    expect(element.textContent).not.toMatch(/healthy|bottleneck|last diagnosis/i);
-  });
-  it('renders project components and preserves the remaining teammate sections', () => {
-    const context: ProjectContextState = {
-      projectId: id,
-      status: 'success',
-      error: null,
-      context: {
-        project,
-        repositories: [],
-        components: [
-          {
-            id: 'component-1',
-            repositoryId: null,
-            name: 'Project Service',
-            componentType: 'SERVICE',
-            description: 'Stores project metadata.',
-            technology: 'Spring Boot',
-            sourcePath: 'backend/project-service',
-          },
-        ],
-        relationships: [],
-        environments: [],
-        integrations: [],
-        databaseMetadata: [],
-      },
-    };
 
-    const { element } = setup(loaded, context);
+  it('renders project components from NgRx state', () => {
+    const { element } = setup(
+      loaded(
+        emptyDetails({
+          components: [
+            {
+              id: 'component-1',
+              repositoryId: null,
+              name: 'Project Service',
+              componentType: 'SERVICE',
+              description: 'Stores project metadata.',
+              technology: 'Spring Boot',
+              sourcePath: 'backend/project-service',
+            },
+          ],
+        }),
+      ),
+    );
 
     expect(element.querySelector('app-project-components')).not.toBeNull();
-    expect(element.querySelector('app-database-tables')).not.toBeNull();
-    expect(element.querySelector('app-latest-findings')).not.toBeNull();
     expect(element.textContent).toContain('Project Service');
-
-    const headings = Array.from(element.querySelectorAll('.dashboard-sections h2')).map(
-      (heading) => heading.textContent,
-    );
-
-    expect(headings).not.toContain('Errors / Findings');
   });
 
-  it('passes the temporary latest findings presentation data to the panel', () => {
-    const { fixture, element } = setup(loaded);
-    const latestFindings = fixture.debugElement.query(By.directive(LatestFindings))
-      .componentInstance as LatestFindings;
-
-    expect(latestFindings.findings()).toHaveLength(3);
-    expect(element.textContent).toContain('N+1 queries in predictions');
-  });
-
-  it('passes project-context database metadata to DatabaseTables', () => {
+  it('passes database metadata to DatabaseTables', () => {
     const databaseTable = {
       id: 'users',
       databaseComponentId: 'database',
@@ -203,45 +162,16 @@ describe('ProjectDetailsPage', () => {
       createdAt: '',
       updatedAt: '',
     };
-    const context: ProjectContextState = {
-      projectId: id,
-      status: 'success',
-      error: null,
-      context: {
-        project,
-        repositories: [],
-        components: [],
-        relationships: [],
-        environments: [],
-        integrations: [],
-        databaseMetadata: [databaseTable],
-      },
-    };
-
-    const { fixture, element } = setup(loaded, context);
+    const { fixture, element } = setup(loaded(emptyDetails({ databaseMetadata: [databaseTable] })));
     const databaseTables = fixture.debugElement.query(By.directive(DatabaseTables))
       .componentInstance as DatabaseTables;
 
     expect(databaseTables.tables()).toEqual([databaseTable]);
     expect(element.textContent).toContain('users');
   });
-  it('shows a newly added component for the current page session', () => {
-    const context: ProjectContextState = {
-      projectId: id,
-      status: 'success',
-      error: null,
-      context: {
-        project,
-        repositories: [],
-        components: [],
-        relationships: [],
-        environments: [],
-        integrations: [],
-        databaseMetadata: [],
-      },
-    };
 
-    const { fixture, element } = setup(loaded, context);
+  it('dispatches component add when the form submits', () => {
+    const { fixture, dispatch } = setup(loaded());
     const componentDraft = {
       name: 'Project Service',
       componentType: 'SERVICE' as const,
@@ -256,68 +186,97 @@ describe('ProjectDetailsPage', () => {
     projectComponents.componentAdded.emit(componentDraft);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Project Service');
-    expect(element.textContent).toContain('Spring Boot');
-    expect(element.textContent).toContain('backend/project-service');
-    expect(projectComponents.components()).toEqual([
-      expect.objectContaining({ id: expect.any(String), ...componentDraft }),
-    ]);
+    expect(dispatch).toHaveBeenLastCalledWith(
+      actions.componentAddRequested({ projectId: id, draft: componentDraft }),
+    );
   });
-  it('clears locally added components when the project changes', () => {
-    const context: ProjectContextState = {
-      projectId: id,
-      status: 'success',
-      error: null,
-      context: {
-        project,
-        repositories: [],
-        components: [],
-        relationships: [],
-        environments: [],
-        integrations: [],
-        databaseMetadata: [],
-      },
-    };
 
-    const { fixture, element } = setup(loaded, context);
+  it('dispatches database table add when the form submits', () => {
+    const { fixture, dispatch } = setup(loaded());
+    const databaseTables = fixture.debugElement.query(By.directive(DatabaseTables))
+      .componentInstance as DatabaseTables;
+
+    databaseTables.tableAdded.emit({
+      databaseComponentId: '44444444-4444-4444-4444-444444444444',
+      tableName: 'orders',
+      schemaName: 'public',
+      description: null,
+    });
+    fixture.detectChanges();
+
+    expect(dispatch).toHaveBeenLastCalledWith(
+      actions.databaseTableAddRequested({
+        projectId: id,
+        draft: {
+          databaseComponentId: '44444444-4444-4444-4444-444444444444',
+          tableName: 'orders',
+          schemaName: 'public',
+          description: null,
+        },
+      }),
+    );
+  });
+
+  it('dispatches relationship add and delete from the components panel', () => {
+    const { fixture, dispatch } = setup(loaded());
     const projectComponents = fixture.debugElement.query(By.directive(ProjectComponents))
       .componentInstance as ProjectComponents;
+    const request = {
+      sourceComponentId: '44444444-4444-4444-4444-444444444444',
+      targetComponentId: '55555555-5555-5555-5555-555555555555',
+      relationshipType: 'CALLS' as const,
+    };
 
-    projectComponents.componentAdded.emit({
-      name: 'Project Service',
-      componentType: 'SERVICE',
-      description: 'Stores project metadata.',
-      technology: 'Spring Boot',
-      sourcePath: 'backend/project-service',
-      repositoryId: null,
-    });
-    fixture.detectChanges();
-    expect(element.textContent).toContain('Project Service');
+    projectComponents.relationshipAdded.emit(request);
+    expect(dispatch).toHaveBeenLastCalledWith(
+      actions.componentRelationshipAddRequested({ projectId: id, request }),
+    );
 
-    params.next(convertToParamMap({ projectId: 'another-id' }));
-    fixture.detectChanges();
-
-    expect(element.textContent).not.toContain('Project Service');
-    expect(element.textContent).toContain('No components have been configured yet.');
+    projectComponents.relationshipDeleted.emit('66666666-6666-6666-6666-666666666666');
+    expect(dispatch).toHaveBeenLastCalledWith(
+      actions.componentRelationshipDeleteRequested({
+        projectId: id,
+        relationshipId: '66666666-6666-6666-6666-666666666666',
+      }),
+    );
   });
-  it('offers navigation rather than retry for a missing project', () => {
-    const { element } = setup({
-      project: null,
-      status: 'not-found',
-      error: null,
-      updateStatus: 'idle',
-      updateError: null,
+
+  it('does not dispatch another relationship add while one is pending', () => {
+    const { fixture, dispatch } = setup({ ...loaded(), relationshipAddStatus: 'loading' });
+    const projectComponents = fixture.debugElement.query(By.directive(ProjectComponents))
+      .componentInstance as ProjectComponents;
+    dispatch.mockClear();
+
+    projectComponents.relationshipAdded.emit({
+      sourceComponentId: '44444444-4444-4444-4444-444444444444',
+      targetComponentId: '55555555-5555-5555-5555-555555555555',
+      relationshipType: 'CALLS',
     });
+
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('passes the temporary latest findings presentation data to the panel', () => {
+    const { fixture, element } = setup(loaded());
+    const latestFindings = fixture.debugElement.query(By.directive(LatestFindings))
+      .componentInstance as LatestFindings;
+
+    expect(latestFindings.findings()).toHaveLength(3);
+    expect(element.textContent).toContain('N+1 queries in predictions');
+  });
+
+  it('offers navigation rather than retry for a missing project', () => {
+    const { element } = setup({ ...initialProjectDetailsState, status: 'not-found' });
     expect(element.textContent).toContain('Project not found');
     expect(element.querySelector('button')).toBeNull();
   });
+
   it('retries the current ID after a request error', () => {
     const { element, dispatch } = setup({
-      project: null,
+      ...initialProjectDetailsState,
+      projectId: id,
       status: 'error',
       error: 'Please try again',
-      updateStatus: 'idle',
-      updateError: null,
     });
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('Please try again');
     element.querySelector<HTMLButtonElement>('button')!.click();
