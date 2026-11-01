@@ -1,14 +1,14 @@
 <article class="finding-card" [class.expanded]="expanded()">
   <button class="finding-toggle" type="button" [attr.aria-expanded]="expanded()" (click)="toggle()">
-    <span class="finding-icon" aria-hidden="true">!</span>
+    <span class="finding-icon" aria-hidden="true">{{ finding().rank }}</span>
     <span class="finding-main">
       <span class="finding-title">{{ finding().title }}</span>
-      <span class="finding-description">{{ finding().description }}</span>
+      <span class="finding-description">{{ finding().rationale }}</span>
       <span class="finding-meta">
-        <span class="badge" [class]="severityClass()">{{ finding().severity }}</span>
-        <span>{{ finding().category }}</span>
+        <span class="badge">{{ finding().bottleneckLabel }}</span>
+        <span>{{ finding().strategy }}</span>
         <span>{{ finding().component }}</span>
-        <span>{{ finding().confidence }}% confidence</span>
+        <span>Est. {{ finding().estimatedGain }}</span>
         <span>{{ finding().createdAt | date: 'MMM d, h:mm a' }}</span>
       </span>
     </span>
@@ -19,15 +19,19 @@
     <div class="finding-details">
       <div>
         <h3>Evidence</h3>
-        <ul>
-          @for (item of finding().evidence; track item) {
-            <li>{{ item }}</li>
-          }
-        </ul>
+        @if (finding().evidence.length) {
+          <ul>
+            @for (item of finding().evidence; track $index) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        } @else {
+          <p>Model judgment — no supporting finding</p>
+        }
       </div>
       <div>
-        <h3>Recommendation</h3>
-        <p>{{ finding().recommendation }}</p>
+        <h3>Proposed change</h3>
+        <p>{{ finding().proposedChange }}</p>
       </div>
     </div>
   }

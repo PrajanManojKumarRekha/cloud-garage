@@ -4,24 +4,22 @@
       <p class="eyebrow">Diagnosis summary</p>
       <h2>Project health snapshot</h2>
     </div>
-    <span class="component-count">{{ summary().componentsAnalyzed }} components</span>
+    <span class="component-count">
+      {{ summary().componentCount }}
+      {{ summary().componentCount === 1 ? 'component' : 'components' }}
+    </span>
   </div>
   <div class="summary-total">
-    <strong>{{ summary().totalFindings }}</strong>
-    <span>total findings</span>
+    <strong>{{ summary().totalRecommendations }}</strong>
+    <span>recommendations</span>
   </div>
-  <div class="severity-grid">
-    <span
-      ><b class="critical">{{ summary().severity.critical }}</b> Critical</span
-    >
-    <span
-      ><b class="high">{{ summary().severity.high }}</b> High</span
-    >
-    <span
-      ><b class="medium">{{ summary().severity.medium }}</b> Medium</span
-    >
-    <span
-      ><b class="low">{{ summary().severity.low }}</b> Low</span
-    >
-  </div>
+  @if (summary().bottlenecks.length) {
+    <div class="bottleneck-grid">
+      @for (bottleneck of summary().bottlenecks; track bottleneck.type) {
+        <span
+          ><b>{{ bottleneck.count }}</b> {{ bottleneck.label }}</span
+        >
+      }
+    </div>
+  }
 </article>

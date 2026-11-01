@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { Store } from '@ngrx/store';
 import {
   catchError,
   distinctUntilChanged,
@@ -19,23 +20,21 @@ import {
   exhaustMap,
   finalize,
   map,
+  of,
   Subject,
   switchMap,
   takeWhile,
+  tap,
   timer,
 } from 'rxjs';
 
 import {
-  DIAGNOSIS_DASHBOARD_FIXTURE,
-  DIAGNOSIS_ANALYZED_COMPONENTS_FIXTURE,
-  DIAGNOSIS_FINDINGS_FIXTURE,
-  DIAGNOSIS_RECENT_RUNS_FIXTURE,
-} from './diagnosis-dashboard.fixture';
-import { DiagnosisFindingViewModel } from './diagnosis-dashboard.types';
-import {
-  DiagnosisSeverityFilter,
-  DiagnosisSeverityFilters,
-} from './components/diagnosis-severity-filters/diagnosis-severity-filters';
+  toDashboardComponents,
+  toDashboardSummary,
+  toRecentRuns,
+  toRecommendations,
+} from './diagnosis-dashboard.mapper';
+import { DiagnosisBottleneckFilters } from './components/diagnosis-bottleneck-filters/diagnosis-bottleneck-filters';
 import { DiagnosisFindingsList } from './components/diagnosis-findings-list/diagnosis-findings-list';
 import {
   DiagnosisToolbar,
@@ -46,12 +45,16 @@ import { DiagnosisLatestSummary } from './components/diagnosis-latest-summary/di
 import { DiagnosisSummary } from './components/diagnosis-summary/diagnosis-summary';
 import { DiagnosisRecentRuns } from './components/diagnosis-recent-runs/diagnosis-recent-runs';
 import { DiagnosisComponentsAnalyzed } from './components/diagnosis-components-analyzed/diagnosis-components-analyzed';
+import { ErrorPanel } from '../../shared/components/ui/error-panel/error-panel';
+import { projectContextActions } from '../../project/store/project-context/project-context.actions';
+import { selectProjectComponents } from '../../project/store/project-context/project-context.selectors';
 import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
 import { toUserMessage } from '../../core/http/api-error-message';
 import {
   DiagnosisDetail,
   DiagnosisRecommendation,
   DiagnosisResult,
+  DiagnosisSummary as DiagnosisRun,
   DiagnosisVariantResult,
   DiagnosisJobStatus,
   DiagnosisStatus,
@@ -59,6 +62,12 @@ import {
 
 const TERMINAL_STATUSES: DiagnosisStatus[] = ['COMPLETED', 'FAILED'];
 const POLL_INTERVAL_MS = 2000;
+const RECENT_RUN_COUNT = 5;
+
+interface LatestCompletedDiagnosis {
+  run: DiagnosisRun;
+  detail: DiagnosisDetail;
+}
 
 interface DraftPayloadField {
   label: string;
@@ -77,11 +86,12 @@ interface VariantMetricView {
     DiagnosisToolbar,
     DiagnosisLatestSummary,
     DiagnosisSummary,
-    DiagnosisSeverityFilters,
+    DiagnosisBottleneckFilters,
     DiagnosisFindingsList,
     DiagnosisRecentRuns,
     DiagnosisComponentsAnalyzed,
     DiagnosisWarnings,
+    ErrorPanel,
   ],
   templateUrl: './predeployment-diagnoses.html',
   styleUrl: './predeployment-diagnoses.scss',
@@ -89,15 +99,15 @@ interface VariantMetricView {
 export class PredeploymentDiagnosesPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly store = inject(Store);
   private readonly diagnosisService = inject(DiagnosisService);
   private readonly diagnosisDialog = viewChild<ElementRef<HTMLDialogElement>>('diagnosisDialog');
+  private readonly projectComponents = this.store.selectSignal(selectProjectComponents);
 
   readonly maxGoalLength = 2000;
-  readonly dashboard = DIAGNOSIS_DASHBOARD_FIXTURE;
   readonly search = signal('');
-  readonly severity = signal('');
   readonly component = signal('');
-  readonly sort = signal('latest');
+  readonly sort = signal('rank');
   readonly projectId = signal('');
   readonly dialogOpen = signal(false);
   readonly goal = signal('');
@@ -117,35 +127,53 @@ export class PredeploymentDiagnosesPage implements OnInit {
   readonly goalValid = computed(
     () => this.goal().trim().length > 0 && this.goal().length <= this.maxGoalLength,
   );
-  readonly selectedSeverity = signal<DiagnosisSeverityFilter>('ALL');
-  readonly findings = DIAGNOSIS_FINDINGS_FIXTURE;
-  readonly recentRuns = DIAGNOSIS_RECENT_RUNS_FIXTURE;
-  readonly analyzedComponents = DIAGNOSIS_ANALYZED_COMPONENTS_FIXTURE;
-  readonly severityCounts = computed(() => ({
-    ALL: this.findings.length,
-    CRITICAL: this.countBySeverity('CRITICAL'),
-    HIGH: this.countBySeverity('HIGH'),
-    MEDIUM: this.countBySeverity('MEDIUM'),
-    LOW: this.countBySeverity('LOW'),
-  }));
+  readonly dashboardStatus = signal<'loading' | 'ready' | 'error'>('loading');
+  readonly dashboardError = signal<string | null>(null);
+  readonly recentRuns = signal<DiagnosisRun[]>([]);
+  readonly latestCompleted = signal<LatestCompletedDiagnosis | null>(null);
+  readonly selectedBottleneck = signal('');
+  readonly findings = computed(() => {
+    const latest = this.latestCompleted();
+    return latest ? toRecommendations(latest.run, latest.detail, this.projectComponents()) : [];
+  });
+  readonly dashboard = computed(() => {
+    const latest = this.latestCompleted();
+    return latest
+      ? toDashboardSummary(latest.run, this.findings(), this.projectComponents().length)
+      : null;
+  });
+  readonly recentRunViews = computed(() => toRecentRuns(this.recentRuns()));
+  readonly analyzedComponents = computed(() =>
+    toDashboardComponents(this.projectComponents(), this.findings()),
+  );
   readonly filteredFindings = computed(() => {
-    const severity = this.selectedSeverity();
-    const search = this.search().trim().toLowerCase();
+    const bottleneck = this.selectedBottleneck();
     const component = this.component();
+    const search = this.search().trim().toLowerCase();
 
-    return this.findings.filter((finding) => {
-      const matchesSeverity = severity === 'ALL' || finding.severity === severity;
-      const matchesComponent = !component || finding.component === this.componentLabel(component);
+    const matching = this.findings().filter((finding) => {
+      const matchesBottleneck = !bottleneck || finding.bottleneckType === bottleneck;
+      const matchesComponent = !component || finding.componentId === component;
       const matchesSearch =
         !search ||
-        [finding.title, finding.description, finding.category, finding.component]
+        [
+          finding.title,
+          finding.rationale,
+          finding.strategy,
+          finding.bottleneckLabel,
+          finding.component,
+        ]
           .join(' ')
           .toLowerCase()
           .includes(search);
-      return matchesSeverity && matchesComponent && matchesSearch;
+      return matchesBottleneck && matchesComponent && matchesSearch;
     });
+    return this.sort() === 'gain'
+      ? [...matching].sort((a, b) => b.estimatedGainPercent - a.estimatedGainPercent)
+      : matching;
   });
   private readonly selectedDiagnosisIds = new Subject<string | null>();
+  private readonly dashboardRequests = new Subject<string>();
   private readonly resultRequests = new Set<string>();
 
   constructor() {
@@ -162,6 +190,13 @@ export class PredeploymentDiagnosesPage implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((diagnosis) => this.updateSelectedDiagnosis(diagnosis));
+
+    this.dashboardRequests
+      .pipe(
+        switchMap((projectId) => this.loadDashboard(projectId)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
   }
 
   ngOnInit(): void {
@@ -177,8 +212,13 @@ export class PredeploymentDiagnosesPage implements OnInit {
         if (previousProjectId && previousProjectId !== projectId) {
           this.clearSelectedDiagnosis();
         }
+        if (projectId) {
+          this.store.dispatch(projectContextActions.loadRequested({ projectId }));
+          this.dashboardRequests.next(projectId);
+        }
       });
-    // History links here with ?diagnosis=<id> to reopen a past run.
+    // History and Recent runs link here with ?diagnosis=<id> to reopen a past run;
+    // going back to the bare address returns to the dashboard.
     this.route.queryParamMap
       .pipe(
         map((params) => params.get('diagnosis')),
@@ -186,7 +226,12 @@ export class PredeploymentDiagnosesPage implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((diagnosisId) => {
-        if (diagnosisId) this.openDiagnosis(diagnosisId);
+        if (diagnosisId) {
+          this.openDiagnosis(diagnosisId);
+        } else if (this.selectedDiagnosis()) {
+          this.clearSelectedDiagnosis();
+          this.reloadDashboard();
+        }
       });
   }
 
@@ -247,8 +292,12 @@ export class PredeploymentDiagnosesPage implements OnInit {
       });
   }
 
-  setSeverityFilter(severity: DiagnosisSeverityFilter): void {
-    this.selectedSeverity.set(severity);
+  setBottleneckFilter(type: string): void {
+    this.selectedBottleneck.set(type);
+  }
+
+  reloadDashboard(): void {
+    if (this.projectId()) this.dashboardRequests.next(this.projectId());
   }
 
   confirmDiagnosisSpec(): void {
@@ -377,16 +426,32 @@ export class PredeploymentDiagnosesPage implements OnInit {
       : [{ label: 'Draft data', value: this.formatDraftPayload(payload) }];
   }
 
-  private countBySeverity(severity: DiagnosisFindingViewModel['severity']): number {
-    return this.findings.filter((finding) => finding.severity === severity).length;
-  }
-
-  private componentLabel(value: string): string {
-    return value === 'project-service'
-      ? 'Project Service'
-      : value === 'web-client'
-        ? 'Web Client'
-        : 'Database';
+  // The latest runs for Recent runs, plus the saved recommendations of the newest completed one.
+  private loadDashboard(projectId: string) {
+    this.dashboardStatus.set('loading');
+    this.dashboardError.set(null);
+    return this.diagnosisService.listProjectDiagnoses(projectId).pipe(
+      switchMap(({ content }) => {
+        this.recentRuns.set(content.slice(0, RECENT_RUN_COUNT));
+        const latest = content.find((run) => run.status === 'COMPLETED');
+        return latest
+          ? this.diagnosisService
+              .getProjectDiagnosis(projectId, latest.id)
+              .pipe(map((detail) => ({ run: latest, detail })))
+          : of(null);
+      }),
+      tap((latest) => {
+        this.latestCompleted.set(latest);
+        this.dashboardStatus.set('ready');
+      }),
+      catchError((error: unknown) => {
+        this.dashboardError.set(
+          diagnosisErrorMessage(error, 'Unable to load this project’s diagnoses.'),
+        );
+        this.dashboardStatus.set('error');
+        return EMPTY;
+      }),
+    );
   }
 
   private createErrorMessage(error: unknown): string {

@@ -204,26 +204,57 @@
   </main>
 } @else {
   <main class="diagnosis-dashboard">
-    <app-diagnosis-toolbar (changed)="updateToolbar($event)" />
+    @switch (dashboardStatus()) {
+      @case ('loading') {
+        <section class="diagnosis-state" aria-live="polite" aria-busy="true">
+          <h2>Loading diagnoses…</h2>
+        </section>
+      }
+      @case ('error') {
+        <app-error-panel
+          [message]="dashboardError() ?? 'Something went wrong.'"
+          (retried)="reloadDashboard()"
+        />
+      }
+      @default {
+        @if (dashboard(); as summary) {
+          <app-diagnosis-toolbar
+            [components]="analyzedComponents()"
+            (changed)="updateToolbar($event)"
+          />
 
-    <section class="summary-grid" aria-label="Diagnosis summary">
-      <app-diagnosis-latest-summary [run]="dashboard.latestRun" />
-      <app-diagnosis-summary [summary]="dashboard" />
-    </section>
+          <section class="summary-grid" aria-label="Diagnosis summary">
+            <app-diagnosis-latest-summary [run]="summary.latestRun" />
+            <app-diagnosis-summary [summary]="summary" />
+          </section>
 
-    <app-diagnosis-severity-filters
-      [counts]="severityCounts()"
-      [selected]="selectedSeverity()"
-      (selectedChange)="setSeverityFilter($event)"
-    />
+          <app-diagnosis-bottleneck-filters
+            [bottlenecks]="summary.bottlenecks"
+            [total]="summary.totalRecommendations"
+            [selected]="selectedBottleneck()"
+            (selectedChange)="setBottleneckFilter($event)"
+          />
+        }
 
-    <section class="diagnosis-content-grid">
-      <app-diagnosis-findings-list [findings]="filteredFindings()" />
-      <aside class="diagnosis-side-column" aria-label="Diagnosis context">
-        <app-diagnosis-recent-runs [runs]="recentRuns" />
-        <app-diagnosis-components-analyzed [components]="analyzedComponents" />
-      </aside>
-    </section>
+        <section class="diagnosis-content-grid">
+          @if (dashboard()) {
+            <app-diagnosis-findings-list [findings]="filteredFindings()" />
+          } @else {
+            <section class="diagnosis-state" aria-labelledby="no-diagnosis-heading">
+              <h2 id="no-diagnosis-heading">No completed diagnosis yet</h2>
+              <p>
+                Run a diagnosis to see its recommendations here. Runs still in progress are listed
+                under Recent runs.
+              </p>
+            </section>
+          }
+          <aside class="diagnosis-side-column" aria-label="Diagnosis context">
+            <app-diagnosis-recent-runs [runs]="recentRunViews()" [projectId]="projectId()" />
+            <app-diagnosis-components-analyzed [components]="analyzedComponents()" />
+          </aside>
+        </section>
+      }
+    }
   </main>
 }
 

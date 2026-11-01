@@ -1,4 +1,6 @@
-import { Component, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
+
+import { DashboardComponent } from '../../diagnosis-dashboard.types';
 
 export interface DiagnosisToolbarChange {
   key: keyof DiagnosisToolbarChangeValues;
@@ -7,7 +9,6 @@ export interface DiagnosisToolbarChange {
 
 export interface DiagnosisToolbarChangeValues {
   search: string;
-  severity: string;
   component: string;
   sort: string;
 }
@@ -18,6 +19,7 @@ export interface DiagnosisToolbarChangeValues {
   styleUrl: './diagnosis-toolbar.scss',
 })
 export class DiagnosisToolbar {
+  readonly components = input<readonly DashboardComponent[]>([]);
   readonly changed = output<DiagnosisToolbarChange>();
 
   emitChange(event: Event, key: keyof DiagnosisToolbarChangeValues): void {
