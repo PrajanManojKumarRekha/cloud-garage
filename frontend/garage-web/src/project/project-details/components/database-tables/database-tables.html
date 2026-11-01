@@ -15,6 +15,9 @@
       </div>
     </div>
     <button class="view-all" type="button">View all</button>
+    @if (!addingTable()) {
+      <button class="add-button" type="button" (click)="showAddForm()">Add table</button>
+    }
   </div>
 
   <div class="panel-body">
@@ -68,3 +71,32 @@
     </div>
   </div>
 </section>
+
+@if (addingTable()) {
+  <dialog
+    #tableDialog
+    class="table-dialog"
+    aria-labelledby="table-dialog-heading"
+    (cancel)="cancelAdd()"
+    (close)="cancelAdd()"
+  >
+    <div class="dialog-header">
+      <h2 id="table-dialog-heading">Add database table</h2>
+      <button class="dialog-close" type="button" aria-label="Close dialog" (click)="cancelAdd()">
+        <span class="dialog-close-icon">×</span>
+      </button>
+    </div>
+    @if (databaseComponents().length === 0) {
+      <p class="empty-state">Add a database component before creating tables.</p>
+    } @else {
+      <app-database-table-form
+        [databaseComponents]="databaseComponents()"
+        [showCancel]="true"
+        [saving]="saving()"
+        [errorMessage]="saveError()"
+        (submitted)="addTable($event)"
+        (cancelRequested)="cancelAdd()"
+      />
+    }
+  </dialog>
+}
