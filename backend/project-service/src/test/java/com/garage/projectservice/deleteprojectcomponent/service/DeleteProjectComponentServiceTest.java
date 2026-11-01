@@ -2,6 +2,7 @@ package com.garage.projectservice.deleteprojectcomponent.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -51,6 +53,25 @@ class DeleteProjectComponentServiceTest {
   }
 
   @Test
+  void removesRelationshipsWhereComponentIsSourceOrTargetBeforeDeletingIt() {
+    givenOwnedProject();
+    ProjectComponent component = component();
+    when(componentRepository.findByComponentIdAndProjectId(COMPONENT_ID, PROJECT_ID))
+        .thenReturn(Optional.of(component));
+    givenNoReferences();
+    when(relationshipRepository.deleteAllByProjectIdAndComponentId(PROJECT_ID, COMPONENT_ID))
+        .thenReturn(2);
+
+    service().delete(PROJECT_ID, COMPONENT_ID, OWNER_ID);
+
+    InOrder order = inOrder(relationshipRepository, componentRepository);
+    order
+        .verify(relationshipRepository)
+        .deleteAllByProjectIdAndComponentId(PROJECT_ID, COMPONENT_ID);
+    order.verify(componentRepository).delete(component);
+  }
+
+  @Test
   void ownershipFailureShortCircuitsComponentAndReferenceLookups() {
     when(getProjectRepository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(PROJECT_ID, OWNER_ID))
         .thenReturn(Optional.empty());
@@ -59,8 +80,7 @@ class DeleteProjectComponentServiceTest {
         .isInstanceOf(ProjectNotFoundException.class);
 
     verify(componentRepository, never()).findByComponentIdAndProjectId(any(), any());
-    verify(relationshipRepository, never()).existsByProjectIdAndSourceComponentId(any(), any());
-    verify(relationshipRepository, never()).existsByProjectIdAndTargetComponentId(any(), any());
+    verify(relationshipRepository, never()).deleteAllByProjectIdAndComponentId(any(), any());
     verify(databaseTableRepository, never()).existsByDatabaseComponentId(any());
     verify(componentEnvironmentRepository, never()).existsByComponentId(any());
     verify(componentRepository, never()).delete(any(ProjectComponent.class));
@@ -75,64 +95,35 @@ class DeleteProjectComponentServiceTest {
     assertThatThrownBy(() -> service().delete(PROJECT_ID, COMPONENT_ID, OWNER_ID))
         .isInstanceOf(ComponentNotFoundException.class);
 
-    verify(relationshipRepository, never()).existsByProjectIdAndSourceComponentId(any(), any());
-    verify(relationshipRepository, never()).existsByProjectIdAndTargetComponentId(any(), any());
+    verify(relationshipRepository, never()).deleteAllByProjectIdAndComponentId(any(), any());
     verify(databaseTableRepository, never()).existsByDatabaseComponentId(any());
     verify(componentEnvironmentRepository, never()).existsByComponentId(any());
-    verify(componentRepository, never()).delete(any(ProjectComponent.class));
-  }
-
-  @Test
-  void referencedRelationshipReturnsConflictWithoutDeleting() {
-    givenOwnedComponent();
-    when(relationshipRepository.existsByProjectIdAndSourceComponentId(PROJECT_ID, COMPONENT_ID))
-        .thenReturn(true);
-
-    assertThatThrownBy(() -> service().delete(PROJECT_ID, COMPONENT_ID, OWNER_ID))
-        .isInstanceOf(ComponentInUseException.class);
-
-    verify(databaseTableRepository, never()).existsByDatabaseComponentId(any());
-    verify(componentRepository, never()).delete(any(ProjectComponent.class));
-  }
-
-  @Test
-  void componentUsedAsRelationshipTargetReturnsConflictWithoutDeleting() {
-    givenOwnedComponent();
-    when(relationshipRepository.existsByProjectIdAndSourceComponentId(PROJECT_ID, COMPONENT_ID))
-        .thenReturn(false);
-    when(relationshipRepository.existsByProjectIdAndTargetComponentId(PROJECT_ID, COMPONENT_ID))
-        .thenReturn(true);
-
-    assertThatThrownBy(() -> service().delete(PROJECT_ID, COMPONENT_ID, OWNER_ID))
-        .isInstanceOf(ComponentInUseException.class);
-
-    verify(databaseTableRepository, never()).existsByDatabaseComponentId(any());
     verify(componentRepository, never()).delete(any(ProjectComponent.class));
   }
 
   @Test
   void referencedDatabaseMetadataReturnsConflictWithoutDeleting() {
     givenOwnedComponent();
-    givenNoRelationships();
     when(databaseTableRepository.existsByDatabaseComponentId(COMPONENT_ID)).thenReturn(true);
 
     assertThatThrownBy(() -> service().delete(PROJECT_ID, COMPONENT_ID, OWNER_ID))
         .isInstanceOf(ComponentInUseException.class);
 
     verify(componentEnvironmentRepository, never()).existsByComponentId(any());
+    verify(relationshipRepository, never()).deleteAllByProjectIdAndComponentId(any(), any());
     verify(componentRepository, never()).delete(any(ProjectComponent.class));
   }
 
   @Test
   void referencedEnvironmentAssignmentReturnsConflictWithoutDeleting() {
     givenOwnedComponent();
-    givenNoRelationships();
     when(databaseTableRepository.existsByDatabaseComponentId(COMPONENT_ID)).thenReturn(false);
     when(componentEnvironmentRepository.existsByComponentId(COMPONENT_ID)).thenReturn(true);
 
     assertThatThrownBy(() -> service().delete(PROJECT_ID, COMPONENT_ID, OWNER_ID))
         .isInstanceOf(ComponentInUseException.class);
 
+    verify(relationshipRepository, never()).deleteAllByProjectIdAndComponentId(any(), any());
     verify(componentRepository, never()).delete(any(ProjectComponent.class));
   }
 
@@ -158,16 +149,8 @@ class DeleteProjectComponentServiceTest {
   }
 
   private void givenNoReferences() {
-    givenNoRelationships();
     when(databaseTableRepository.existsByDatabaseComponentId(COMPONENT_ID)).thenReturn(false);
     when(componentEnvironmentRepository.existsByComponentId(COMPONENT_ID)).thenReturn(false);
-  }
-
-  private void givenNoRelationships() {
-    when(relationshipRepository.existsByProjectIdAndSourceComponentId(PROJECT_ID, COMPONENT_ID))
-        .thenReturn(false);
-    when(relationshipRepository.existsByProjectIdAndTargetComponentId(PROJECT_ID, COMPONENT_ID))
-        .thenReturn(false);
   }
 
   private ProjectComponent component() {
