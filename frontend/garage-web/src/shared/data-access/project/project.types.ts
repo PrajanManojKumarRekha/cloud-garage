@@ -41,7 +41,14 @@ export const COMPONENT_TYPES = [
 
 export type ComponentType = (typeof COMPONENT_TYPES)[number];
 
-export const RELATIONSHIP_TYPES = ['http', 'grpc', 'depends_on', 'publishes_to', 'other'] as const;
+export const RELATIONSHIP_TYPES = [
+  'CALLS',
+  'DEPENDS_ON',
+  'READS_FROM',
+  'WRITES_TO',
+  'PUBLISHES_TO',
+  'SUBSCRIBES_TO',
+] as const;
 
 export type RelationshipType = (typeof RELATIONSHIP_TYPES)[number];
 
@@ -67,14 +74,46 @@ export interface ProjectComponentDto {
   id: string;
   repositoryId: string | null;
   name: string;
-  componentType: ComponentType;
+  componentType: ComponentType | string;
   description: string | null;
   technology: string | null;
   sourcePath: string | null;
 }
 
+/** POST /api/v1/projects/{projectId}/components */
+export type CreateProjectComponentApiType =
+  | 'service'
+  | 'frontend'
+  | 'gateway'
+  | 'worker'
+  | 'database'
+  | 'other';
+
+export interface CreateProjectComponentRequest {
+  repositoryId: string | null;
+  name: string;
+  componentType: CreateProjectComponentApiType;
+  description: string | null;
+  technology: string | null;
+  sourcePath: string | null;
+}
+
+/** POST /api/v1/projects/{projectId}/components/{componentId}/database-tables */
+export interface CreateDatabaseTableRequest {
+  tableName: string;
+  schemaName: string | null;
+  description: string | null;
+}
+
 export interface ComponentRelationshipDto {
   id: string;
+  sourceComponentId: string;
+  targetComponentId: string;
+  relationshipType: RelationshipType | string;
+}
+
+/** POST /api/v1/projects/{projectId}/component-relationships */
+export interface CreateComponentRelationshipRequest {
   sourceComponentId: string;
   targetComponentId: string;
   relationshipType: RelationshipType;
