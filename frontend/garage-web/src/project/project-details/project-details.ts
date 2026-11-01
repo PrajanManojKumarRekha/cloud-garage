@@ -1,9 +1,9 @@
 import { TitleCasePipe } from '@angular/common';
-import { Component, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { distinctUntilChanged, map } from 'rxjs';
+import { catchError, distinctUntilChanged, EMPTY, map, of, switchMap, tap } from 'rxjs';
 import { toUserMessage } from '../../core/http/api-error-message';
 import { InfoItem } from '../../shared/components/ui/info-item/info-item';
 import { PageHeader } from '../../shared/components/ui/page-header/page-header';
@@ -24,7 +24,15 @@ import { ProjectComponents } from './components/project-components/project-compo
 import { DatabaseTables } from './components/database-tables/database-tables';
 import { LatestFindings } from './components/latest-findings/latest-findings';
 import { ComponentDraft } from './components/component-form/component-form';
-import { MOCK_LATEST_FINDINGS } from './project-details.mock-data';
+import { LatestFindingsStatus } from './components/latest-findings/latest-findings';
+import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
+import {
+  DiagnosisDetail,
+  DiagnosisSummary,
+} from '../../shared/data-access/diagnosis/diagnosis.types';
+import { toRecommendations } from '../../diagnosis/predeployment-diagnoses/diagnosis-dashboard.mapper';
+
+const LATEST_FINDING_COUNT = 3;
 
 @Component({
   selector: 'app-project-details-page',
@@ -46,6 +54,7 @@ import { MOCK_LATEST_FINDINGS } from './project-details.mock-data';
 export class ProjectDetailsPage {
   private readonly store = inject(Store);
   private readonly projectService = inject(ProjectService);
+  private readonly diagnosisService = inject(DiagnosisService);
   private readonly componentsPanel = viewChild(ProjectComponents);
 
   private readonly projectId$ = inject(ActivatedRoute).paramMap.pipe(
@@ -53,7 +62,7 @@ export class ProjectDetailsPage {
     distinctUntilChanged(),
   );
 
-  private readonly projectId = toSignal(this.projectId$, { initialValue: '' });
+  protected readonly projectId = toSignal(this.projectId$, { initialValue: '' });
 
   protected readonly project = this.store.selectSignal(projectDetailsFeature.selectProject);
   protected readonly status = this.store.selectSignal(projectDetailsFeature.selectStatus);
@@ -62,7 +71,22 @@ export class ProjectDetailsPage {
   protected readonly projectComponents = this.store.selectSignal(selectProjectComponents);
   protected readonly projectRepositories = this.store.selectSignal(selectProjectRepositories);
   protected readonly projectDatabaseTables = this.store.selectSignal(selectProjectDatabaseTables);
-  protected readonly latestFindings = MOCK_LATEST_FINDINGS;
+
+  private readonly latestDiagnosis = signal<{
+    run: DiagnosisSummary;
+    detail: DiagnosisDetail;
+  } | null>(null);
+  protected readonly latestFindingsStatus = signal<LatestFindingsStatus>('loading');
+  protected readonly latestFindings = computed(() => {
+    const latest = this.latestDiagnosis();
+    return latest
+      ? toRecommendations(latest.run, latest.detail, this.projectComponents()).slice(
+          0,
+          LATEST_FINDING_COUNT,
+        )
+      : [];
+  });
+
   protected readonly savingComponent = signal(false);
   protected readonly componentSaveError = signal<string | null>(null);
 
@@ -71,6 +95,13 @@ export class ProjectDetailsPage {
       this.componentSaveError.set(null);
       this.store.dispatch(projectContextActions.loadRequested({ projectId }));
     });
+
+    this.projectId$
+      .pipe(
+        switchMap((projectId) => this.loadLatestDiagnosis(projectId)),
+        takeUntilDestroyed(),
+      )
+      .subscribe();
   }
 
   protected retry(): void {
@@ -97,5 +128,29 @@ export class ProjectDetailsPage {
         );
       },
     });
+  }
+
+  // The top recommendations of the newest completed diagnosis feed Latest findings.
+  private loadLatestDiagnosis(projectId: string) {
+    this.latestFindingsStatus.set('loading');
+    this.latestDiagnosis.set(null);
+    return this.diagnosisService.listProjectDiagnoses(projectId).pipe(
+      switchMap(({ content }) => {
+        const run = content.find((candidate) => candidate.status === 'COMPLETED');
+        return run
+          ? this.diagnosisService
+              .getProjectDiagnosis(projectId, run.id)
+              .pipe(map((detail) => ({ run, detail })))
+          : of(null);
+      }),
+      tap((latest) => {
+        this.latestDiagnosis.set(latest);
+        this.latestFindingsStatus.set('ready');
+      }),
+      catchError(() => {
+        this.latestFindingsStatus.set('error');
+        return EMPTY;
+      }),
+    );
   }
 }

@@ -41,7 +41,12 @@
 
     <app-database-tables class="panel" [tables]="projectDatabaseTables()" />
 
-    <app-latest-findings class="panel" [findings]="latestFindings" />
+    <app-latest-findings
+      class="panel"
+      [findings]="latestFindings()"
+      [status]="latestFindingsStatus()"
+      [projectId]="projectId()"
+    />
   </div>
 } @else {
   <nav class="breadcrumb" aria-label="Breadcrumb">
