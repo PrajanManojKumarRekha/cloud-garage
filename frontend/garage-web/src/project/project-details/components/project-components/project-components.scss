@@ -125,13 +125,17 @@ h2 {
   background: var(--color-background);
   border: 1px solid var(--color-border);
   border-radius: 0.6rem;
+  color: inherit;
   display: flex;
   gap: 0.6rem;
   min-width: 0;
   padding: 0.55rem 0.65rem;
+  text-align: left;
+  width: 100%;
 }
 
-.component-row:hover {
+.component-row:hover,
+.component-row:focus-visible {
   border-color: var(--color-primary);
 }
 

@@ -27,23 +27,30 @@
       } @else {
         <ul class="component-list">
           @for (component of components(); track component.id) {
-            <li class="component-row">
-              <span class="component-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24">
-                  <path d="M5 6h14v12H5zM8 10h8M8 14h5" />
-                </svg>
-              </span>
-              <span class="component-details">
-                <strong>{{ component.name }}</strong>
-                @if (component.technology) {
-                  <span>{{ component.technology }}</span>
-                }
-                @if (component.sourcePath) {
-                  <span>{{ component.sourcePath }}</span>
-                }
-              </span>
-              <span class="component-type">{{ component.componentType }}</span>
-              <span class="chevron" aria-hidden="true">›</span>
+            <li>
+              <button
+                class="component-row"
+                type="button"
+                aria-haspopup="dialog"
+                (click)="openManage(component)"
+              >
+                <span class="component-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M5 6h14v12H5zM8 10h8M8 14h5" />
+                  </svg>
+                </span>
+                <span class="component-details">
+                  <strong>{{ component.name }}</strong>
+                  @if (component.technology) {
+                    <span>{{ component.technology }}</span>
+                  }
+                  @if (component.sourcePath) {
+                    <span>{{ component.sourcePath }}</span>
+                  }
+                </span>
+                <span class="component-type">{{ component.componentType }}</span>
+                <span class="chevron" aria-hidden="true">›</span>
+              </button>
             </li>
           }
         </ul>
@@ -68,8 +75,39 @@
     </div>
     <app-component-form
       [showCancel]="true"
+      [saving]="saving()"
+      [errorMessage]="saveError()"
       (submitted)="addComponent($event)"
       (cancelRequested)="cancelAdd()"
+    />
+  </dialog>
+}
+
+@if (selectedComponent(); as selected) {
+  <dialog
+    #manageDialog
+    class="component-dialog"
+    aria-labelledby="manage-component-dialog-heading"
+    (cancel)="closeManage()"
+    (close)="closeManage()"
+  >
+    <div class="dialog-header">
+      <h2 id="manage-component-dialog-heading">Manage Component</h2>
+      <button class="dialog-close" type="button" aria-label="Close dialog" (click)="closeManage()">
+        <span class="dialog-close-icon">×</span>
+      </button>
+    </div>
+    <app-component-management-form
+      [component]="selected"
+      [components]="components()"
+      [relationships]="selectedRelationships()"
+      [saving]="relationshipSaving()"
+      [saveStatus]="relationshipSaveStatus()"
+      [saveError]="relationshipSaveError()"
+      [deletingIds]="relationshipDeletingIds()"
+      [deleteError]="relationshipDeleteError()"
+      (relationshipAdded)="addRelationship($event)"
+      (relationshipDeleted)="deleteRelationship($event)"
     />
   </dialog>
 }

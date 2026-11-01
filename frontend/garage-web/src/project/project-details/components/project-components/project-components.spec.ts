@@ -117,9 +117,117 @@ describe('ProjectComponents', () => {
     };
 
     component.addComponent(draft);
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('saving', false);
+    fixture.componentRef.setInput('saveStatus', 'success');
     fixture.detectChanges();
 
     expect(emitted).toEqual([draft]);
     expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+  });
+
+  describe('Manage Component dialog', () => {
+    const orders = {
+      id: '44444444-4444-4444-4444-444444444444',
+      repositoryId: null,
+      name: 'Orders',
+      componentType: 'SERVICE',
+      description: null,
+      technology: 'Java',
+      sourcePath: null,
+    };
+    const ordersDb = {
+      ...orders,
+      id: '55555555-5555-5555-5555-555555555555',
+      name: 'Orders DB',
+      componentType: 'DATABASE',
+    };
+
+    function openManageFor(name: string): void {
+      const row = Array.from(
+        fixture.nativeElement.querySelectorAll('.component-row') as NodeListOf<HTMLButtonElement>,
+      ).find((candidate) => candidate.textContent?.includes(name))!;
+      row.click();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('components', [orders, ordersDb]);
+      fixture.componentRef.setInput('outgoingRelationships', {
+        [orders.id]: [
+          {
+            id: '77777777-7777-7777-7777-777777777777',
+            relationshipType: 'READS_FROM',
+            target: ordersDb,
+          },
+        ],
+      });
+      fixture.detectChanges();
+    });
+
+    it('opens for the clicked component with only its outgoing relationships', () => {
+      openManageFor('Orders DB');
+      const dialog = fixture.nativeElement.querySelector('dialog') as HTMLElement;
+
+      expect(dialog.textContent).toContain('Manage Component');
+      expect(fixture.componentInstance.selectedComponent()?.id).toBe(ordersDb.id);
+      expect(dialog.textContent).toContain('no outgoing relationships');
+      expect(dialog.querySelector('app-component-form')).toBeNull();
+    });
+
+    it('uses the clicked component as the relationship source', () => {
+      const emitted: unknown[] = [];
+      fixture.componentInstance.relationshipAdded.subscribe((request) => emitted.push(request));
+      openManageFor('Orders DB');
+      const dialog = fixture.nativeElement.querySelector('dialog') as HTMLElement;
+      const addButton = Array.from(dialog.querySelectorAll('button')).find((button) =>
+        button.textContent?.includes('Add Relationship'),
+      )!;
+      addButton.click();
+      fixture.detectChanges();
+      for (const [id, value] of [
+        ['relationship-target', orders.id],
+        ['relationship-type', 'CALLS'],
+      ]) {
+        const select = dialog.querySelector(`#${id}`) as HTMLSelectElement;
+        select.value = value;
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      }
+      dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([
+        { sourceComponentId: ordersDb.id, targetComponentId: orders.id, relationshipType: 'CALLS' },
+      ]);
+    });
+
+    it('closes from the close button and from Escape', () => {
+      openManageFor('Orders');
+      (fixture.nativeElement.querySelector('.dialog-close') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+
+      openManageFor('Orders');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    });
+
+    it('does not forward a new relationship while one is saving', () => {
+      const emitted: unknown[] = [];
+      fixture.componentInstance.relationshipAdded.subscribe((request) => emitted.push(request));
+      fixture.componentRef.setInput('relationshipSaving', true);
+      fixture.detectChanges();
+
+      fixture.componentInstance.addRelationship({
+        sourceComponentId: orders.id,
+        targetComponentId: ordersDb.id,
+        relationshipType: 'CALLS',
+      });
+
+      expect(emitted).toEqual([]);
+    });
   });
 });
