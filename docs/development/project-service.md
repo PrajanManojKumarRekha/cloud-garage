@@ -163,22 +163,71 @@ in chat, tickets, or pull requests.
    `http://localhost:4200/integrations/callback/bitbucket`, the Authorization code and Refresh
    token grants, and the Repositories: Read permission. A client in the team workspace
    `cs3398-jawa-f26` can be managed by any workspace admin.
-3. Copy `.env.example` to `.env` at the repository root and fill in `GITHUB_OAUTH_CLIENT_ID`,
-   `GITHUB_OAUTH_CLIENT_SECRET`, `BITBUCKET_OAUTH_CLIENT_ID`, and `BITBUCKET_OAUTH_CLIENT_SECRET`.
+3. Copy `.env.example` to `.env` at the repository root and fill in:
+   - `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `BITBUCKET_OAUTH_CLIENT_ID`, and
+     `BITBUCKET_OAUTH_CLIENT_SECRET`.
+   - `INTERNAL_API_SECRET`, generated with `openssl rand -hex 32`. The Diagnosis Service uses it
+     to read the linked repository's files through the Project Service. If it is empty, a
+     diagnosis runs without the code and shows a warning.
+   - `DIAGNOSIS_GEMINI_API_KEY`, `DIAGNOSIS_OPENAI_API_KEY`, or both. Gemini is tried first and
+     OpenAI is the fallback. With only the placeholder values, every diagnosis fails.
+
    `.env` is gitignored; confirm with `git check-ignore .env`.
-4. Pass the file explicitly, because the Compose file lives in another directory:
+4. Start the whole stack from the repository root. Pass the file explicitly, because the Compose
+   file lives in another directory:
 
 ```powershell
-docker compose --env-file .env -f infrastructure/docker/compose.yml up --build -d project-service
+docker compose --env-file .env -f infrastructure/docker/compose.yml up --build -d
+```
+
+5. In a second terminal, start the frontend against the local stack, then open
+   `http://localhost:4200` and sign in:
+
+```powershell
+cd frontend/garage-web
+npm install
+npm run start:dev-local
 ```
 
 Override the callback URLs with `GITHUB_OAUTH_REDIRECT_URI` and `BITBUCKET_OAUTH_REDIRECT_URI`.
 They must match the URLs registered with each provider.
 
+If `user-service` keeps restarting with `database "garage_user" does not exist`, the PostgreSQL
+volume was created before the init script existed. Create the database once:
+
+```powershell
+Get-Content infrastructure/docker/postgres/init/01-create-user-database.sql |
+  docker compose -f infrastructure/docker/compose.yml exec -T project-postgres psql -U garage -d postgres
+```
+
+If sign-in then reports "Unknown or invalid refresh token", clear the site data for
+`localhost:4200` and sign in again.
+
+### Using it from the web app
+
+1. Open a project, then **Settings > Integrations**, and select **Connect GitHub** or
+   **Connect Bitbucket**. Approve the consent screen; you return to the Integrations page.
+2. Enter the repository as `owner/repo` (for Bitbucket, `workspace/repo-slug`) and select
+   **Link repository**.
+3. On the project **Overview**, select **Add component**. Choose the linked repository and set the
+   **Source path** to the folder or file that the diagnosis should read, such as `src` or
+   `README.md`.
+4. Open **Predeployment** in the project sidebar and select **Run diagnosis**. Enter a goal,
+   review the generated specification, and select **Confirm and run**.
+5. The recommendations appear when the run completes. The latest completed run also fills the
+   Predeployment dashboard and the Overview's *Latest findings*. Every run is listed under
+   **History**.
+
+Once any component on a repository has a source path, a diagnosis reads only the files under the
+source paths of that repository's components. Root-level setup files such as `README.md` and
+`package.json` are read only when none of its components has one. The benchmark fields show *Not
+measured yet*: diagnoses do not run sandbox benchmarks yet.
+
 ### Provider notes
 
 - The in-memory credential store is cleared when the service restarts. After a restart,
-  integrations still show `active` but must be reconnected before linking a repository.
+  integrations still show `active`, but linking a repository or reading its files for a
+  diagnosis fails until the user selects **Reconnect** on the Integrations page.
 - GitHub tokens do not expire.
 - Bitbucket access tokens last two hours and are refreshed automatically shortly before expiry.
   Bitbucket rotates refresh tokens: each refresh returns a new one, which is saved. A refresh
