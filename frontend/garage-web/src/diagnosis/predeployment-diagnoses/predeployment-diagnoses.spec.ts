@@ -20,6 +20,7 @@ describe('PredeploymentDiagnosesPage', () => {
   let getDiagnosisResult: ReturnType<typeof vi.fn>;
   let confirmDiagnosis: ReturnType<typeof vi.fn>;
   let routeParams: BehaviorSubject<ParamMap>;
+  let queryParams: BehaviorSubject<ParamMap>;
 
   beforeEach(async () => {
     createDiagnosis = vi.fn().mockReturnValue(of({}));
@@ -27,12 +28,17 @@ describe('PredeploymentDiagnosesPage', () => {
     getDiagnosisResult = vi.fn().mockReturnValue(of(diagnosisResult()));
     confirmDiagnosis = vi.fn().mockReturnValue(of({}));
     routeParams = new BehaviorSubject(convertToParamMap({ projectId }));
+    queryParams = new BehaviorSubject(convertToParamMap({}));
+
     await TestBed.configureTestingModule({
       imports: [PredeploymentDiagnosesPage],
       providers: [
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: routeParams.asObservable() },
+          useValue: {
+            paramMap: routeParams.asObservable(),
+            queryParamMap: queryParams.asObservable(),
+          },
         },
         {
           provide: DiagnosisService,
@@ -261,6 +267,38 @@ describe('PredeploymentDiagnosesPage', () => {
       warnings[0],
     );
     vi.useRealTimers();
+  });
+
+  it('reopens the diagnosis named in the address, as History links to it', () => {
+    getDiagnosis.mockReturnValue(
+      of(
+        diagnosis({
+          id: 'past-id',
+          status: 'COMPLETED',
+          request_payload: { goal: 'Find slow queries.' },
+        }),
+      ),
+    );
+
+    queryParams.next(convertToParamMap({ diagnosis: 'past-id' }));
+    fixture.detectChanges();
+
+    expect(getDiagnosis).toHaveBeenCalledWith(projectId, 'past-id');
+    expect(fixture.componentInstance.selectedDiagnosis()?.id).toBe('past-id');
+    expect(getDiagnosisResult).toHaveBeenCalledWith(projectId, 'past-id');
+    expect(fixture.nativeElement.textContent).toContain('Find slow queries.');
+  });
+
+  it('explains when the diagnosis in the address cannot be opened', () => {
+    getDiagnosis.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })),
+    );
+
+    queryParams.next(convertToParamMap({ diagnosis: 'missing-id' }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedDiagnosis()).toBeNull();
+    expect(fixture.componentInstance.diagnosisSelectionError()).toBeTruthy();
   });
 
   it('keeps the draft visible and shows a useful error when confirmation returns 409', () => {

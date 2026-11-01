@@ -178,6 +178,16 @@ export class PredeploymentDiagnosesPage implements OnInit {
           this.clearSelectedDiagnosis();
         }
       });
+    // History links here with ?diagnosis=<id> to reopen a past run.
+    this.route.queryParamMap
+      .pipe(
+        map((params) => params.get('diagnosis')),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((diagnosisId) => {
+        if (diagnosisId) this.openDiagnosis(diagnosisId);
+      });
   }
 
   updateToolbar(change: DiagnosisToolbarChange): void {
@@ -384,6 +394,22 @@ export class PredeploymentDiagnosesPage implements OnInit {
       error,
       'Unable to start the diagnosis. Please review the goal and try again.',
     );
+  }
+
+  private openDiagnosis(diagnosisId: string): void {
+    const projectId = this.projectId();
+    if (!projectId || this.selectedDiagnosis()?.id === diagnosisId) return;
+    this.diagnosisSelectionError.set(null);
+    this.diagnosisService
+      .getProjectDiagnosis(projectId, diagnosisId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (diagnosis) => this.selectDiagnosis(diagnosis, diagnosis.request_payload?.goal ?? ''),
+        error: (error: unknown) =>
+          this.diagnosisSelectionError.set(
+            diagnosisErrorMessage(error, 'Unable to open that diagnosis.'),
+          ),
+      });
   }
 
   private selectDiagnosis(diagnosis: DiagnosisDetail, goal: string): void {

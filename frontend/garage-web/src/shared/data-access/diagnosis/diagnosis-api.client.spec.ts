@@ -8,16 +8,38 @@ import { DiagnosisDetail, DiagnosisPage, DiagnosisResult } from './diagnosis.typ
 
 describe('DiagnosisApiClient', () => {
   const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
+  const wirePage = {
+    content: [
+      {
+        id: '5b1e7a52-9a41-4f7b-9f0e-2d3c4b5a6f70',
+        project_id: projectId,
+        goal: 'Find reliability risks',
+        status: 'COMPLETED',
+        created_at: '2026-10-15T18:30:00Z',
+        updated_at: '2026-10-15T18:31:12Z',
+        completed_at: '2026-10-15T18:31:12Z',
+        job_status: 'COMPLETED',
+        top_bottleneck_type: 'cpu',
+        finding_count: 3,
+      },
+    ],
+    page: 0,
+    size: 20,
+    total_elements: 1,
+    total_pages: 1,
+    last: true,
+  };
   const page: DiagnosisPage = {
     content: [
       {
         id: '5b1e7a52-9a41-4f7b-9f0e-2d3c4b5a6f70',
         projectId,
+        goal: 'Find reliability risks',
         status: 'COMPLETED',
         createdAt: '2026-10-15T18:30:00Z',
         completedAt: '2026-10-15T18:31:12Z',
         findingCount: 3,
-        highestSeverity: 'HIGH',
+        topBottleneckType: 'cpu',
       },
     ],
     page: 0,
@@ -26,6 +48,7 @@ describe('DiagnosisApiClient', () => {
     totalPages: 1,
     last: true,
   };
+
   const diagnosis: DiagnosisDetail = {
     id: '5b1e7a52-9a41-4f7b-9f0e-2d3c4b5a6f70',
     status: 'SPEC_DRAFT',
@@ -58,21 +81,21 @@ describe('DiagnosisApiClient', () => {
 
   afterEach(() => http.verify());
 
-  it('requests the newest diagnoses first for the given project', async () => {
+  it('requests the newest diagnoses first and converts them to the app shape', async () => {
     const result = firstValueFrom(client.listProjectDiagnoses(projectId));
     const request = http.expectOne(
-      `/api/v1/diagnoses?projectId=${projectId}&page=0&size=20&sort=createdAt,desc`,
+      `/api/v1/projects/${projectId}/diagnoses?page=0&size=20&sort=created_at,desc`,
     );
     expect(request.request.method).toBe('GET');
-    request.flush(page);
+    request.flush(wirePage);
     await expect(result).resolves.toEqual(page);
   });
 
   it('requests a selected page and page size', async () => {
     const result = firstValueFrom(client.listProjectDiagnoses(projectId, 2, 10));
     http
-      .expectOne(`/api/v1/diagnoses?projectId=${projectId}&page=2&size=10&sort=createdAt,desc`)
-      .flush({ ...page, content: [], page: 2, size: 10 });
+      .expectOne(`/api/v1/projects/${projectId}/diagnoses?page=2&size=10&sort=created_at,desc`)
+      .flush({ ...wirePage, content: [], page: 2, size: 10 });
     await result;
   });
 
@@ -123,7 +146,7 @@ describe('DiagnosisApiClient', () => {
     const result = firstValueFrom(client.listProjectDiagnoses(projectId));
     const assertion = expect(result).rejects.toMatchObject({ status: 404 });
     http
-      .expectOne((request) => request.url === '/api/v1/diagnoses')
+      .expectOne((request) => request.url === `/api/v1/projects/${projectId}/diagnoses`)
       .flush({ message: 'Project not found' }, { status: 404, statusText: 'Not Found' });
     await assertion;
   });

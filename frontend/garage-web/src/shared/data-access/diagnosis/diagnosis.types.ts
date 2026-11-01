@@ -5,18 +5,21 @@ export type DiagnosisJobStatus = 'QUEUED' | 'RUNNING' | 'RETRYING' | 'COMPLETED'
 export type FindingSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
 /** One past diagnosis run as listed in a project's history; full findings live on the run itself. */
+/** One past diagnosis run as listed in a project's history; full results live on the run itself. */
 export interface DiagnosisSummary {
   id: string;
   projectId: string;
+  /** The goal typed when the diagnosis was started. */
+  goal: string | null;
   status: DiagnosisStatus;
   /** ISO-8601 UTC timestamp of when the diagnosis was requested. */
   createdAt: string;
   /** Null until the run is COMPLETED or FAILED. */
   completedAt: string | null;
-  /** Null until the run has finished. */
+  /** Number of saved recommendations; null until the run has finished. */
   findingCount: number | null;
-  /** Null until the run has finished, or when it found nothing. */
-  highestSeverity: FindingSeverity | null;
+  /** Bottleneck type of the rank 1 recommendation (cpu, memory, io, ...); null until finished or when none. */
+  topBottleneckType: string | null;
 }
 
 export interface DiagnosisPage {
