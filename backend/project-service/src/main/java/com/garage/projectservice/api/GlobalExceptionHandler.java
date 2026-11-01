@@ -2,6 +2,8 @@ package com.garage.projectservice.api;
 
 import com.garage.projectservice.shared.exceptions.ComponentInUseException;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
+import com.garage.projectservice.shared.exceptions.ComponentRelationshipAlreadyExistsException;
+import com.garage.projectservice.shared.exceptions.ComponentRelationshipNotFoundException;
 import com.garage.projectservice.shared.exceptions.DatabaseTableNotFoundException;
 import com.garage.projectservice.shared.exceptions.IntegrationNotFoundException;
 import com.garage.projectservice.shared.exceptions.InternalAccessException;
@@ -44,6 +46,20 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(ComponentNotFoundException.class)
   ResponseEntity<ProblemDetail> handleComponentNotFound(ComponentNotFoundException exception) {
     return response(HttpStatus.NOT_FOUND, "Component not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(ComponentRelationshipNotFoundException.class)
+  ResponseEntity<ProblemDetail> handleComponentRelationshipNotFound(
+      ComponentRelationshipNotFoundException exception) {
+    return response(
+        HttpStatus.NOT_FOUND, "Component relationship not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(ComponentRelationshipAlreadyExistsException.class)
+  ResponseEntity<ProblemDetail> handleComponentRelationshipAlreadyExists(
+      ComponentRelationshipAlreadyExistsException exception) {
+    return response(
+        HttpStatus.CONFLICT, "Component relationship already exists", exception.getMessage());
   }
 
   @ExceptionHandler(DatabaseTableNotFoundException.class)
