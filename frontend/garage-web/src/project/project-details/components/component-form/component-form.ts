@@ -27,6 +27,8 @@ export class ComponentForm {
   readonly submitted = output<ComponentDraft>();
   readonly cancelRequested = output<void>();
   readonly showCancel = input(false);
+  readonly saving = input(false);
+  readonly errorMessage = input<string | null>(null);
   readonly componentTypes = COMPONENT_TYPES;
   readonly componentTypeLabels: Record<ComponentType, string> = {
     APPLICATION: 'Application',
@@ -55,7 +57,7 @@ export class ComponentForm {
   });
 
   submit(): void {
-    if (this.form.invalid) {
+    if (this.saving() || this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }

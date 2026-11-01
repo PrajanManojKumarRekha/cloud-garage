@@ -87,6 +87,15 @@
     @if (showCancel()) {
       <button class="cancel-button" type="button" (click)="cancelRequested.emit()">Cancel</button>
     }
-    <button type="submit">Save component</button>
+    @if (errorMessage()) {
+      <p class="error" role="alert">{{ errorMessage() }}</p>
+    }
+    <button type="submit" [disabled]="saving()">
+      @if (saving()) {
+        Saving…
+      } @else {
+        Save component
+      }
+    </button>
   </div>
 </form>
