@@ -1,0 +1,151 @@
+<dl class="component-summary">
+  <div class="form-row">
+    <dt>Component name</dt>
+    <dd>{{ component().name }}</dd>
+  </div>
+  <div class="form-row">
+    <dt>Component type</dt>
+    <dd>{{ component().componentType }}</dd>
+  </div>
+  @if (component().technology) {
+    <div class="form-row">
+      <dt>Technology</dt>
+      <dd>{{ component().technology }}</dd>
+    </div>
+  }
+  @if (component().description) {
+    <div class="form-row">
+      <dt>Description</dt>
+      <dd>{{ component().description }}</dd>
+    </div>
+  }
+  @if (component().sourcePath) {
+    <div class="form-row">
+      <dt>Source path</dt>
+      <dd>{{ component().sourcePath }}</dd>
+    </div>
+  }
+</dl>
+
+<section class="relationships" aria-labelledby="manage-relationships-heading">
+  <div class="section-header">
+    <h3 id="manage-relationships-heading">Manage Relationships</h3>
+    @if (!addingRelationship()) {
+      <button class="add-button" type="button" (click)="showAddForm()">Add Relationship</button>
+    }
+  </div>
+
+  @if (relationships().length === 0) {
+    <p class="empty-state">This component has no outgoing relationships yet.</p>
+  } @else {
+    <ul class="relationship-list">
+      @for (relationship of relationships(); track relationship.id) {
+        <li class="relationship-row">
+          <span class="relationship-type">{{
+            relationshipLabel(relationship.relationshipType)
+          }}</span>
+          <span class="relationship-target">
+            <strong>{{ relationship.target?.name ?? 'Unknown component' }}</strong>
+            @if (relationship.target; as target) {
+              <span>{{ target.componentType }}</span>
+            }
+          </span>
+          <button
+            class="delete-button"
+            type="button"
+            [disabled]="deletingIds().includes(relationship.id)"
+            [attr.aria-label]="
+              'Delete ' +
+              relationshipLabel(relationship.relationshipType) +
+              ' relationship to ' +
+              (relationship.target?.name ?? 'unknown component')
+            "
+            (click)="deleteRelationship(relationship.id)"
+          >
+            @if (deletingIds().includes(relationship.id)) {
+              Deleting…
+            } @else {
+              Delete
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (visibleDeleteError()) {
+    <p class="error" role="alert">{{ visibleDeleteError() }}</p>
+  }
+
+  @if (addingRelationship()) {
+    <form class="relationship-form" (submit)="submit($event)" novalidate>
+      <div class="form-row">
+        <label for="relationship-target">Target component</label>
+        <div class="field">
+          <select
+            #targetSelect
+            id="relationship-target"
+            name="targetComponentId"
+            required
+            aria-describedby="relationship-target-error"
+            [value]="selectedTargetId()"
+            [attr.aria-invalid]="submitAttempted() && !selectedTargetId()"
+            (change)="selectTarget(targetSelect.value)"
+          >
+            <option value="" disabled>Select a target component</option>
+            @for (target of targetComponents(); track target.id) {
+              <option [value]="target.id">{{ target.name }}</option>
+            }
+          </select>
+          <div id="relationship-target-error">
+            @if (submitAttempted() && !selectedTargetId()) {
+              <p class="error">Select a target component.</p>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label for="relationship-type">Relationship type</label>
+        <div class="field">
+          <select
+            #typeSelect
+            id="relationship-type"
+            name="relationshipType"
+            required
+            aria-describedby="relationship-type-error"
+            [value]="selectedType()"
+            [attr.aria-invalid]="submitAttempted() && !selectedType()"
+            (change)="selectType(typeSelect.value)"
+          >
+            <option value="" disabled>Select a relationship type</option>
+            @for (type of relationshipTypes; track type) {
+              <option [value]="type">{{ relationshipTypeLabels[type] }}</option>
+            }
+          </select>
+          <div id="relationship-type-error">
+            @if (submitAttempted() && !selectedType()) {
+              <p class="error">Select a relationship type.</p>
+            } @else if (isDuplicate()) {
+              <p class="error">This relationship already exists.</p>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="cancel-button" type="button" (click)="cancelAdd()">Cancel</button>
+        @if (visibleSaveError()) {
+          <p class="error" role="alert">{{ visibleSaveError() }}</p>
+        }
+        <button type="submit" [disabled]="saving() || isDuplicate()">
+          @if (saving()) {
+            Saving…
+          } @else {
+            Save relationship
+          }
+        </button>
+      </div>
+    </form>
+  }
+</section>
