@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
+import { ComponentForm } from '../component-form/component-form';
 import { ProjectComponents } from './project-components';
 
 describe('ProjectComponents', () => {
@@ -95,27 +97,24 @@ describe('ProjectComponents', () => {
     expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
   });
 
-  it('emits a component draft and closes the form after a valid submission', () => {
+  const draft = {
+    name: 'Project Service',
+    componentType: 'SERVICE' as const,
+    description: 'Stores project metadata.',
+    technology: 'Spring Boot',
+    sourcePath: 'backend/project-service',
+    repositoryId: null,
+  };
+
+  it('emits a component draft and closes the form after a successful save', () => {
     fixture.componentRef.setInput('components', []);
     fixture.detectChanges();
-
     const component = fixture.componentInstance;
     const emitted: unknown[] = [];
-
     component.componentAdded.subscribe((value) => emitted.push(value));
 
     component.showAddForm();
     fixture.detectChanges();
-
-    const draft = {
-      name: 'Project Service',
-      componentType: 'SERVICE' as const,
-      description: 'Stores project metadata.',
-      technology: 'Spring Boot',
-      sourcePath: 'backend/project-service',
-      repositoryId: null,
-    };
-
     component.addComponent(draft);
     fixture.componentRef.setInput('saving', true);
     fixture.detectChanges();
@@ -229,5 +228,42 @@ describe('ProjectComponents', () => {
 
       expect(emitted).toEqual([]);
     });
+  });
+
+  it('shows a save error only for a submission made in the open dialog', () => {
+    fixture.componentRef.setInput('components', []);
+    fixture.componentRef.setInput('saveError', 'We couldn’t save this component.');
+    const component = fixture.componentInstance;
+
+    component.showAddForm();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.save-error')).toBeNull();
+
+    component.addComponent(draft);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.save-error')?.textContent).toContain(
+      'We couldn’t save this component.',
+    );
+  });
+
+  it('passes linked repositories and the saving state to the form', () => {
+    const repository = {
+      id: '5d0f8e2a-3b1c-4f6e-9a7d-2c4b6e8f0a12',
+      name: 'test',
+      repositoryUrl: 'https://github.com/himson2006/test',
+      provider: 'github' as const,
+      defaultBranch: 'main',
+    };
+    fixture.componentRef.setInput('components', []);
+    fixture.componentRef.setInput('repositories', [repository]);
+    fixture.componentRef.setInput('saving', true);
+
+    fixture.componentInstance.showAddForm();
+    fixture.detectChanges();
+
+    const form = fixture.debugElement.query(By.directive(ComponentForm))
+      .componentInstance as ComponentForm;
+    expect(form.repositories()).toEqual([repository]);
+    expect(form.saving()).toBe(true);
   });
 });

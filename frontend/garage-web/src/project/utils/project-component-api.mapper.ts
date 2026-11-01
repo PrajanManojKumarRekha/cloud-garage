@@ -6,14 +6,14 @@ import {
 } from '../../shared/data-access/project/project.types';
 import { ComponentDraft } from '../project-details/components/component-form/component-form';
 
-const CREATE_COMPONENT_TYPE: Partial<Record<ComponentType, CreateProjectComponentRequest['componentType']>> =
-  {
-    SERVICE: 'service',
-    FRONTEND: 'frontend',
-    GATEWAY: 'gateway',
-    WORKER: 'worker',
-    DATABASE: 'database',
-  };
+const CREATE_COMPONENT_TYPE: Partial<Record<ComponentDraft['componentType'], string>> = {
+  SERVICE: 'service',
+  FRONTEND: 'frontend',
+  GATEWAY: 'gateway',
+  WORKER: 'worker',
+  DATABASE: 'database',
+  OTHER: 'other',
+};
 
 export function toCreateProjectComponentRequest(
   draft: ComponentDraft,

@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 
-import { DiagnosisDashboardSummaryViewModel } from '../../diagnosis-dashboard.types';
+import { DashboardSummary } from '../../diagnosis-dashboard.types';
 
 @Component({
   selector: 'app-diagnosis-summary',
@@ -8,5 +8,5 @@ import { DiagnosisDashboardSummaryViewModel } from '../../diagnosis-dashboard.ty
   styleUrl: './diagnosis-summary.scss',
 })
 export class DiagnosisSummary {
-  readonly summary = input.required<DiagnosisDashboardSummaryViewModel>();
+  readonly summary = input.required<DashboardSummary>();
 }

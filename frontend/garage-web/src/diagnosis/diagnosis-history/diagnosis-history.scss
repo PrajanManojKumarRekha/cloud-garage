@@ -68,14 +68,20 @@
   }
 }
 
-.severity {
+.bottleneck {
   font-weight: 600;
   color: var(--color-text);
+}
 
-  &[data-severity='HIGH'],
-  &[data-severity='CRITICAL'] {
-    color: var(--color-danger);
-  }
+.run-goal {
+  overflow-wrap: anywhere;
+}
+
+.open-link {
+  color: var(--color-primary);
+  font-weight: 600;
+  margin-left: 0.5rem;
+  white-space: nowrap;
 }
 
 .list-summary {

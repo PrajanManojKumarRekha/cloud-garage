@@ -84,6 +84,11 @@ export const selectArchitectureGraph = createSelector(
       : EMPTY_ARCHITECTURE_GRAPH,
 );
 
+export const selectProjectRepositories = createSelector(
+  selectDetails,
+  (details): RepositoryDto[] => details?.repositories ?? [],
+);
+
 export const selectRepositorySummary = createSelector(
   selectDetails,
   (details): RepositorySummary | null =>

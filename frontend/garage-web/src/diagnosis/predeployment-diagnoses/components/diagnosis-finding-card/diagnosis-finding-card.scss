@@ -65,25 +65,11 @@
 }
 
 .badge {
+  background: var(--color-primary-soft);
   border-radius: 999px;
+  color: var(--color-primary-strong);
   font-weight: 700;
   padding: 0.15rem 0.4rem;
-}
-
-.critical,
-.high {
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-}
-
-.medium {
-  background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
-}
-
-.low {
-  background: var(--color-border);
-  color: var(--color-text-muted);
 }
 
 .chevron {

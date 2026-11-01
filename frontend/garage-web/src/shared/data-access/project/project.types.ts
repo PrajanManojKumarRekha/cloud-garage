@@ -80,19 +80,15 @@ export interface ProjectComponentDto {
   sourcePath: string | null;
 }
 
-/** POST /api/v1/projects/{projectId}/components */
-export type CreateProjectComponentApiType =
-  | 'service'
-  | 'frontend'
-  | 'gateway'
-  | 'worker'
-  | 'database'
-  | 'other';
-
+/**
+ * POST /api/v1/projects/{projectId}/components.
+ * `repositoryId` links the component to a saved GitHub or Bitbucket repository.
+ * The Project Service lower-cases `componentType`.
+ */
 export interface CreateProjectComponentRequest {
   repositoryId: string | null;
   name: string;
-  componentType: CreateProjectComponentApiType;
+  componentType: string;
   description: string | null;
   technology: string | null;
   sourcePath: string | null;

@@ -1,13 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter } from '@angular/router';
+import { provideMockStore, MockStore } from '@ngrx/store/testing';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 
+import { initialProjectDetailsState } from '../../project/store/project-details/project-details.reducer';
 import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
 import {
   DiagnosisDetail,
+  DiagnosisPage,
   DiagnosisRecommendation,
   DiagnosisResult,
+  DiagnosisSummary,
   DiagnosisVariantResult,
 } from '../../shared/data-access/diagnosis/diagnosis.types';
 import { PredeploymentDiagnosesPage } from './predeployment-diagnoses';
@@ -15,28 +19,49 @@ import { PredeploymentDiagnosesPage } from './predeployment-diagnoses';
 describe('PredeploymentDiagnosesPage', () => {
   const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
   let fixture: ComponentFixture<PredeploymentDiagnosesPage>;
+  let listDiagnoses: ReturnType<typeof vi.fn>;
   let createDiagnosis: ReturnType<typeof vi.fn>;
   let getDiagnosis: ReturnType<typeof vi.fn>;
   let getDiagnosisResult: ReturnType<typeof vi.fn>;
   let confirmDiagnosis: ReturnType<typeof vi.fn>;
   let routeParams: BehaviorSubject<ParamMap>;
+  let queryParams: BehaviorSubject<ParamMap>;
+  let dispatch: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
+    listDiagnoses = vi.fn().mockReturnValue(of(diagnosisPage([])));
     createDiagnosis = vi.fn().mockReturnValue(of({}));
     getDiagnosis = vi.fn().mockReturnValue(of(diagnosis()));
     getDiagnosisResult = vi.fn().mockReturnValue(of(diagnosisResult()));
     confirmDiagnosis = vi.fn().mockReturnValue(of({}));
     routeParams = new BehaviorSubject(convertToParamMap({ projectId }));
+    queryParams = new BehaviorSubject(convertToParamMap({}));
+
     await TestBed.configureTestingModule({
       imports: [PredeploymentDiagnosesPage],
       providers: [
+        provideRouter([]),
+        provideMockStore({
+          initialState: {
+            projectDetails: {
+              ...initialProjectDetailsState,
+              projectId,
+              details: loadedProjectDetails(projectId),
+              status: 'success',
+            },
+          },
+        }),
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: routeParams.asObservable() },
+          useValue: {
+            paramMap: routeParams.asObservable(),
+            queryParamMap: queryParams.asObservable(),
+          },
         },
         {
           provide: DiagnosisService,
           useValue: {
+            listProjectDiagnoses: listDiagnoses,
             createProjectDiagnosis: createDiagnosis,
             getProjectDiagnosis: getDiagnosis,
             getProjectDiagnosisResult: getDiagnosisResult,
@@ -46,23 +71,29 @@ describe('PredeploymentDiagnosesPage', () => {
       ],
     }).compileComponents();
 
+    dispatch = vi.spyOn(TestBed.inject(MockStore), 'dispatch');
     fixture = TestBed.createComponent(PredeploymentDiagnosesPage);
     fixture.detectChanges();
   });
 
   afterEach(() => vi.useRealTimers());
 
-  it('renders the diagnosis header, toolbar, and summary cards', () => {
+  it('renders the header and an empty dashboard before any diagnosis completes', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.textContent).toContain('Cloud diagnostics');
     expect(element.textContent).toContain('Predeployment diagnoses');
     expect(element.textContent).toContain('Find bottlenecks before they reach production.');
-    expect(element.querySelector('app-diagnosis-toolbar')).not.toBeNull();
-    expect(element.querySelector('app-diagnosis-latest-summary')).not.toBeNull();
-    expect(element.querySelector('app-diagnosis-summary')).not.toBeNull();
-    expect(element.textContent).toContain('12');
-    expect(element.textContent).toContain('Analysis complete');
+    expect(listDiagnoses).toHaveBeenCalledWith(projectId);
+    expect(element.textContent).toContain('No completed diagnosis yet');
+    expect(element.textContent).toContain('No diagnoses have been run yet.');
+    expect(element.textContent).toContain('Checkout API');
+    expect(element.querySelector('app-diagnosis-summary')).toBeNull();
+  });
+
+  it('reads components from project details and does not load a separate project context', () => {
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Checkout API');
   });
 
   it('opens the diagnosis dialog from the Run diagnosis button', () => {
@@ -234,6 +265,65 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(getDiagnosis).toHaveBeenCalledWith(projectId, 'diagnosis-id');
     expect(fixture.nativeElement.textContent).toContain('Diagnosis running…');
     vi.useRealTimers();
+  });
+
+  it('shows the repository warnings saved when the spec was confirmed', async () => {
+    vi.useFakeTimers();
+    const warnings = ['Repository "app" needs reconnecting, so its files were not read.'];
+    createDiagnosis.mockReturnValue(of(diagnosis({ draft_spec_payload: { name: 'Draft' } })));
+    confirmDiagnosis.mockReturnValue(of(diagnosis({ status: 'SPEC_LOCKED', warnings })));
+    getDiagnosis.mockReturnValue(of(diagnosis({ status: 'RUNNING', warnings })));
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Improve checkout reliability.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.diagnosis-warnings')).toBeNull();
+
+    (fixture.nativeElement.querySelector('.confirm-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.diagnosis-warnings')?.textContent).toContain(
+      warnings[0],
+    );
+
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.diagnosis-warnings')?.textContent).toContain(
+      warnings[0],
+    );
+    vi.useRealTimers();
+  });
+
+  it('reopens the diagnosis named in the address, as History links to it', () => {
+    getDiagnosis.mockReturnValue(
+      of(
+        diagnosis({
+          id: 'past-id',
+          status: 'COMPLETED',
+          request_payload: { goal: 'Find slow queries.' },
+        }),
+      ),
+    );
+
+    queryParams.next(convertToParamMap({ diagnosis: 'past-id' }));
+    fixture.detectChanges();
+
+    expect(getDiagnosis).toHaveBeenCalledWith(projectId, 'past-id');
+    expect(fixture.componentInstance.selectedDiagnosis()?.id).toBe('past-id');
+    expect(getDiagnosisResult).toHaveBeenCalledWith(projectId, 'past-id');
+    expect(fixture.nativeElement.textContent).toContain('Find slow queries.');
+  });
+
+  it('explains when the diagnosis in the address cannot be opened', () => {
+    getDiagnosis.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })),
+    );
+
+    queryParams.next(convertToParamMap({ diagnosis: 'missing-id' }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedDiagnosis()).toBeNull();
+    expect(fixture.componentInstance.diagnosisSelectionError()).toBeTruthy();
   });
 
   it('keeps the draft visible and shows a useful error when confirmation returns 409', () => {
@@ -641,36 +731,116 @@ describe('PredeploymentDiagnosesPage', () => {
     );
   });
 
-  it('renders toolbar controls', () => {
+  function showCompletedDashboard(): void {
+    listDiagnoses.mockReturnValue(
+      of(
+        diagnosisPage([
+          diagnosisRun({
+            id: 'running-run',
+            status: 'RUNNING',
+            completedAt: null,
+            findingCount: null,
+          }),
+          diagnosisRun(),
+        ]),
+      ),
+    );
+    getDiagnosis.mockReturnValue(
+      of(
+        diagnosis({
+          id: 'completed-run',
+          status: 'COMPLETED',
+          recommendations: [
+            diagnosisRecommendation(['customers table has no index']),
+            {
+              ...diagnosisRecommendation([]),
+              rank: 2,
+              title: 'Cache the price lookup',
+              bottleneck: { type: 'cpu', componentId: 'component-id' },
+              expectedGain: { metric: 'latencyP95', estimatedImprovementPercent: 40 },
+            },
+          ],
+        }),
+      ),
+    );
+    fixture.componentInstance.reloadDashboard();
+    fixture.detectChanges();
+  }
+
+  it('shows the latest completed diagnosis and its recommendations', () => {
+    showCompletedDashboard();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('input[type="search"]')).not.toBeNull();
-    expect(element.querySelectorAll('select')).toHaveLength(3);
+    expect(getDiagnosis).toHaveBeenCalledWith(projectId, 'completed-run');
+    expect(element.querySelector('app-diagnosis-latest-summary')?.textContent).toContain(
+      'Make checkout faster',
+    );
+    expect(element.textContent).toContain('Add an index for customer lookup');
+    expect(element.textContent).toContain('Checkout API');
+    expect(element.textContent).toContain('Est. 25% on latencyP95');
+    expect(element.textContent).toContain('2 shown');
   });
 
-  it('filters visible findings when a severity chip is selected', () => {
+  it('filters recommendations by bottleneck and sorts them by estimated gain', () => {
+    showCompletedDashboard();
     const element = fixture.nativeElement as HTMLElement;
-    const highChip = [...element.querySelectorAll('app-diagnosis-severity-filters button')].find(
-      (button) => button.textContent?.includes('High'),
+    const cpuChip = [...element.querySelectorAll('app-diagnosis-bottleneck-filters button')].find(
+      (button) => button.textContent?.includes('CPU'),
     ) as HTMLButtonElement;
 
-    highChip.click();
+    cpuChip.click();
     fixture.detectChanges();
-
-    expect(element.textContent).toContain('N+1 queries in predictions');
-    expect(element.textContent).not.toContain('Inefficient database index');
-    expect(element.textContent).not.toContain('Large bundle size');
+    expect(element.textContent).toContain('Cache the price lookup');
+    expect(element.textContent).not.toContain('Add an index for customer lookup');
     expect(element.textContent).toContain('1 shown');
+
+    fixture.componentInstance.setBottleneckFilter('');
+    fixture.componentInstance.updateToolbar({ key: 'sort', value: 'gain' });
+    fixture.detectChanges();
+    expect(
+      [...element.querySelectorAll('.finding-title')].map((title) => title.textContent?.trim()),
+    ).toEqual(['Cache the price lookup', 'Add an index for customer lookup']);
   });
 
-  it('renders the recent runs and analyzed components side panels from page data', () => {
-    const element = fixture.nativeElement as HTMLElement;
+  it('links recent runs to their results and to History', () => {
+    showCompletedDashboard();
+    const links = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('app-diagnosis-recent-runs a'),
+    ];
 
-    expect(element.querySelector('app-diagnosis-recent-runs')).not.toBeNull();
-    expect(element.querySelector('app-diagnosis-components-analyzed')).not.toBeNull();
-    expect(element.textContent).toContain('Recent runs');
-    expect(element.textContent).toContain('Components analyzed');
-    expect(element.textContent).toContain('Diagnosis Service');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      `/projects/${projectId}/diagnoses/history`,
+      `/projects/${projectId}/diagnoses?diagnosis=running-run`,
+      `/projects/${projectId}/diagnoses?diagnosis=completed-run`,
+    ]);
+  });
+
+  it('shows an error with a retry when the diagnoses cannot be loaded', () => {
+    listDiagnoses.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    fixture.componentInstance.reloadDashboard();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-error-panel')).not.toBeNull();
+
+    (element.querySelector('app-error-panel .retry') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-error-panel')).toBeNull();
+    expect(element.textContent).toContain('No completed diagnosis yet');
+  });
+
+  it('returns to the dashboard when the diagnosis leaves the address', () => {
+    getDiagnosis.mockReturnValue(of(diagnosis({ status: 'FAILED' })));
+    queryParams.next(convertToParamMap({ diagnosis: 'diagnosis-id' }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selectedDiagnosis()).not.toBeNull();
+
+    queryParams.next(convertToParamMap({}));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedDiagnosis()).toBeNull();
+    expect(listDiagnoses).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.textContent).toContain('No completed diagnosis yet');
   });
 });
 
@@ -720,5 +890,50 @@ function diagnosisRecommendation(evidence: string[]): DiagnosisRecommendation {
     synergiesWith: [],
     conflictsWith: [],
     evidence,
+  };
+}
+
+function diagnosisPage(content: DiagnosisSummary[]): DiagnosisPage {
+  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1, last: true };
+}
+
+function diagnosisRun(overrides: Partial<DiagnosisSummary> = {}): DiagnosisSummary {
+  return {
+    id: 'completed-run',
+    projectId: 'project-id',
+    goal: 'Make checkout faster',
+    status: 'COMPLETED',
+    createdAt: '2026-10-31T23:27:00Z',
+    completedAt: '2026-10-31T23:28:05Z',
+    findingCount: 2,
+    topBottleneckType: 'database',
+    ...overrides,
+  };
+}
+
+function loadedProjectDetails(projectId: string) {
+  return {
+    project: {
+      id: projectId,
+      name: 'Checkout',
+      description: 'Online store',
+      architectureType: 'serverless' as const,
+    },
+    repositories: [],
+    components: [
+      {
+        id: 'component-id',
+        repositoryId: null,
+        name: 'Checkout API',
+        componentType: 'SERVICE',
+        description: null,
+        technology: null,
+        sourcePath: null,
+      },
+    ],
+    relationships: [],
+    environments: [],
+    integrations: [],
+    databaseMetadata: [],
   };
 }

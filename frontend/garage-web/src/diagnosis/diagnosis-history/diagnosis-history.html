@@ -49,6 +49,9 @@
               @if (run.completedAt) {
                 <span class="muted"> Finished {{ run.completedAt | date: 'shortTime' }} </span>
               }
+              @if (run.goal) {
+                <span class="muted run-goal">{{ run.goal }}</span>
+              }
             </div>
             <span class="status-badge" [attr.data-status]="run.status">
               {{ run.status | titlecase }}
@@ -61,14 +64,18 @@
               } @else if (run.findingCount === 0) {
                 No bottlenecks found.
               } @else {
-                {{ run.findingCount }} {{ run.findingCount === 1 ? 'finding' : 'findings' }}
-                @if (run.highestSeverity) {
-                  · Highest severity
-                  <span class="severity" [attr.data-severity]="run.highestSeverity">{{
-                    run.highestSeverity | titlecase
-                  }}</span>
+                {{ run.findingCount }}
+                {{ run.findingCount === 1 ? 'recommendation' : 'recommendations' }}
+                @if (run.topBottleneckType) {
+                  · Top bottleneck <span class="bottleneck">{{ run.topBottleneckType }}</span>
                 }
               }
+              <a
+                class="open-link"
+                [routerLink]="['/projects', projectId(), 'diagnoses']"
+                [queryParams]="{ diagnosis: run.id }"
+                >View results</a
+              >
             </p>
           </li>
         }

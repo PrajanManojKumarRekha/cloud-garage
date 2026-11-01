@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
-import { PROJECT_IDENTITY_CONFIG, ProjectApiClient } from './project-api.client';
-import { Project, ProjectContextResponse, ProjectPage } from './project.types';
+import { ProjectApiClient } from './project-api.client';
+import { Project, ProjectComponentDto, ProjectContextResponse, ProjectPage } from './project.types';
 
 describe('ProjectApiClient project reads', () => {
   let client: ProjectApiClient;
@@ -98,23 +98,47 @@ describe('ProjectApiClient project reads', () => {
       .flush({ message: 'Project not found' }, { status: 404, statusText: 'Not Found' });
     await assertion;
   });
+
+  it('creates a component without setting X-User-Id', async () => {
+    const request = {
+      name: 'Project Service',
+      componentType: 'SERVICE',
+      description: null,
+      technology: 'Spring Boot',
+      sourcePath: 'backend/project-service',
+      repositoryId: '5d0f8e2a-3b1c-4f6e-9a7d-2c4b6e8f0a12',
+    };
+    const created: ProjectComponentDto = {
+      id: 'c1d2e3f4-0000-4000-8000-000000000001',
+      name: 'Project Service',
+      componentType: 'SERVICE',
+      description: null,
+      technology: 'Spring Boot',
+      sourcePath: 'backend/project-service',
+      repositoryId: '5d0f8e2a-3b1c-4f6e-9a7d-2c4b6e8f0a12',
+    };
+
+    const result = firstValueFrom(client.createComponent(project.id, request));
+    const call = http.expectOne(`/api/v1/projects/${project.id}/components`);
+    expect(call.request.method).toBe('POST');
+    expect(call.request.body).toEqual(request);
+    expect(call.request.headers.has('X-User-Id')).toBe(false);
+    call.flush(created);
+
+    await expect(result).resolves.toEqual(created);
+  });
 });
 
-describe('ProjectApiClient project creation identity', () => {
-  const ownerId = '00000000-0000-4000-8000-000000000010';
+describe('ProjectApiClient project writes', () => {
   const draft = {
     name: 'Garage',
     description: 'Cloud diagnostics',
     architectureType: 'monolith' as const,
   };
 
-  function setup(production: boolean, mockProjectOwnerId: string | null) {
+  function setup() {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: PROJECT_IDENTITY_CONFIG, useValue: { production, mockProjectOwnerId } },
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     return {
       client: TestBed.inject(ProjectApiClient),
@@ -122,12 +146,12 @@ describe('ProjectApiClient project creation identity', () => {
     };
   }
 
-  it('posts the form through the relative gateway URL with the development owner header', async () => {
-    const { client, http } = setup(false, ownerId);
+  it('posts a new project through the gateway without X-User-Id', async () => {
+    const { client, http } = setup();
     const result = firstValueFrom(client.createProject(draft));
     const request = http.expectOne('/api/v1/projects');
     expect(request.request.method).toBe('POST');
-    expect(request.request.headers.get('X-User-Id')).toBe(ownerId);
+    expect(request.request.headers.has('X-User-Id')).toBe(false);
     expect(request.request.body).toEqual(draft);
     const project = { id: '0f070293-4040-4d38-8730-8085e49226a1', ...draft };
     request.flush(project, { status: 201, statusText: 'Created' });
@@ -135,47 +159,32 @@ describe('ProjectApiClient project creation identity', () => {
     http.verify();
   });
 
-  it('never sends the mock owner in production even if configured', async () => {
-    const { client, http } = setup(true, ownerId);
-    await expect(firstValueFrom(client.createProject(draft))).rejects.toThrow(
-      'user identity is configured',
-    );
-    http.expectNone('/api/v1/projects');
-    http.verify();
-  });
-
-  it('does not send an incomplete request when the development owner is missing', async () => {
-    const { client, http } = setup(false, null);
-    await expect(firstValueFrom(client.createProject(draft))).rejects.toThrow(
-      'user identity is configured',
-    );
-    http.expectNone('/api/v1/projects');
-    http.verify();
-  });
-});
-
-describe('ProjectApiClient component creation', () => {
-  const ownerId = '00000000-0000-4000-8000-000000000010';
-  const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
-  const componentId = '44444444-4444-4444-4444-444444444444';
-
-  function setup(production: boolean, mockProjectOwnerId: string | null) {
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: PROJECT_IDENTITY_CONFIG, useValue: { production, mockProjectOwnerId } },
-      ],
-    });
-    return {
-      client: TestBed.inject(ProjectApiClient),
-      http: TestBed.inject(HttpTestingController),
+  it('patches the encoded project URL without X-User-Id', async () => {
+    const { client, http } = setup();
+    const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
+    const updated = {
+      name: 'Garage API',
+      description: 'Updated cloud diagnostics',
+      architectureType: 'hybrid' as const,
     };
-  }
+    const result = firstValueFrom(client.updateProject('project/one', updated));
+    const request = http.expectOne('/api/v1/projects/project%2Fone');
 
-  it('posts a component with the configured owner header', async () => {
-    const { client, http } = setup(false, ownerId);
-    const result = firstValueFrom(
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.headers.has('X-User-Id')).toBe(false);
+    expect(request.request.body).toEqual(updated);
+
+    const updatedProject = { id: projectId, ...updated };
+    request.flush(updatedProject);
+    await expect(result).resolves.toEqual(updatedProject);
+    http.verify();
+  });
+
+  it('posts a component and a database table without X-User-Id', async () => {
+    const { client, http } = setup();
+    const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
+    const componentId = '44444444-4444-4444-4444-444444444444';
+    const componentResult = firstValueFrom(
       client.createComponent(projectId, {
         repositoryId: null,
         name: 'Orders',
@@ -185,10 +194,10 @@ describe('ProjectApiClient component creation', () => {
         sourcePath: null,
       }),
     );
-    const request = http.expectOne(`/api/v1/projects/${projectId}/components`);
-    expect(request.request.method).toBe('POST');
-    expect(request.request.headers.get('X-User-Id')).toBe(ownerId);
-    request.flush(
+    const componentRequest = http.expectOne(`/api/v1/projects/${projectId}/components`);
+    expect(componentRequest.request.method).toBe('POST');
+    expect(componentRequest.request.headers.has('X-User-Id')).toBe(false);
+    componentRequest.flush(
       {
         id: componentId,
         repositoryId: null,
@@ -200,25 +209,21 @@ describe('ProjectApiClient component creation', () => {
       },
       { status: 201, statusText: 'Created' },
     );
-    await result;
-    http.verify();
-  });
+    await componentResult;
 
-  it('posts a database table under the encoded component path', async () => {
-    const { client, http } = setup(false, ownerId);
-    const result = firstValueFrom(
+    const tableResult = firstValueFrom(
       client.createDatabaseTable(projectId, componentId, {
         tableName: 'orders',
         schemaName: 'public',
         description: null,
       }),
     );
-    const request = http.expectOne(
+    const tableRequest = http.expectOne(
       `/api/v1/projects/${projectId}/components/${componentId}/database-tables`,
     );
-    expect(request.request.method).toBe('POST');
-    expect(request.request.headers.get('X-User-Id')).toBe(ownerId);
-    request.flush(
+    expect(tableRequest.request.method).toBe('POST');
+    expect(tableRequest.request.headers.has('X-User-Id')).toBe(false);
+    tableRequest.flush(
       {
         id: '55555555-5555-5555-5555-555555555555',
         databaseComponentId: componentId,
@@ -233,7 +238,7 @@ describe('ProjectApiClient component creation', () => {
       },
       { status: 201, statusText: 'Created' },
     );
-    await result;
+    await tableResult;
     http.verify();
   });
 });
@@ -246,17 +251,7 @@ describe('ProjectApiClient component relationships', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        {
-          provide: PROJECT_IDENTITY_CONFIG,
-          useValue: {
-            production: false,
-            mockProjectOwnerId: '00000000-0000-4000-8000-000000000010',
-          },
-        },
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     client = TestBed.inject(ProjectApiClient);
     http = TestBed.inject(HttpTestingController);
@@ -289,53 +284,5 @@ describe('ProjectApiClient component relationships', () => {
     expect(call.request.headers.has('X-User-Id')).toBe(false);
     call.flush(null, { status: 204, statusText: 'No Content' });
     await result;
-  });
-});
-
-describe('ProjectApiClient project updates', () => {
-  const ownerId = '00000000-0000-4000-8000-000000000010';
-  const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
-  const draft = {
-    name: 'Garage API',
-    description: 'Updated cloud diagnostics',
-    architectureType: 'hybrid' as const,
-  };
-
-  function setup(production: boolean, mockProjectOwnerId: string | null) {
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: PROJECT_IDENTITY_CONFIG, useValue: { production, mockProjectOwnerId } },
-      ],
-    });
-    return {
-      client: TestBed.inject(ProjectApiClient),
-      http: TestBed.inject(HttpTestingController),
-    };
-  }
-
-  it('patches the encoded project URL with the draft and configured owner header', async () => {
-    const { client, http } = setup(false, ownerId);
-    const result = firstValueFrom(client.updateProject('project/one', draft));
-    const request = http.expectOne('/api/v1/projects/project%2Fone');
-
-    expect(request.request.method).toBe('PATCH');
-    expect(request.request.headers.get('X-User-Id')).toBe(ownerId);
-    expect(request.request.body).toEqual(draft);
-
-    const updatedProject = { id: projectId, ...draft };
-    request.flush(updatedProject);
-    await expect(result).resolves.toEqual(updatedProject);
-    http.verify();
-  });
-
-  it('does not send an update without the configured non-production owner', async () => {
-    const { client, http } = setup(true, ownerId);
-    await expect(firstValueFrom(client.updateProject(projectId, draft))).rejects.toThrow(
-      'Project editing is unavailable until user identity is configured.',
-    );
-    http.expectNone(`/api/v1/projects/${projectId}`);
-    http.verify();
   });
 });

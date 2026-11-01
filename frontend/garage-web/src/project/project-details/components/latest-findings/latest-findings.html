@@ -9,43 +9,45 @@
       </span>
       <div>
         <h2 id="latest-findings-heading">Latest Findings</h2>
-        <p>Review recent findings</p>
+        <p>From the latest completed diagnosis</p>
       </div>
     </div>
-    <button class="view-all" type="button">View all</button>
+    <a class="view-all" [routerLink]="['/projects', projectId(), 'diagnoses']">View all</a>
   </div>
 
-  @if (findings().length === 0) {
-    <p class="empty-state">No findings available yet.</p>
-  } @else {
-    <ul class="finding-list">
-      @for (finding of findings(); track finding.id) {
-        <li class="finding-row" [attr.data-severity]="finding.severity">
-          <span class="severity-icon" aria-hidden="true">
-            @if (finding.severity === 'HIGH') {
-              !
-            } @else if (finding.severity === 'MEDIUM') {
-              ~
-            } @else {
-              i
-            }
-          </span>
-          <div class="finding-details">
-            <strong>{{ finding.title }}</strong>
-            <p>{{ finding.description }}</p>
-            <div class="finding-meta">
-              <span>{{ finding.category }}</span>
-              <span>{{ finding.confidence }}% confidence</span>
-            </div>
-          </div>
-          <div class="finding-summary">
-            <span class="severity-badge">{{ finding.severity | titlecase }}</span>
-            <time [attr.datetime]="finding.createdAt">
-              {{ relativeTime(finding.createdAt) }}
-            </time>
-          </div>
-        </li>
+  @switch (status()) {
+    @case ('loading') {
+      <p class="empty-state" aria-live="polite">Loading findings…</p>
+    }
+    @case ('error') {
+      <p class="empty-state" role="alert">Latest findings couldn’t be loaded.</p>
+    }
+    @default {
+      @if (findings().length === 0) {
+        <p class="empty-state">No findings yet. Run a diagnosis from Predeployment.</p>
+      } @else {
+        <ul class="finding-list">
+          @for (finding of findings(); track finding.id) {
+            <li class="finding-row">
+              <span class="rank-icon" aria-hidden="true">{{ finding.rank }}</span>
+              <div class="finding-details">
+                <strong>{{ finding.title }}</strong>
+                <p>{{ finding.rationale }}</p>
+                <div class="finding-meta">
+                  <span>{{ finding.component }}</span>
+                  <span>Est. {{ finding.estimatedGain }}</span>
+                </div>
+              </div>
+              <div class="finding-summary">
+                <span class="bottleneck-badge">{{ finding.bottleneckLabel }}</span>
+                <time [attr.datetime]="finding.createdAt">
+                  {{ relativeTime(finding.createdAt) }}
+                </time>
+              </div>
+            </li>
+          }
+        </ul>
       }
-    </ul>
+    }
   }
 </section>

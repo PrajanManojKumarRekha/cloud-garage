@@ -1,0 +1,22 @@
+<div class="filters" role="group" aria-label="Filter recommendations by bottleneck">
+  <button
+    type="button"
+    [class.active]="selected() === ''"
+    [attr.aria-pressed]="selected() === ''"
+    (click)="selectedChange.emit('')"
+  >
+    <span>All</span>
+    <span class="count">{{ total() }}</span>
+  </button>
+  @for (bottleneck of bottlenecks(); track bottleneck.type) {
+    <button
+      type="button"
+      [class.active]="selected() === bottleneck.type"
+      [attr.aria-pressed]="selected() === bottleneck.type"
+      (click)="selectedChange.emit(bottleneck.type)"
+    >
+      <span>{{ bottleneck.label }}</span>
+      <span class="count">{{ bottleneck.count }}</span>
+    </button>
+  }
+</div>

@@ -1,25 +1,25 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import {
   CreateDiagnosisRequest,
   DiagnosisDetail,
   DiagnosisPage,
   DiagnosisResult,
+  DiagnosisStatus,
 } from './diagnosis.types';
 
 @Injectable({ providedIn: 'root' })
 export class DiagnosisApiClient {
   private readonly http = inject(HttpClient);
 
-  // Diagnoses get their own gateway prefix; /api/v1/projects/** is routed to the Project Service.
-  private readonly baseUrl = '/api/v1/diagnoses';
-
   listProjectDiagnoses(projectId: string, page = 0, size = 20): Observable<DiagnosisPage> {
-    return this.http.get<DiagnosisPage>(this.baseUrl, {
-      params: { projectId, page, size, sort: 'createdAt,desc' },
-    });
+    return this.http
+      .get<DiagnosisPageResponse>(`/api/v1/projects/${encodeURIComponent(projectId)}/diagnoses`, {
+        params: { page, size, sort: 'created_at,desc' },
+      })
+      .pipe(map(toDiagnosisPage));
   }
 
   createProjectDiagnosis(projectId: string, goal: string): Observable<unknown> {
@@ -48,4 +48,45 @@ export class DiagnosisApiClient {
       null,
     );
   }
+}
+
+// The Diagnosis Service answers in snake_case; the rest of the app uses the camelCase DiagnosisPage.
+interface DiagnosisSummaryResponse {
+  id: string;
+  project_id: string;
+  goal: string | null;
+  status: DiagnosisStatus;
+  created_at: string;
+  completed_at: string | null;
+  top_bottleneck_type: string | null;
+  finding_count: number | null;
+}
+
+interface DiagnosisPageResponse {
+  content: DiagnosisSummaryResponse[];
+  page: number;
+  size: number;
+  total_elements: number;
+  total_pages: number;
+  last: boolean;
+}
+
+function toDiagnosisPage(response: DiagnosisPageResponse): DiagnosisPage {
+  return {
+    content: response.content.map((run) => ({
+      id: run.id,
+      projectId: run.project_id,
+      goal: run.goal,
+      status: run.status,
+      createdAt: run.created_at,
+      completedAt: run.completed_at,
+      findingCount: run.finding_count,
+      topBottleneckType: run.top_bottleneck_type,
+    })),
+    page: response.page,
+    size: response.size,
+    totalElements: response.total_elements,
+    totalPages: response.total_pages,
+    last: response.last,
+  };
 }

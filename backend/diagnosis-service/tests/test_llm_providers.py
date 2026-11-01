@@ -226,3 +226,38 @@ async def test_provider_attribution():
     primary.behavior = "connection_error"
     await fallback.complete("test 2")
     assert fallback.last_provider_used == "openai"
+
+
+
+@pytest.mark.asyncio
+async def test_openai_call_does_not_block_other_requests():
+    """A slow OpenAI call runs in a thread, so the service keeps answering other requests."""
+    import time
+    from unittest.mock import MagicMock
+
+    from app.llm.providers.openai import OpenAIProvider
+
+    provider = OpenAIProvider(api_key="test-only-openai", model="test-model")
+
+    def slow_create(**_kwargs):
+        time.sleep(0.3)
+        return MagicMock(choices=[MagicMock(message=MagicMock(content="OpenAI response"))])
+
+    provider.client = MagicMock()
+    provider.client.chat.completions.create.side_effect = slow_create
+
+    ticks = 0
+
+    async def ticker():
+        nonlocal ticks
+        while True:
+            await asyncio.sleep(0.01)
+            ticks += 1
+
+    other_work = asyncio.create_task(ticker())
+    response = await provider.complete("test prompt")
+    other_work.cancel()
+
+    assert response == "OpenAI response"
+    assert ticks >= 5
+

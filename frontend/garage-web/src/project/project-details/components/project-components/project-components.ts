@@ -16,6 +16,9 @@ import {
 } from '../../../../shared/data-access/project/project.types';
 import { RequestStatus } from '../../../../shared/types/request-status';
 import { OutgoingRelationship } from '../../../store/project-details/project-details.selectors';
+import {
+  RepositoryDto,
+} from '../../../../shared/data-access/project/project.types';
 import { ComponentDraft, ComponentForm } from '../component-form/component-form';
 import { ComponentManagementForm } from '../component-management-form/component-management-form';
 
@@ -32,6 +35,7 @@ export class ProjectComponents {
   readonly saving = input(false);
   readonly saveError = input<string | null>(null);
   readonly saveStatus = input<RequestStatus>('idle');
+  readonly repositories = input<RepositoryDto[]>([]);
   readonly componentAdded = output<ComponentDraft>();
   readonly outgoingRelationships = input<Record<string, OutgoingRelationship[]>>({});
   readonly relationshipSaving = input(false);
@@ -43,6 +47,8 @@ export class ProjectComponents {
   readonly relationshipDeleted = output<string>();
 
   readonly addingComponent = signal(false);
+  // A save error belongs to the submission made in the open dialog, not to an earlier one.
+  protected readonly submittedSinceOpen = signal(false);
   private readonly selectedComponentId = signal<string | null>(null);
   readonly selectedComponent = computed(
     () =>
@@ -81,6 +87,7 @@ export class ProjectComponents {
   }
 
   showAddForm(): void {
+    this.submittedSinceOpen.set(false);
     this.addingComponent.set(true);
   }
 
@@ -88,9 +95,15 @@ export class ProjectComponents {
     this.addingComponent.set(false);
   }
 
+  // The page closes the dialog once the component is saved, so a failed save keeps what was typed.
   addComponent(draft: ComponentDraft): void {
+    this.submittedSinceOpen.set(true);
     if (this.saving()) return;
     this.componentAdded.emit(draft);
+  }
+
+  closeAddForm(): void {
+    this.addingComponent.set(false);
   }
 
   openManage(component: ProjectComponentDto): void {

@@ -27,6 +27,16 @@ export const routes: Routes = [
     ],
   },
   {
+    // GitHub and Bitbucket send the browser back here after the user approves access.
+    path: 'integrations/callback/:provider',
+    canActivate: [authenticatedGuard],
+    title: 'Connecting repository | Garage',
+    loadComponent: () =>
+      import('../../project/integration-callback/integration-callback').then(
+        (component) => component.IntegrationCallbackPage,
+      ),
+  },
+  {
     path: '',
     loadComponent: () =>
       import('../public-shell/public-shell').then((component) => component.PublicShell),

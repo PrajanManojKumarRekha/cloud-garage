@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { DIAGNOSIS_DASHBOARD_FIXTURE } from '../../diagnosis-dashboard.fixture';
 import { DiagnosisLatestSummary } from './diagnosis-latest-summary';
 
 describe('DiagnosisLatestSummary', () => {
@@ -12,14 +11,25 @@ describe('DiagnosisLatestSummary', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(DiagnosisLatestSummary);
-    fixture.componentRef.setInput('run', DIAGNOSIS_DASHBOARD_FIXTURE.latestRun);
+    fixture.componentRef.setInput('run', {
+      id: 'run-1',
+      goal: 'Make checkout faster',
+      status: 'COMPLETED',
+      startedAt: '2026-10-31T23:27:00Z',
+      completedAt: '2026-10-31T23:28:05Z',
+      duration: '1m 05s',
+      recommendationCount: 5,
+      topBottleneck: 'CPU',
+    });
     fixture.detectChanges();
   });
 
-  it('renders latest run values', () => {
-    expect(fixture.nativeElement.textContent).toContain('Analysis complete');
-    expect(fixture.nativeElement.textContent).toContain('12');
-    expect(fixture.nativeElement.textContent).toContain('4m 32s');
-    expect(fixture.nativeElement.textContent).toContain('HIGH');
+  it('renders the goal, recommendation count, duration, and top bottleneck', () => {
+    const text = fixture.nativeElement.textContent;
+
+    expect(text).toContain('Make checkout faster');
+    expect(text).toContain('5');
+    expect(text).toContain('1m 05s');
+    expect(text).toContain('CPU');
   });
 });

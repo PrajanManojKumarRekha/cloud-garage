@@ -23,7 +23,8 @@ function run(overrides: Partial<DiagnosisSummary>): DiagnosisSummary {
     createdAt: '2026-10-15T18:30:00Z',
     completedAt: '2026-10-15T18:31:12Z',
     findingCount: 3,
-    highestSeverity: 'HIGH',
+    goal: 'Make checkout faster',
+    topBottleneckType: 'cpu',
     ...overrides,
   };
 }
@@ -101,11 +102,11 @@ describe('DiagnosisHistoryPage', () => {
           status: 'RUNNING',
           completedAt: null,
           findingCount: null,
-          highestSeverity: null,
+          topBottleneckType: null,
         }),
         run({ id: 'b' }),
-        run({ id: 'c', status: 'FAILED', findingCount: null, highestSeverity: null }),
-        run({ id: 'd', findingCount: 0, highestSeverity: null }),
+        run({ id: 'c', status: 'FAILED', findingCount: null, topBottleneckType: null }),
+        run({ id: 'd', findingCount: 0, topBottleneckType: null }),
       ]),
     });
     const rows = Array.from(element.querySelectorAll('.history-row'));
@@ -113,8 +114,8 @@ describe('DiagnosisHistoryPage', () => {
     expect(rows[0].textContent).toContain('Running');
     expect(rows[0].textContent).toContain('Results will appear');
     expect(rows[1].querySelector('time')?.getAttribute('datetime')).toBe('2026-10-15T18:30:00Z');
-    expect(rows[1].textContent).toContain('3 findings');
-    expect(rows[1].textContent).toContain('High');
+    expect(rows[1].textContent).toContain('3 recommendations');
+    expect(rows[1].textContent).toContain('Top bottleneck cpu');
     expect(rows[2].textContent).toContain('didn’t finish');
     expect(rows[3].textContent).toContain('No bottlenecks found');
     expect(element.querySelector('.list-summary')?.textContent).toContain('4 diagnoses');
@@ -148,5 +149,15 @@ describe('DiagnosisHistoryPage', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('Please try again');
     element.querySelector<HTMLButtonElement>('button')!.click();
     expect(dispatch).toHaveBeenLastCalledWith(actions.loadRequested({ projectId, page: 1 }));
+  });
+
+  it('shows each run’s goal and links it to its results on the Predeployment page', () => {
+    const { element } = setup({ status: 'success', result: pageOf([run({ id: 'b' })]) });
+
+    const row = element.querySelector('.history-row');
+    expect(row?.textContent).toContain('Make checkout faster');
+    expect(row?.querySelector('.open-link')?.getAttribute('href')).toBe(
+      `/projects/${projectId}/diagnoses?diagnosis=b`,
+    );
   });
 });

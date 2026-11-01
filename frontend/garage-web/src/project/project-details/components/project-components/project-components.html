@@ -73,10 +73,14 @@
         <span class="dialog-close-icon">×</span>
       </button>
     </div>
+    @if (submittedSinceOpen() && saveError(); as message) {
+      <p class="save-error" role="alert">{{ message }}</p>
+    }
     <app-component-form
       [showCancel]="true"
       [saving]="saving()"
       [errorMessage]="saveError()"
+      [repositories]="repositories()"
       (submitted)="addComponent($event)"
       (cancelRequested)="cancelAdd()"
     />
