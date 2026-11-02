@@ -33,12 +33,36 @@
     <app-project-components
       class="panel"
       [components]="projectComponents()"
+      [repositories]="projectRepositories()"
+      [saving]="isAddingComponent()"
+      [saveError]="componentAddError()"
       (componentAdded)="addProjectComponent($event)"
+      [outgoingRelationships]="outgoingRelationships()"
+      [relationshipSaving]="isAddingRelationship()"
+      [relationshipSaveStatus]="relationshipAddStatus()"
+      [relationshipSaveError]="relationshipAddError()"
+      [relationshipDeletingIds]="relationshipDeletingIds()"
+      [relationshipDeleteError]="relationshipDeleteError()"
+      (relationshipAdded)="addComponentRelationship($event)"
+      (relationshipDeleted)="deleteComponentRelationship($event)"
     />
 
-    <app-database-tables class="panel" [tables]="projectDatabaseTables()" />
+    <app-database-tables
+      class="panel"
+      [tables]="projectDatabaseTables()"
+      [databaseComponents]="databaseComponents()"
+      [saving]="isAddingDatabaseTable()"
+      [saveError]="databaseTableAddError()"
+      [saveStatus]="databaseTableAddStatus()"
+      (tableAdded)="addDatabaseTable($event)"
+    />
 
-    <app-latest-findings class="panel" [findings]="latestFindings" />
+    <app-latest-findings
+      class="panel"
+      [findings]="latestFindings()"
+      [status]="latestFindingsStatus()"
+      [projectId]="projectId()"
+    />
   </div>
 } @else {
   <nav class="breadcrumb" aria-label="Breadcrumb">

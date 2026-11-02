@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, input, signal } from '@angular/core';
 
-import { DiagnosisFindingViewModel } from '../../diagnosis-dashboard.types';
+import { DashboardRecommendation } from '../../diagnosis-dashboard.types';
 
 @Component({
   selector: 'app-diagnosis-finding-card',
@@ -10,14 +10,10 @@ import { DiagnosisFindingViewModel } from '../../diagnosis-dashboard.types';
   styleUrl: './diagnosis-finding-card.scss',
 })
 export class DiagnosisFindingCard {
-  readonly finding = input.required<DiagnosisFindingViewModel>();
+  readonly finding = input.required<DashboardRecommendation>();
   readonly expanded = signal(false);
 
   toggle(): void {
     this.expanded.update((value) => !value);
-  }
-
-  severityClass(): string {
-    return this.finding().severity.toLowerCase();
   }
 }

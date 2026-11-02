@@ -1,32 +1,26 @@
-<div class="toolbar" role="search" aria-label="Filter diagnosis findings">
+<div class="toolbar" role="search" aria-label="Filter recommendations">
   <label class="search-field">
-    <span class="sr-only">Search findings</span>
-    <input type="search" placeholder="Search findings" (input)="emitChange($event, 'search')" />
-  </label>
-  <label>
-    <span class="sr-only">Severity</span>
-    <select (change)="emitChange($event, 'severity')">
-      <option value="">All severities</option>
-      <option value="CRITICAL">Critical</option>
-      <option value="HIGH">High</option>
-      <option value="MEDIUM">Medium</option>
-      <option value="LOW">Low</option>
-    </select>
+    <span class="sr-only">Search recommendations</span>
+    <input
+      type="search"
+      placeholder="Search recommendations"
+      (input)="emitChange($event, 'search')"
+    />
   </label>
   <label>
     <span class="sr-only">Component</span>
     <select (change)="emitChange($event, 'component')">
       <option value="">All components</option>
-      <option value="project-service">Project Service</option>
-      <option value="web-client">Web Client</option>
-      <option value="database">Database</option>
+      @for (component of components(); track component.id) {
+        <option [value]="component.id">{{ component.name }}</option>
+      }
     </select>
   </label>
   <label>
-    <span class="sr-only">Sort findings</span>
+    <span class="sr-only">Sort recommendations</span>
     <select (change)="emitChange($event, 'sort')">
-      <option value="latest">Latest run</option>
-      <option value="severity">Highest severity</option>
+      <option value="rank">Rank</option>
+      <option value="gain">Largest estimated gain</option>
     </select>
   </label>
 </div>

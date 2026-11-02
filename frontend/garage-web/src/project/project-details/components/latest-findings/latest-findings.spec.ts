@@ -1,36 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
-import { LatestFindingSummary } from '../../project-details.types';
+import { DashboardRecommendation } from '../../../../diagnosis/predeployment-diagnoses/diagnosis-dashboard.types';
 import { LatestFindings } from './latest-findings';
 
-const findings: LatestFindingSummary[] = [
-  {
-    id: 'high',
-    title: 'N+1 queries in predictions',
-    description: 'Multiple database queries detected while loading prediction data.',
-    severity: 'HIGH',
-    category: 'Performance',
-    confidence: 92,
-    createdAt: '2026-10-19T14:05:00Z',
-  },
-  {
-    id: 'medium',
-    title: 'Inefficient database index',
-    description: 'A frequently filtered database column may be missing an index.',
-    severity: 'MEDIUM',
-    category: 'Database',
-    confidence: 78,
-    createdAt: '2026-10-18T09:30:00Z',
-  },
-  {
-    id: 'low',
-    title: 'Large bundle size',
-    description: 'Frontend bundle size is above the recommended threshold.',
-    severity: 'LOW',
-    category: 'Frontend',
-    confidence: 65,
-    createdAt: '2026-10-16T16:45:00Z',
-  },
+const findings: DashboardRecommendation[] = [
+  recommendation(1, 'Add an index for customer lookup', 'database', 'Database'),
+  recommendation(2, 'Cache the price lookup', 'cpu', 'CPU'),
 ];
 
 describe('LatestFindings', () => {
@@ -39,30 +15,51 @@ describe('LatestFindings', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LatestFindings],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(LatestFindings);
+    fixture.componentRef.setInput('projectId', 'project-1');
     fixture.componentRef.setInput('findings', findings);
     fixture.detectChanges();
   });
 
-  it('shows an empty state when no findings are available', () => {
+  it('renders each recommendation with its rank, bottleneck, component, and estimate', () => {
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelectorAll('.finding-row')).toHaveLength(2);
+    expect(
+      [...element.querySelectorAll('.rank-icon')].map((icon) => icon.textContent?.trim()),
+    ).toEqual(['1', '2']);
+    expect(element.textContent).toContain('Add an index for customer lookup');
+    expect(element.textContent).toContain('The lookup can scan many records.');
+    expect(element.textContent).toContain('Database');
+    expect(element.textContent).toContain('Checkout API');
+    expect(element.textContent).toContain('Est. 25% on latencyP95');
+    expect(element.querySelector('time')).not.toBeNull();
+  });
+
+  it('links View all to the Predeployment page', () => {
+    expect(fixture.nativeElement.querySelector('.view-all')?.getAttribute('href')).toBe(
+      '/projects/project-1/diagnoses',
+    );
+  });
+
+  it('shows an empty state when no diagnosis has completed', () => {
     fixture.componentRef.setInput('findings', []);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('No findings available yet.');
+    expect(fixture.nativeElement.textContent).toContain('No findings yet.');
   });
 
-  it('renders titles, descriptions, severity, category, confidence, and timestamps', () => {
-    const text = fixture.nativeElement.textContent;
+  it('shows loading and error states', () => {
+    fixture.componentRef.setInput('status', 'loading');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Loading findings…');
 
-    expect(text).toContain('N+1 queries in predictions');
-    expect(text).toContain('Multiple database queries detected while loading prediction data.');
-    expect(text).toContain('High');
-    expect(text).toContain('Performance');
-    expect(text).toContain('92% confidence');
-    expect(text).toContain('days ago');
-    expect(fixture.nativeElement.querySelector('time')).not.toBeNull();
+    fixture.componentRef.setInput('status', 'error');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Latest findings couldn’t be loaded.');
   });
 
   it('formats valid ISO timestamps as relative dates', () => {
@@ -77,14 +74,28 @@ describe('LatestFindings', () => {
   it('handles invalid timestamps without throwing', () => {
     expect(fixture.componentInstance.relativeTime('not-a-date')).toBe('Unknown date');
   });
-
-  it('renders all supported severities and multiple rows', () => {
-    const rows = fixture.nativeElement.querySelectorAll('.finding-row');
-    const badges = Array.from(
-      fixture.nativeElement.querySelectorAll('.severity-badge'),
-    ) as HTMLElement[];
-
-    expect(rows).toHaveLength(3);
-    expect(badges.map((badge) => badge.textContent?.trim())).toEqual(['High', 'Medium', 'Low']);
-  });
 });
+
+function recommendation(
+  rank: number,
+  title: string,
+  bottleneckType: string,
+  bottleneckLabel: string,
+): DashboardRecommendation {
+  return {
+    id: `run-1-${rank}`,
+    rank,
+    title,
+    rationale: 'The lookup can scan many records.',
+    proposedChange: 'Add an index on the customer lookup column.',
+    bottleneckType,
+    bottleneckLabel,
+    strategy: 'indexing',
+    componentId: 'c-api',
+    component: 'Checkout API',
+    estimatedGainPercent: 25,
+    estimatedGain: '25% on latencyP95',
+    evidence: [],
+    createdAt: '2026-10-19T14:05:00Z',
+  };
+}

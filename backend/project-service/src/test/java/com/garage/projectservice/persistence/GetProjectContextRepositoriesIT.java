@@ -212,7 +212,7 @@ class GetProjectContextRepositoriesIT extends PostgresTestContainer {
   private ComponentRelationship persistRelationship(
       UUID projectId, UUID sourceComponentId, UUID targetComponentId) {
     return entityManager.persistAndFlush(
-        new ComponentRelationship(projectId, sourceComponentId, targetComponentId, "depends_on"));
+        new ComponentRelationship(projectId, sourceComponentId, targetComponentId, "DEPENDS_ON"));
   }
 
   private Environment persistEnvironment(UUID projectId, String name) {

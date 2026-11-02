@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 
-import { DiagnosisFindingViewModel } from '../../diagnosis-dashboard.types';
+import { DashboardRecommendation } from '../../diagnosis-dashboard.types';
 import { DiagnosisFindingCard } from '../diagnosis-finding-card/diagnosis-finding-card';
 
 @Component({
@@ -10,5 +10,5 @@ import { DiagnosisFindingCard } from '../diagnosis-finding-card/diagnosis-findin
   styleUrl: './diagnosis-findings-list.scss',
 })
 export class DiagnosisFindingsList {
-  readonly findings = input.required<DiagnosisFindingViewModel[]>();
+  readonly findings = input.required<DashboardRecommendation[]>();
 }

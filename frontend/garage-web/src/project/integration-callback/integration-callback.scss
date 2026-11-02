@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+.callback-page {
+  margin: 4rem auto;
+  max-width: 32rem;
+  padding: 0 1rem;
+}
+
+h1 {
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0 0 0.75rem;
+}
+
+p {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0 0 1.25rem;
+}
+
+a {
+  color: var(--color-primary);
+  font-weight: 600;
+}

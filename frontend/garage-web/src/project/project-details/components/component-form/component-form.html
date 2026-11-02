@@ -72,6 +72,31 @@
   </div>
 
   <div class="form-row">
+    <label for="component-repository">Repository</label>
+    <div class="field">
+      <select
+        id="component-repository"
+        formControlName="repositoryId"
+        aria-describedby="component-repository-hint"
+      >
+        <option value="">No repository</option>
+        @for (repository of repositories(); track repository.id) {
+          <option [value]="repository.id">
+            {{ repositoryName(repository) }} ({{ repository.provider }})
+          </option>
+        }
+      </select>
+      <p id="component-repository-hint" class="hint">
+        @if (repositories().length === 0) {
+          Link a repository in Settings → Integrations to choose it here.
+        } @else {
+          Diagnoses read this component’s code from the chosen repository.
+        }
+      </p>
+    </div>
+  </div>
+
+  <div class="form-row">
     <label for="component-source-path">Source path</label>
     <div class="field">
       <input
@@ -79,7 +104,12 @@
         type="text"
         formControlName="sourcePath"
         placeholder="e.g. backend/project-service"
+        aria-describedby="component-source-path-hint"
       />
+      <p id="component-source-path-hint" class="hint">
+        The folder inside the repository that holds this component. Leave it empty and diagnoses
+        read only the repository’s setup files.
+      </p>
     </div>
   </div>
 
@@ -87,6 +117,11 @@
     @if (showCancel()) {
       <button class="cancel-button" type="button" (click)="cancelRequested.emit()">Cancel</button>
     }
-    <button type="submit">Save component</button>
+    @if (errorMessage()) {
+      <p class="error" role="alert">{{ errorMessage() }}</p>
+    }
+    <button type="submit" [disabled]="saving()">
+      {{ saving() ? 'Saving…' : 'Save component' }}
+    </button>
   </div>
 </form>

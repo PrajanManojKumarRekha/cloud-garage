@@ -151,15 +151,8 @@ in others. Use the custom domain as `auth0.domain`.
   `returnUrl` query parameter, and the sign-in page returns them there after Auth0 redirects
   back. Routes outside `/projects` stay public, including `/user/register`.
 
-### Temporary project owner for local development (SCRUM-10)
+### API identity
 
-The development configuration supplies `mockProjectOwnerId` as
-`00000000-0000-4000-8000-000000000010`. Project creation sends it in `X-User-Id`
-through the existing `/api/**` development proxy to the gateway. Run `npm start`
-with the local Docker services running to use this configuration.
-
-All projects created this way share one test owner. This is not an authenticated
-Auth0 identity, and no Auth0 subject-to-UUID mapping is performed. The production
-configuration has no mock owner, and the client rejects creation in production
-even if a mock ID is accidentally configured. Replace this temporary behavior
-with the team's agreed user identity contract when it is available.
+Development and production both send requests to `/api/**`. The Auth0 HTTP interceptor
+attaches the bearer token, and the API gateway validates it, resolves the user, and
+injects `X-User-Id`. The frontend does not set that header.

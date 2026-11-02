@@ -11,16 +11,19 @@ describe('DiagnosisToolbar', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(DiagnosisToolbar);
+    fixture.componentRef.setInput('components', [
+      { id: 'c-api', name: 'Checkout API', recommendationCount: 1 },
+    ]);
     fixture.detectChanges();
   });
 
-  it('renders search, severity, component, and sort controls', () => {
+  it('renders search, the project components, and sort controls', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('input[type="search"]')).not.toBeNull();
-    expect(element.querySelectorAll('select')).toHaveLength(3);
-    expect(element.textContent).toContain('All severities');
+    expect(element.querySelectorAll('select')).toHaveLength(2);
     expect(element.textContent).toContain('All components');
-    expect(element.textContent).toContain('Latest run');
+    expect(element.textContent).toContain('Checkout API');
+    expect(element.textContent).toContain('Largest estimated gain');
   });
 });

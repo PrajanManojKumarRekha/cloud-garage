@@ -35,6 +35,10 @@ describe('ProjectService', () => {
     listProjects: ReturnType<typeof vi.fn>;
     getProjectById: ReturnType<typeof vi.fn>;
     getProjectContext: ReturnType<typeof vi.fn>;
+    createComponent: ReturnType<typeof vi.fn>;
+    createDatabaseTable: ReturnType<typeof vi.fn>;
+    createComponentRelationship: ReturnType<typeof vi.fn>;
+    deleteComponentRelationship: ReturnType<typeof vi.fn>;
   };
   let service: ProjectService;
 
@@ -45,6 +49,10 @@ describe('ProjectService', () => {
       listProjects: vi.fn().mockReturnValue(of(page)),
       getProjectById: vi.fn().mockReturnValue(of(project)),
       getProjectContext: vi.fn().mockReturnValue(of(context)),
+      createComponent: vi.fn(),
+      createDatabaseTable: vi.fn(),
+      createComponentRelationship: vi.fn(),
+      deleteComponentRelationship: vi.fn(),
     };
     TestBed.configureTestingModule({ providers: [{ provide: ProjectApiClient, useValue: api }] });
     service = TestBed.inject(ProjectService);
@@ -85,5 +93,41 @@ describe('ProjectService', () => {
   it('retrieves the project context by project ID', async () => {
     await expect(firstValueFrom(service.getProjectContext(project.id))).resolves.toEqual(context);
     expect(api.getProjectContext).toHaveBeenCalledWith(project.id);
+  });
+
+  it('creates a component through the API client', async () => {
+    const request = {
+      repositoryId: null,
+      name: 'Orders',
+      componentType: 'service' as const,
+      description: null,
+      technology: null,
+      sourcePath: null,
+    };
+    const component = { id: '44444444-4444-4444-4444-444444444444', ...request };
+    api.createComponent.mockReturnValue(of(component));
+    await expect(firstValueFrom(service.createComponent(project.id, request))).resolves.toEqual(
+      component,
+    );
+    expect(api.createComponent).toHaveBeenCalledWith(project.id, request);
+  });
+
+  it('creates and deletes component relationships through the API client', async () => {
+    const request = {
+      sourceComponentId: '44444444-4444-4444-4444-444444444444',
+      targetComponentId: '55555555-5555-5555-5555-555555555555',
+      relationshipType: 'DEPENDS_ON' as const,
+    };
+    const relationship = { id: '66666666-6666-6666-6666-666666666666', ...request };
+    api.createComponentRelationship.mockReturnValue(of(relationship));
+    api.deleteComponentRelationship.mockReturnValue(of(undefined));
+
+    await expect(
+      firstValueFrom(service.createComponentRelationship(project.id, request)),
+    ).resolves.toEqual(relationship);
+    await firstValueFrom(service.deleteComponentRelationship(project.id, relationship.id));
+
+    expect(api.createComponentRelationship).toHaveBeenCalledWith(project.id, request);
+    expect(api.deleteComponentRelationship).toHaveBeenCalledWith(project.id, relationship.id);
   });
 });

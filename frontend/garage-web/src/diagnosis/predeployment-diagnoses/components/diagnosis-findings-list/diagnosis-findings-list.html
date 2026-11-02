@@ -1,8 +1,8 @@
 <section class="findings-list" aria-labelledby="findings-heading">
   <div class="section-heading">
     <div>
-      <p class="eyebrow">Diagnosis output</p>
-      <h2 id="findings-heading">Findings</h2>
+      <p class="eyebrow">Latest completed diagnosis</p>
+      <h2 id="findings-heading">Recommendations</h2>
     </div>
     <span class="result-count">{{ findings().length }} shown</span>
   </div>
@@ -14,6 +14,6 @@
       }
     </div>
   } @else {
-    <p class="empty-state">No findings match the selected filters.</p>
+    <p class="empty-state">No recommendations match the selected filters.</p>
   }
 </section>

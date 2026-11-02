@@ -149,7 +149,7 @@ Do not store credentials or tokens in this table.
 
 ### `component_relationships`
 
-A directed link between two components, for example "A calls B over HTTP".
+A directed link between two components, for example "A calls B".
 
 | Column | Type | Notes |
 |---|---|---|
@@ -157,11 +157,13 @@ A directed link between two components, for example "A calls B over HTTP".
 | `project_id` | UUID | Not null, FK to `projects` |
 | `source_component_id` | UUID | Not null, FK to `project_components` |
 | `target_component_id` | UUID | Not null, FK to `project_components` |
-| `relationship_type` | VARCHAR(50) | Not null. One of `http`, `grpc`, `depends_on`, `publishes_to`, `other` |
+| `relationship_type` | VARCHAR(50) | Not null. One of `CALLS`, `DEPENDS_ON`, `READS_FROM`, `WRITES_TO`, `PUBLISHES_TO`, `SUBSCRIBES_TO` |
 | `created_at`, `updated_at` | TIMESTAMPTZ | Not null |
 
-A component cannot relate to itself (`CHECK source <> target`), and the same source, target,
-and type cannot be recorded twice (`UNIQUE`).
+A component cannot relate to itself (`CHECK source <> target`), and the same project, source,
+target, and type cannot be recorded twice (`UNIQUE`). Two components can still be linked by
+several relationships of different types. Deleting a component also deletes every relationship
+where it is the source or the target.
 
 ### `component_environments`
 

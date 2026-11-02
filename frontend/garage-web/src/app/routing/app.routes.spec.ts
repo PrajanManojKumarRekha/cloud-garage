@@ -207,7 +207,7 @@ describe('application routes', () => {
 
     await harness.navigateByUrl(`/projects/${projectId}`);
 
-    expect(TestBed.inject(ProjectService).getProjectById).toHaveBeenCalledWith(projectId);
+    expect(TestBed.inject(ProjectService).getProjectContext).toHaveBeenCalledWith(projectId);
     expect(TestBed.inject(ProjectService).getProjectContext).toHaveBeenCalledWith(projectId);
     expect(TestBed.inject(Title).getTitle()).toBe('Project details | Garage');
   });
@@ -232,7 +232,7 @@ describe('application routes', () => {
         `/projects/${projectId}/${child}`,
       );
       expect(TestBed.inject(Title).getTitle()).toBe(title);
-      expect(TestBed.inject(ProjectService).getProjectById).toHaveBeenCalledWith(projectId);
+      expect(TestBed.inject(ProjectService).getProjectContext).toHaveBeenCalledWith(projectId);
     },
   );
 
@@ -254,7 +254,7 @@ describe('application routes', () => {
       `/projects/${projectId}/settings/integrations`,
     );
     expect(TestBed.inject(Title).getTitle()).toBe('Integrations | Garage');
-    expect(TestBed.inject(ProjectService).getProjectById).toHaveBeenCalledWith(projectId);
+    expect(TestBed.inject(ProjectService).getProjectContext).toHaveBeenCalledWith(projectId);
   });
 
   it('shows the project sidebar only inside a selected project', async () => {
@@ -277,18 +277,18 @@ describe('application routes', () => {
   it('reloads the selected project only when the project ID changes', async () => {
     const first = '0f070293-4040-4d38-8730-8085e49226a1';
     const second = '1f070293-4040-4d38-8730-8085e49226a1';
-    const getProjectById = TestBed.inject(ProjectService).getProjectById as ReturnType<
+    const getProjectContext = TestBed.inject(ProjectService).getProjectContext as ReturnType<
       typeof vi.fn
     >;
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl(`/projects/${first}`);
     await harness.navigateByUrl(`/projects/${first}/settings`);
-    expect(getProjectById).toHaveBeenCalledTimes(1);
+    expect(getProjectContext).toHaveBeenCalledTimes(1);
 
     await harness.navigateByUrl(`/projects/${second}/settings`);
-    expect(getProjectById).toHaveBeenCalledTimes(2);
-    expect(getProjectById).toHaveBeenLastCalledWith(second);
+    expect(getProjectContext).toHaveBeenCalledTimes(2);
+    expect(getProjectContext).toHaveBeenLastCalledWith(second);
   });
 
   it.each([

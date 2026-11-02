@@ -9,6 +9,7 @@ import {
   ProjectContextResponse,
   RepositoryDto,
 } from '../../../shared/data-access/project/project.types';
+import { initialProjectDetailsState } from '../project-details/project-details.reducer';
 import { projectContextActions as actions } from './project-context.actions';
 import { ProjectContextEffects } from './project-context.effects';
 import {
@@ -160,13 +161,18 @@ describe('Project context selectors', () => {
   });
 
   it('reuses the graph until the stored context changes', () => {
-    const state = (context: ProjectContextResponse) => ({
-      projectContext: { projectId, context, status: 'success' as const, error: null },
+    const loadedState = (context: ProjectContextResponse) => ({
+      projectDetails: {
+        ...initialProjectDetailsState,
+        projectId,
+        details: context,
+        status: 'success' as const,
+      },
     });
     const context = contextFor(projectId);
-    const first = selectArchitectureGraph(state(context));
-    expect(selectArchitectureGraph(state(context))).toBe(first);
-    expect(selectArchitectureGraph(state(contextFor(projectId)))).not.toBe(first);
+    const first = selectArchitectureGraph(loadedState(context));
+    expect(selectArchitectureGraph(loadedState(context))).toBe(first);
+    expect(selectArchitectureGraph(loadedState(contextFor(projectId)))).not.toBe(first);
   });
 });
 

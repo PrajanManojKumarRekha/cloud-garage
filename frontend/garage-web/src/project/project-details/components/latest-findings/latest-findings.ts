@@ -1,16 +1,20 @@
-import { TitleCasePipe } from '@angular/common';
 import { Component, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { LatestFindingSummary } from '../../project-details.types';
+import { DashboardRecommendation } from '../../../../diagnosis/predeployment-diagnoses/diagnosis-dashboard.types';
+
+export type LatestFindingsStatus = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-latest-findings',
-  imports: [TitleCasePipe],
+  imports: [RouterLink],
   templateUrl: './latest-findings.html',
   styleUrl: './latest-findings.scss',
 })
 export class LatestFindings {
-  readonly findings = input.required<LatestFindingSummary[]>();
+  readonly findings = input.required<readonly DashboardRecommendation[]>();
+  readonly status = input<LatestFindingsStatus>('ready');
+  readonly projectId = input.required<string>();
 
   relativeTime(createdAt: string, now = new Date()): string {
     const createdDate = new Date(createdAt);

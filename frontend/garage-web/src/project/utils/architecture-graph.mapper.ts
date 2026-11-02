@@ -42,7 +42,15 @@ const COMPONENT_TYPE_LABELS: Record<ComponentType, string> = {
   FUNCTION: 'Function',
 };
 
-const RELATIONSHIP_LABELS: Record<RelationshipType, string> = {
+type LegacyRelationshipType = 'http' | 'grpc' | 'depends_on' | 'publishes_to' | 'other';
+
+const RELATIONSHIP_LABELS: Record<RelationshipType | LegacyRelationshipType, string> = {
+  CALLS: 'Calls',
+  DEPENDS_ON: 'Depends on',
+  READS_FROM: 'Reads from',
+  WRITES_TO: 'Writes to',
+  PUBLISHES_TO: 'Publishes to',
+  SUBSCRIBES_TO: 'Subscribes to',
   http: 'HTTP',
   grpc: 'gRPC',
   depends_on: 'Depends on',

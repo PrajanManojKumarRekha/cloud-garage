@@ -46,13 +46,12 @@ public class DeleteProjectComponentService {
             .findByComponentIdAndProjectId(componentId, projectId)
             .orElseThrow(() -> new ComponentNotFoundException(componentId));
 
-    if (relationshipRepository.existsByProjectIdAndSourceComponentId(projectId, componentId)
-        || relationshipRepository.existsByProjectIdAndTargetComponentId(projectId, componentId)
-        || databaseTableRepository.existsByDatabaseComponentId(componentId)
+    if (databaseTableRepository.existsByDatabaseComponentId(componentId)
         || componentEnvironmentRepository.existsByComponentId(componentId)) {
       throw new ComponentInUseException(componentId);
     }
 
+    relationshipRepository.deleteAllByProjectIdAndComponentId(projectId, componentId);
     componentRepository.delete(component);
   }
 }

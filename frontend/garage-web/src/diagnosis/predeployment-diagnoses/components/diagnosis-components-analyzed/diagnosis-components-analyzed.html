@@ -7,15 +7,26 @@
     <span class="component-total">{{ components().length }}</span>
   </div>
 
-  <div class="components">
-    @for (component of components(); track component.id) {
-      <div class="component-row">
-        <span>{{ component.name }}</span>
-        <span class="complete">
-          <span aria-hidden="true">✓</span>
-          Complete
-        </span>
-      </div>
-    }
-  </div>
+  @if (components().length) {
+    <div class="components">
+      @for (component of components(); track component.id) {
+        <div class="component-row">
+          <span>{{ component.name }}</span>
+          @if (component.recommendationCount) {
+            <span class="flagged">
+              {{ component.recommendationCount }}
+              {{ component.recommendationCount === 1 ? 'recommendation' : 'recommendations' }}
+            </span>
+          } @else {
+            <span class="complete">
+              <span aria-hidden="true">✓</span>
+              No recommendations
+            </span>
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <p class="empty-note">This project has no components yet. Add them on the Overview page.</p>
+  }
 </article>
