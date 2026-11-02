@@ -16,9 +16,7 @@ import {
 } from '../../../../shared/data-access/project/project.types';
 import { RequestStatus } from '../../../../shared/types/request-status';
 import { OutgoingRelationship } from '../../../store/project-details/project-details.selectors';
-import {
-  RepositoryDto,
-} from '../../../../shared/data-access/project/project.types';
+import { RepositoryDto } from '../../../../shared/data-access/project/project.types';
 import { ComponentDraft, ComponentForm } from '../component-form/component-form';
 import { ComponentManagementForm } from '../component-management-form/component-management-form';
 

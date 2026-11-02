@@ -31,9 +31,7 @@ export function toCreateProjectComponentRequest(
 export function mapProjectComponentResponse(component: ProjectComponentDto): ProjectComponentDto {
   const raw = component.componentType;
   const normalized =
-    typeof raw === 'string'
-      ? (raw.toUpperCase().replace(/-/g, '_') as ComponentType)
-      : raw;
+    typeof raw === 'string' ? (raw.toUpperCase().replace(/-/g, '_') as ComponentType) : raw;
   const componentType = COMPONENT_TYPES.includes(normalized) ? normalized : raw;
   return { ...component, componentType };
 }

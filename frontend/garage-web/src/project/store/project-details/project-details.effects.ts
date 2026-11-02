@@ -102,10 +102,7 @@ export class ProjectDetailsEffects {
               of(
                 actions.componentAddFailed({
                   projectId,
-                  error: toUserMessage(
-                    error,
-                    'We couldn’t save this component. Please try again.',
-                  ),
+                  error: toUserMessage(error, 'We couldn’t save this component. Please try again.'),
                 }),
               ),
             ),

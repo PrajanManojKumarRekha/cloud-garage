@@ -10,7 +10,10 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { DatabaseTableDto, ProjectComponentDto } from '../../../../shared/data-access/project/project.types';
+import {
+  DatabaseTableDto,
+  ProjectComponentDto,
+} from '../../../../shared/data-access/project/project.types';
 import { RequestStatus } from '../../../../shared/types/request-status';
 import { DatabaseTableDraft, DatabaseTableForm } from '../database-table-form/database-table-form';
 

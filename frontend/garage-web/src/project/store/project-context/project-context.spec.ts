@@ -9,9 +9,7 @@ import {
   ProjectContextResponse,
   RepositoryDto,
 } from '../../../shared/data-access/project/project.types';
-import {
-  initialProjectDetailsState,
-} from '../project-details/project-details.reducer';
+import { initialProjectDetailsState } from '../project-details/project-details.reducer';
 import { projectContextActions as actions } from './project-context.actions';
 import { ProjectContextEffects } from './project-context.effects';
 import {

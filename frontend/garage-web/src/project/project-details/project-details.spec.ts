@@ -302,9 +302,7 @@ describe('ProjectDetailsPage', () => {
     fixture.detectChanges();
 
     expect(dispatch).toHaveBeenCalledTimes(1);
-    expect(dispatch).toHaveBeenCalledWith(
-      actions.componentAddRequested({ projectId: id, draft }),
-    );
+    expect(dispatch).toHaveBeenCalledWith(actions.componentAddRequested({ projectId: id, draft }));
     expect(panel.repositories()).toEqual([repository]);
   });
 
