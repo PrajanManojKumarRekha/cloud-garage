@@ -776,6 +776,126 @@ The main areas are:
 - Commit: [a62190e - Measure a sample service end to end and pin sandbox cores](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a62190e)
 - Merge Commit: [a42f9d4 - Squash Merged in SCRUM-103-Benchmark-recommendations-in-Docker-sandboxes (pull request #67)](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a42f9d4)
 
+## Kripa: “Built the Diagnosis Service foundation, real LLM provider fallback, persistent diagnosis data, diagnosis APIs, repository file retrieval, and pipeline integration tests.”
+
+All pull requests below were merged into `develop`. Live Jira confirmed SCRUM-89, SCRUM-104, SCRUM-51, SCRUM-31, SCRUM-33, and SCRUM-32 as Done and assigned to Kripa on November 2, 2026.
+
+### Jira Task [SCRUM-89](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-89): Implement Python Worker
+
+Created the FastAPI Diagnosis Service skeleton, environment configuration, health endpoint, and asynchronous provider-independent LLM interface with focused tests.
+
+- Jira Link: [SCRUM-89](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-89)
+- Branch: `feature/SCRUM-89-diagnosis-service-skeleton`
+- Pull Request Link: [PR #29](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/29)
+- Commit: [7904db0 - Add Diagnosis Service skeleton](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/7904db0e05795c86ed4906e3fd85ff74a30623bf)
+- Commit: [6244dde - Add async LLM interface and mock](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/6244ddef217a5a4ce5f9ebc7d98dd8c21b807db5)
+- Commit: [a59d36a - Add environment-based service configuration](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a59d36af0b94654ac9f1986f14ddcfb4709d5745)
+- Commit: [5bf81fe - Add asynchronous health endpoint](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5bf81fedcb4c408ccfbbab7034a037d426789a03)
+- Commit: [69ee926 - Select LLM client from configuration](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/69ee926aceec422202e20b2feca2dc8f2ed35d5a)
+- Commit: [8f81a8d - Add curiosity report and grade](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/8f81a8dab9e6a3e694a652338af5a57abb107704)
+- Commit: [e6a017f - Sync branch with develop](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e6a017f5591351b9a3bb5c95f78bed8363e644d3)
+- Commit: [cb19ceb - Include latest develop updates](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/cb19ceb32fc093bf8cebd60118c8edc23bcbeff8)
+- Commit: [8fa5523 - Centralize Python ignore rules](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/8fa552345345e46c6ef0cabc4eb7797b264dd136)
+- Merge Commit: [0680085](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/06800853d3ba4cee7c5bc8f4deca7ba913b59fc0)
+
+### Jira Task [SCRUM-104](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-104): Containerize the Diagnosis Service and route it through the API Gateway
+
+Added the Diagnosis Service Docker image, Compose configuration, and shared gateway routes, with documented local verification.
+
+- Jira Link: [SCRUM-104](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-104)
+- Branch: `feature/SCRUM-104-containerize-diagnosis-service`
+- Pull Request Link: [PR #37](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/37)
+- Commit: [d38676d - Add Diagnosis Service container image](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/d38676d5a80ba1ec670172b663e76a94c25c3f8c)
+- Commit: [9543048 - Connect Diagnosis Service through shared gateway routes](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/9543048f059bce1f113dd53097aab4881839a0ab)
+- Commit: [64795ba - Document verified gateway integration](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/64795ba73e1e9a8dade3ba44ccd4a9eb27538a94)
+- Commit: [726568b - Add curiosity report and assessment](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/726568b9789aeb3cebad78e6baf9ebe4436913ca)
+- Commit: [b2aa450 - Align Diagnosis environment with dev-local](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/b2aa450cdd6983c62198e39204d3e900e259c243)
+- Merge Commit: [3f46e1a](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/3f46e1ae75e7b70d3976953aebe7135fb4d128ca)
+
+### Jira Task [SCRUM-51](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-51): Implement Primary Provider and Fallback Flow
+
+Integrated Gemini as the primary LLM provider and OpenAI as the fallback, with timeouts, clear provider failures, runtime credential configuration, and automated failure-case tests.
+
+- Jira Link: [SCRUM-51](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-51)
+- Branch: `feature/SCRUM-51-implement-primary-provider-fallback`
+- Pull Request Link: [PR #38](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/38)
+- Commit: [e0effa4 - Design LLM provider integration with Gemini primary and OpenAI fallback](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e0effa4219f13e1b130271e0a4902f5afb0d4931)
+- Commit: [17367b7 - Add provider dependencies and require real LLM credentials](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/17367b7ceb8d9b6ac91f0dc0cc088f27d2060031)
+- Commit: [3d982de - Implement Gemini and OpenAI provider classes](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/3d982def4f8e2cf8aa2e79dbe9c81b11b03d07dc)
+- Commit: [31bbc90 - Implement fallback coordinator and update factory](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/31bbc9028b6811867daff12987937f397997036c)
+- Commit: [af5a80b - Update Docker and credential configuration](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/af5a80bb1dd9183409a321dff8aaa73f5905be99)
+- Commit: [45504e1 - Add comprehensive tests and update documentation](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/45504e13f5dadcce098a2f2a37286dedf8588b3b)
+- Commit: [c3a88d1 - Document verification status in README](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c3a88d19f4b6c0a814d55988e7d42964836e02a9)
+- Commit: [47f6848 - Add curiosity report and grade](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/47f68486c82a27657ab38581fdb1d0bac3141916)
+- Merge Commit: [6e364fa](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/6e364fa0864d02fad16443e513079b6cbfb12469)
+- CI Fix Branch: `fix/SCRUM-51-diagnosis-ci-tests`
+- CI Fix Pull Request: [PR #41](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/41)
+- CI Fix Commit: [0c9fef4 - Fix Diagnosis Service CI tests](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0c9fef4843658e7ba05f71db5b9ceae402ad4896)
+- CI Fix Merge Commit: [d0fba91](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/d0fba91201503141ead7feb4cee0ea9632da0566)
+
+### Jira Task [SCRUM-31](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-31): Define Diagnosis Data Model
+
+Implemented PostgreSQL persistence and migrations for diagnoses, jobs, locked specs, recommendations, variant plans, benchmark measurements, and final results, with validation and transaction tests.
+
+- Jira Link: [SCRUM-31](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-31)
+- Branch: `feature/SCRUM-31-diagnosis-data-model`
+- Pull Request Link: [PR #51](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/51)
+- Commit: [19b8296 - Document diagnosis and job storage design](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/19b8296cb79341ed8aca32bf5c50b47fd941264e)
+- Commit: [c68d68d - Add database connection setup](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c68d68db916dbffb4888050253cfefa0c78bd2cc)
+- Commit: [e5429ff - Add diagnosis and job persistence](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e5429ff9681af76fb8517a1b0b33e80f5d8f2638)
+- Commit: [a345d8c - Persist locked benchmark specs](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a345d8cd13806bb861f570eb6ac0fb1f61a2e6d5)
+- Commit: [91ca997 - Persist ranked recommendations](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/91ca997b4013413d87d5db29b3ac2d32b6df46a7)
+- Commit: [390e25d - Persist experiment variant plans](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/390e25d095a810fc02d42974c2d93df8b1615b14)
+- Commit: [2df1156 - Persist benchmark runs and metrics](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/2df1156900b0ac80e60a04e5881694bfdefd4aeb)
+- Commit: [648f81e - Persist final diagnosis results](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/648f81e1ecc3af9a76000ba416573efab8192e66)
+- Commit: [b0d5a65 - Add curiosity report and assessment](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/b0d5a6578bac3c3d95568e830331d0417ea12da7)
+- Merge Commit: [1d2e64d](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/1d2e64db3ddc0d47bf429faf26e4eef8f16f31a6)
+
+### Jira Task [SCRUM-33](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-33): Create Diagnosis Endpoint
+
+Implemented diagnosis creation, retrieval, spec confirmation, result retrieval, and paginated listing; added ownership checks, consistent error responses, background job dispatch, startup recovery for queued/retrying jobs, and database/container packaging.
+
+- Jira Link: [SCRUM-33](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-33)
+- Branch: `feature/SCRUM-33-diagnosis-endpoints`
+- Pull Request Link: [PR #61](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/61)
+- Commit: [e4ccb02 - Fix gateway routing for project-nested diagnosis endpoints](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e4ccb02aeee3b05fee62ba6ca81b0e14c609d0b0)
+- Commit: [109294a - Implement HTTP foundation for diagnosis endpoints](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/109294a7f640c9d39e93cea0cd8c72339e38be6e)
+- Commit: [bc0c1f4 - Implement GET /diagnoses/{id} endpoint](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/bc0c1f405f4b887da565c9924f21aa36160850b7)
+- Commit: [e277d6e - Implement POST /projects/{projectId}/diagnoses endpoint](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e277d6e512755a9d896edc1c73f657ed5bf8807c)
+- Commit: [4d6a57e - Implement GET /projects/{projectId}/diagnoses/{id}/result endpoint](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/4d6a57e81d23532b466e3d9c8f0b00871e986966)
+- Commit: [0c0ce4d - Queue the draft-spec job when a diagnosis is created](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0c0ce4d1c3bc624f6586e90a7936d4ffdf5996be)
+- Commit: [a74747f - Resume queued and retrying jobs at startup](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a74747f973bbf2c96af9551bc2d0f748f5465359)
+- Commit: [e53d4f8 - Show the latest job status and error on diagnoses](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e53d4f819fbd0518f06d2680722173e92e72e78f)
+- Commit: [d964989 - Add the endpoint that confirms a drafted spec](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/d9649896dc63665d01d459efa265c6288b85f40e)
+- Commit: [d02bbc2 - Package the Diagnosis Service with its database and contracts](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/d02bbc2b73d89ede9dfaf4b2039bf66151cb07f9)
+- Commit: [7c86a44 - Add the diagnosis history list endpoint](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/7c86a44cf0cdb85329796e729d8b09c170a3725d)
+- Commit: [48793f1 - Add curiosity report and assessment](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/48793f1a2fd232ae9eac5f78da61224716186b60)
+- Merge Commit: [b3983f5](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/b3983f54f85226b7df24457d112d75940ebdc2a9)
+
+### Jira Task [SCRUM-32](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-32): Retrieve Repository Files for Diagnosis
+
+Added internal Project Service file-reading endpoints for GitHub and Bitbucket and connected them to diagnosis spec confirmation, with read budgets, component-based selection, secret-file filtering, content redaction, warnings, and stored-code cleanup.
+
+- Jira Link: [SCRUM-32](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-32)
+- Branch: `feature/SCRUM-32-repository-file-retrieval`
+- Pull Request Link: [PR #64](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/64)
+- Commit: [4f540d2 - Choose which repository files go into the analysis context](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/4f540d2f3ea281a0464c3e9b8ef17e6829d7647a)
+- Commit: [2ddade7 - Let the repository providers list and read a branch's files](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/2ddade763e23dbb5cc591433c25082466c7fe6d4)
+- Commit: [2306bae - Group the repository integration classes by job](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/2306baee6a95efbf025665d0d166d0cdfc1bc8f9)
+- Commit: [5795a13 - Add internal endpoints for reading a repository's files](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5795a13839804f00b77e6b6a88a169c45b2b0f3c)
+- Commit: [2bedd93 - Require a shared secret for internal endpoints](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/2bedd939236805dcbb079611345132ba8ab9f44e)
+- Commit: [c0a3631 - Gather a project's repository files within budgets](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c0a36315c243b1c339c2aa78f5cfb787046e721e)
+- Commit: [a42aee0 - Report provider failures and refused requests neutrally](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a42aee0760207413ad77a49dff52bfcc4c050015)
+- Commit: [2ee8a91 - Read repository files through Project Service](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/2ee8a91f59d73d4f68a44ede8772440b55e09239)
+- Commit: [bea7075 - Ask for a reconnect when the provider rejects the credential](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/bea70757a429ac74bb3aeb256cf078383f798574)
+- Commit: [3256684 - Read only the code the analysis needs](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/3256684fa4b7de58e25e1b8cc5d174eed73c1cd5)
+- Commit: [c7d536d - Remove secrets from files before analysis](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c7d536d15553ed23531433601d7fd7c2b7c811d8)
+- Commit: [328dc3c - Delete stored raw code once a diagnosis ends](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/328dc3c9e7bde29002a8901df0fd113ea9bed925)
+- Commit: [5bfa985 - Add repository files and warnings to confirm-spec](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5bfa985f9616dc86fa8aa8476650c541d58d60ab)
+- Commit: [06b0745 - Add curiosity report and grade for dpq18](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/06b07456311eaad0e1537b21734d926de3f5d10f)
+- Commit: [f128b15 - Add curiosity report and grade documents](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/f128b15cd716688c0ee7e1baee7cc079ac3d06a9)
+- Merge Commit: [c82d116](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c82d116f7337c635a768457ca42325e43f73114a)
+
 # Sprint 3 plan
 
 Sprint 3 will focus on integrating the major Garage workflows built during Sprint 2, improving service boundaries, strengthening the diagnosis and repository workflows, and preparing the application for reliable cloud deployment.
@@ -817,7 +937,12 @@ The main areas are:
 
 ### Kripa
 
-- Sprint 3 tasks to be finalized during team planning.
+Proposed work, subject to team planning:
+
+- Integrate Azure Service Bus with the Diagnosis Service API and worker, coordinating the message contract and deployment configuration with the team.
+- Strengthen diagnosis job recovery after service restarts, including interrupted runs and reliable retry/failure reporting.
+- Expand end-to-end tests for the frontend-to-diagnosis workflow, covering spec confirmation, repository access failures, provider failures, and stored results.
+- Verify real GitHub and Bitbucket repository analysis with configured Gemini/OpenAI providers and address issues found during integration testing.
 
 ### Komal
 - Expand the User Service metadata schema to include username, connection and identity metadata, and optional first and last names editable through Profile Settings.
