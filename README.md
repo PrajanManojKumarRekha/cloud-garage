@@ -522,6 +522,38 @@ The main areas are:
 
 # Sprint 2 Review
 
+## Trey: “Configured the Azure development environment and deployment infrastructure while developing frontend project management and navigation features.”
+
+### Jira Task [SCRUM-93](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-93): Set Up Azure Development Environment
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-93](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-93)
+- Commit Link: [f737d59](https://bitbucket.org/cs3398-jawa-f26/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/f737d59ded5ab18e55716e5e7ca0ca0534c60657)
+- Pull Request Link: [PR #32](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/32)
+
+### Jira Task [SCRUM-95](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-95): Create Development Deployment Pipeline
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-95](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-95)
+- Commit Link: [c4c29ac](https://bitbucket.org/%7B%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/c4c29ac32c26a9f7a197616a6780dbdc32395d59)
+- Pull Request Link: [PR #35](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/35)
+
+### Jira Task [SCRUM-94](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-94): Configure Garage Services for Azure Container Apps Deployment
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-94](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-94)
+- Commit Link: [d6f50f7](https://bitbucket.org/%7B%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/d6f50f7c87282c54e27f2278d39f35dbeb0a27ab)
+- Pull Request Link: [PR #34](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/34)
+
+### Jira Task [SCRUM-84](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-84): Create Project Details Home Page
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-84](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-84)
+- Commit Link: [a8e3f5c](https://bitbucket.org/%7B%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/a8e3f5c0489d09e709c1e80ca0eff56ba9ffd8d1)
+- Pull Request Link: [PR #26](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/26)
+
+### Jira Task [SCRUM-85](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-85): Create Product Detail and Product Entry Flows
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-85](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-85)
+- Commit Link: [44f0c56](https://bitbucket.org/%7B%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/44f0c56ec3e3fceff1c1a84046b61c05656bb9a8)
+- Pull Request Link: [PR #50](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/50)
+
 ## Komal: “Created the User Service, implemented authenticated user creation and profile management, integrated identity resolution with the API Gateway, added account-deletion messaging, and expanded automated test coverage.”
 
 ### Jira Task [SCRUM-97](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-97): Create Initial User Service Scaffolding with Docker Configuration and Settings
@@ -758,7 +790,10 @@ The main areas are:
 
 ### Trey
 
-- Sprint 3 tasks to be finalized during team planning.
+- Conduct load testing on suspected high-traffic endpoints to identify performance bottlenecks and improve scalability.
+- Harden critical services and endpoints based on load-testing results to improve efficiency, reliability, and performance under increased traffic.
+- Continue deploying and integrating services in Azure to establish a fully functioning cloud development environment.
+- Polish the frontend UI/UX to improve usability, consistency, and the overall user experience.
 
 ### Prajan
 
