@@ -519,3 +519,57 @@ The main areas are:
 - Build the frontend client database configuration interface and connect it to the Project Service APIs.
 - Extend the project overview to display available component, repository, and database metadata, including loading, empty, and error states.
 - Add frontend tests for configuration submissions and project metadata display, and coordinate API integration with Trey.
+
+# Sprint 2 Review
+
+## Komal: “Created the User Service, implemented authenticated user creation and profile management, integrated identity resolution with the API Gateway, added account-deletion messaging, and expanded automated test coverage.”
+
+### Jira Task [SCRUM-97](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-97): Create Initial User Service Scaffolding with Docker Configuration and Settings
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-97](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-97)
+- Branch: `feature/SCRUM-97CreateinitialUserServiceScaffoldingwithdockerconfigurationsettings`
+- Pull Request Link: [PR #27](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/27)
+- Merge Commit: [30572cc - Merge initial User Service scaffolding](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/30572ccc0fe2432ebb53ad558c484bf9e8ca4ceb)
+
+### Jira Task [SCRUM-39](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-39): Implement User Creation
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-39](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-39)
+- Branch: `feature/SCRUM39-ImplementUserCreation`
+- Pull Request Link: [PR #36](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/36)
+- Merge Commit: [f3eab50 - Merge User Service persistence and user creation](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/f3eab500981b7d67668907420ff44245f289477a)
+
+### Jira Task [SCRUM-111](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-111): Implement User Creation Part 2
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-111](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-111)
+- Branch: `feature/SCRUM-111-ImplementUserCreationPart2`
+- Pull Request Link: [PR #39](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/39)
+- Merge Commit: [9b3fc1d - Merge just-in-time user provisioning](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/9b3fc1de58362fa3d4654348e4462ce0ad99bfa1)
+
+### Jira Task [SCRUM-86](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-86): Complete User Service CRUD and Identity Resolution
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-86](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-86)
+- Branch: `feature/SCRUM-89-CompleteUserServiceCRUDandIdentityResolution`
+- Pull Request Link: [PR #52](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/52)
+- Merge Commit: [7aea0d1 - Merge profile, lifecycle, deletion, and messaging support](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/7aea0d1bb3a24e67454045ba2613d3b902736377)
+
+### Jira Task [SCRUM-40](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-40): Implement Current User Retrieval Endpoint
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-40](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-40)
+- Branch: `feature/SCRUM-40-ImplementCurrentUserRetrievalEndpoint`
+- Pull Request Link: [PR #54](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/54)
+- Merge Commit: [a47f1e7 - Merge current-user retrieval and integration tests](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a47f1e75f9ceeb588f793110a4ab7785e7451663)
+
+### Jira Task [SCRUM-41](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-41): Create Unit Tests for the User Service
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-41](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-41)
+- Branch: `feature/SCRUM-41CreateUnitTestsfortheUserService`
+- Pull Request Link: [PR #60](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/60)
+- Merge Commit: [4748df9 - Merge User Service validation and identity tests](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/4748df936b64c97f99ccc9f452c9bfe188cfd2e8)
+
+### Tasks for Sprint3
+
+### Komal
+- Expand the User Service metadata schema to include username, connection and identity metadata, and optional first and last names editable through Profile Settings.
+- Complete any remaining user CRUD behavior for creating, retrieving, updating, and deleting user profiles.
+- Add a dedicated internal User Service endpoint that resolves an Auth0 `sub` to the corresponding Garage UUID.
+- Add Redis caching in the API Gateway for only the Auth0 `sub`-to-Garage-UUID mapping while continuing to validate JWTs and forward the UUID as `X-User-Id`.
