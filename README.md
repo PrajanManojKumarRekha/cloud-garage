@@ -639,6 +639,111 @@ The main areas are:
 - Commit: [e3f3b16 - Refine project settings save behavior](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e3f3b16)
 - Merge Commit: [f8dfbe9 - Squash merged in feature/SCRUM-108-project-editing-visual-polish](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/f8dfbe9)
 
+## Prajan: Built the Diagnosis Service pipeline: the shared diagnosis contract, benchmark spec compilation, ranked AI recommendations grounded in project context, sandbox variant planning, scoring, in-process diagnosis jobs, and real benchmarking of the recommended code changes in Docker sandboxes.
+
+### Jira Task [SCRUM-105](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-105): Define Shared Diagnosis Contract
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-105](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-105)
+- Branch: `feat/SCRUM-105-Define-shared-diagnosis-contract`
+- Pull Request Link: [PR #31](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/31)
+- Commit: [c42d735 - Add benchmark spec and locked spec schemas](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c42d735)
+- Commit: [ad24a7d - Add recommendation, recommendation list and variant schemas](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/ad24a7d)
+- Commit: [019c0e3 - Add benchmark result and diagnosis result schemas](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/019c0e3)
+- Commit: [86efa7a - Record variants that break a spec constraint](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/86efa7a)
+- Merge Commit: [4910be5 - Squash and Merged in feat/SCRUM-105-Define-shared-diagnosis-contract (pull request #31)](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/4910be5)
+
+### Jira Task [SCRUM-98](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-98): Compile the Benchmark Spec from the User Prompt
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-98](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-98)
+- Branch: `SCRUM-98-Compile-the-benchmark-spec-from-the-user-prompt`
+- Pull Request Link: [PR #43](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/43)
+- Pull Request Link: [PR #45](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/45)
+- Commit: [c2a8a97 - Add jsonschema dependency](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c2a8a97)
+- Commit: [b00faa6 - Load the contract schemas and validate a benchmark spec](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/b00faa6)
+- Commit: [aaac129 - Add rfc8785 dependency](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/aaac129)
+- Commit: [1df7bce - Lock a benchmark spec with a canonical hash](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/1df7bce)
+- Commit: [5258699 - Read the model reply and build the spec prompts](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5258699)
+- Commit: [1498fdb - Compile a locked benchmark spec from a user goal](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/1498fdb)
+- Commit: [0a21cdf - Export the spec compiler and document how to call it](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0a21cdf)
+- Merge Commit: [90bf2fb - Merged in SCRUM-98-Compile-the-benchmark-spec-from-the-user-prompt (pull request #43)](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/90bf2fb)
+- Merge Commit: [ed60fb1 - Merged in SCRUM-98-Compile-the-benchmark-spec-from-the-user-prompt (pull request #45)](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/ed60fb1)
+
+### Jira Task [SCRUM-99](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-99): Generate Five Ranked Recommendations with the LLM
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-99](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-99)
+- Branch: `SCRUM-99-Generate-five-ranked-recommendations-with-the-LLM`
+- Pull Request Link: [PR #49](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/49)
+- Commit: [d80ca13 - Validate a list of ranked recommendations](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/d80ca13)
+- Commit: [fdf58f5 - Build the recommendation prompts from project context](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/fdf58f5)
+- Commit: [4828b65 - Split JSON object extraction from the spec reply check](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/4828b65)
+- Commit: [ca346df - Generate five ranked recommendations from a locked spec](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/ca346df)
+- Commit: [9ce0ce8 - Updated README.md](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/9ce0ce8)
+- Merge Commit: [b18c25e - Squash Merged in SCRUM-99-Generate-five-ranked-recommendations-with-the-LLM (pull request #49)](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/b18c25e)
+
+### Jira Task [SCRUM-100](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-100): Plan the Sandbox Variants
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-100](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-100)
+- Branch: `SCRUM-100-Plan-the-sandbox-variants`
+- Pull Request Link: [PR #53](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/53)
+- Commit: [26e8850 - Check a plan of sandbox variants](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/26e8850)
+- Commit: [38875c1 - Plan which recommendations go in each sandbox](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/38875c1)
+- Commit: [1814832 - Test the variant planner end to end and document it](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/1814832)
+- Merge Commit: [8238d35 - Squash Merged in SCRUM-100-Plan-the-sandbox-variants (pull request #53)](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/8238d35)
+
+### Jira Task [SCRUM-101](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-101): Score the Variants and Pick a Winner
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-101](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-101)
+- Branch: `SCRUM-101-Score-the-variants-and-pick-a-winner`
+- Pull Request Link: [PR #56](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/56)
+- Commit: [0bc2dc8 - Check the benchmark runs before scoring](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0bc2dc8)
+- Commit: [d6e16e0 - Summarise and score each variant](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/d6e16e0)
+- Commit: [ed955e0 - Decide the winner and build the diagnosis result](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/ed955e0)
+- Commit: [92fcf9c - Add the scoring HTTP endpoint](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/92fcf9c)
+- Commit: [caf0d31 - Export the scoring package and document its rules](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/caf0d31)
+- Merge Commit: [5c3d487 - Merged in SCRUM-101-Score-the-variants-and-pick-a-winner (pull request #56)](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5c3d487)
+
+### Jira Task [SCRUM-88](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-88): Run Diagnosis Jobs In-Process
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-88](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-88)
+- Branch: `SCRUM-88-Run-diagnosis-jobs-in-process`
+- Pull Request Link: [PR #58](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/58)
+- Commit: [a04ffae - Reject invalid scoring input before jobs depend on it](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a04ffae)
+- Commit: [e4c44b6 - Define the job message and status lifecycle](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e4c44b6)
+- Commit: [4e062cb - Add a pluggable benchmark runner with a simulated backend](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/4e062cb)
+- Commit: [00b6d02 - Chain spec, recommendations, variants, benchmark and scoring](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/00b6d02)
+- Commit: [82a3df7 - Run diagnosis jobs in-process with retries](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/82a3df7)
+- Commit: [45a25d2 - Export the job runner and document the lifecycle](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/45a25d2)
+- Merge Commit: [56905c0 - Squash Merged in SCRUM-88-Run-diagnosis-jobs-in-process (pull request #58)](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/56905c0)
+
+### Jira Task [SCRUM-112](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-112): Ground Recommendations in Project Context
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-112](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-112)
+- Branch: `SCRUM-112-Ground-recommendations-in-project-context`
+- Pull Request Link: [PR #63](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/63)
+- Commit: [f3c9cba - Keep jobs moving when a claim fails or cannot resume](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/f3c9cba)
+- Commit: [9876bdb - Read components, relationships and database tables into the job](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/9876bdb)
+- Commit: [151b939 - Show the model the project's components, relationships and tables](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/151b939)
+- Commit: [91fcb7a - Finish a diagnosis after the recommendations when nothing can benchmark it](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/91fcb7a)
+- Commit: [b34f795 - Back every recommendation with evidence our own checks found](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/b34f795)
+- Merge Commit: [5f0ba62 - Squash Merged in SCRUM-112-Ground-recommendations-in-project-context (pull request #63)](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5f0ba62)
+
+### Jira Task [SCRUM-103](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-103): Benchmark Recommendations in Docker Sandboxes
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-103](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-103)
+- Branch: `SCRUM-103-Benchmark-recommendations-in-Docker-sandboxes`
+- Pull Request Link: [PR #67](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/67)
+- Commit: [af07394 - Test a diagnosis end to end through the API](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/af07394)
+- Commit: [5da74cf - Read the repository's code in the end-to-end test](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5da74cf)
+- Commit: [93c0b84 - Add the sandbox target and patch contracts](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/93c0b84)
+- Commit: [3020e00 - Turn recommendations into exact code edits](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/3020e00)
+- Commit: [d76e3b1 - Unpack the repository safely and patch a copy per variant](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/d76e3b1)
+- Commit: [14d4cba - Add the k6 benchmark harness](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/14d4cba)
+- Commit: [78f967b - Receive sandbox results through an internal endpoint](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/78f967b)
+- Commit: [bfe8087 - Measure the variants in sandboxes](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/bfe8087)
+- Commit: [5601dbe - Run the variants in Docker sandboxes](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5601dbe)
+- Commit: [a62190e - Measure a sample service end to end and pin sandbox cores](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a62190e)
+- Merge Commit: [a42f9d4 - Squash Merged in SCRUM-103-Benchmark-recommendations-in-Docker-sandboxes (pull request #67)](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a42f9d4)
+
 # Sprint 3 plan
 
 Sprint 3 will focus on integrating the major Garage workflows built during Sprint 2, improving service boundaries, strengthening the diagnosis and repository workflows, and preparing the application for reliable cloud deployment.
@@ -657,7 +762,11 @@ The main areas are:
 
 ### Prajan
 
-- Sprint 3 tasks to be finalized during team planning.
+- Connect sandbox benchmarking to the Project Service repository archive endpoint (with Himson) and add the benchmark target (Dockerfile, port, health path, requests) to project configuration, so diagnoses measure users' real repositories.
+- Move sandbox benchmarking from local Docker to Azure sandboxes (SCRUM-91), running each variant on an identical machine, and alternate variants between runs to remove measurement drift.
+- Make diagnosis jobs reliable: recover jobs left `RUNNING` after a restart, clean up sandboxes left behind by a crash, and confirm the placeholder default spec values with the team.
+- Check recommendation and code-change quality against live Gemini and OpenAI on real projects, and extend the automatic code checks beyond Python.
+- Build the follow-up conversation endpoint for diagnosis findings, and complete the frontend-to-Diagnosis Service integration with Mohit (spec confirmation, results, history).
 
 ### Mohit
 
