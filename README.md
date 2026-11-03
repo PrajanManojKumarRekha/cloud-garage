@@ -565,8 +565,115 @@ The main areas are:
 - Branch: `feature/SCRUM-41CreateUnitTestsfortheUserService`
 - Pull Request Link: [PR #60](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/60)
 - Merge Commit: [4748df9 - Merge User Service validation and identity tests](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/4748df936b64c97f99ccc9f452c9bfe188cfd2e8)
+## Mohit: Implemented Project Service context APIs and client database metadata support, built project setup and configuration interfaces, added repository configuration UI, and implemented project editing and visual polish.
 
-### Tasks for Sprint3
+### Jira Task [SCRUM-81](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-81): Expand Project Service API for Project Context
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-81](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-81)
+- Branch: `feature/SCRUM-81-project-context-api`
+- Pull Request Link: [PR #47](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/47)
+- Commit: [d09a09c - Add project context repository aggregation](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/d09a09c)
+- Commit: [0d1d175 - Add project component context aggregation](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0d1d175)
+- Commit: [ad53d68 - Add relationship context aggregation](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/ad53d68)
+- Commit: [eb0d818 - Add environment context aggregation](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/eb0d818)
+- Commit: [cceb3ae - Add integration context aggregation](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/cceb3ae)
+- Commit: [8123f36 - Add database metadata context aggregation](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/8123f36)
+- Commit: [4c77504 - Harden project context endpoint coverage](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/4c77504)
+- Commit: [ffc1898 - Harden project context CI validation](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/ffc1898)
+- Commit: [05e5df3 - Stabilize PostgreSQL integration test contexts](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/05e5df3)
+- Commit: [1395689 - Reset PostgreSQL test contexts before each class](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/1395689)
+- Commit: [5ad0886 - Add frontend project details aggregate](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5ad0886)
+- Commit: [6ea4b8f - Add repository metadata creation API](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/6ea4b8f)
+- Commit: [1e3fe84 - Add repository metadata read APIs](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/1e3fe84)
+- Commit: [448c001 - Add repository metadata update API](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/448c001)
+- Commit: [2029b16 - Add repository metadata deletion API](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/2029b16)
+- Commit: [c768864 - Add project component creation API](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c768864)
+- Commit: [e83fb46 - Add project component read APIs](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e83fb46)
+- Commit: [efe2996 - Add project component update API](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/efe2996)
+- Commit: [302da26 - Add project component deletion API](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/302da26)
+- Commit: [a95438e - Add database table metadata creation API](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a95438e)
+- Commit: [8c2705e - Add database table metadata read APIs](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/8c2705e)
+- Commit: [c7acd17 - Add database table metadata update API](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c7acd17)
+- Commit: [cc6770f - Add database table metadata deletion API](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/cc6770f)
+- Merge Commit: [42c5f0f - Squash merged in feature/SCRUM-81-project-context-api](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/42c5f0f)
+
+### Jira Task [SCRUM-96](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-96): Add Database Table for Client Database Context
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-96](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-96)
+- Branch: `feature/SCRUM-96-client-database-context-table`
+- Pull Request Link: [PR #46](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/46)
+- Commit: [0d3852d - Add client database context table](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0d3852d)
+- Merge Commit: [08802d9 - Squash merged in feature/SCRUM-96-client-database-context-table](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/08802d9)
+
+### Jira Task [SCRUM-106](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-106): Create Project Setup and Component Configuration UI
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-106](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-106)
+- Branch: `feature/SCRUM-106-project-setup-component-configuration-ui`
+- Pull Request Link: [PR #33](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/33)
+- Commit: [5c6501a - Render project components from project context](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5c6501a)
+- Commit: [ae549bd - Add component configuration form](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/ae549bd)
+- Commit: [a11663e - Show newly configured components in project details](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a11663e)
+- Commit: [68a57c5 - Add database tables dashboard panel](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/68a57c5)
+- Commit: [757a78e - Add latest findings dashboard panel](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/757a78e)
+- Commit: [47a3346 - Unify project details dashboard panels](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/47a3346)
+- Commit: [5aa7c29 - Refine dashboard and component setup interactions](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/5aa7c29)
+- Commit: [f31525e - Add predeployment diagnosis dashboard](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/f31525e)
+- Commit: [0fced46 - Format project details frontend files](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0fced46)
+- Merge Commit: [92940e7 - Squash merged in feature/SCRUM-106-project-setup-component-configuration-ui](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/92940e7)
+
+### Jira Task [SCRUM-107](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-107): Create Client Database and Repository Configuration UI
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-107](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-107)
+- Branch: `feature/SCRUM-107-client-database-repository-configuration-ui`
+- Pull Request Link: [PR #55](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/55)
+- Commit: [8d91ae6 - Add project settings repository integrations UI](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/8d91ae6)
+- Merge Commit: [7660744 - Squash merged in feature/SCRUM-107-client-database-repository-configuration-ui](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/7660744)
+
+### Jira Task [SCRUM-108](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-108): Project Editing and Visual Polish
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-108](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-108)
+- Branch: `feature/SCRUM-108-project-editing-visual-polish`
+- Pull Request Link: [PR #59](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/59)
+- Commit: [7cf3f84 - Implement project editing and navbar visual polish](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/7cf3f84)
+- Commit: [6cf82f6 - Polish project general settings layout](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/6cf82f6)
+- Commit: [e3f3b16 - Refine project settings save behavior](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e3f3b16)
+- Merge Commit: [f8dfbe9 - Squash merged in feature/SCRUM-108-project-editing-visual-polish](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/f8dfbe9)
+
+# Sprint 3 plan
+
+Sprint 3 will focus on integrating the major Garage workflows built during Sprint 2, improving service boundaries, strengthening the diagnosis and repository workflows, and preparing the application for reliable cloud deployment.
+
+The main areas are:
+
+- Frontend and backend integration
+- Repository integration and service separation
+- Diagnosis workflow completion and refinement
+- Cloud deployment and production readiness
+- Integration testing, reliability, and UI/UX polish
+
+### Trey
+
+- Sprint 3 tasks to be finalized during team planning.
+
+### Prajan
+
+- Sprint 3 tasks to be finalized during team planning.
+
+### Mohit
+
+- Continue integrating project configuration workflows with the latest Project Service APIs and shared frontend state.
+- Improve repository integration workflows and support the separation of repository access into the Repository Integration Service.
+- Refine the predeployment diagnosis experience and complete remaining frontend-to-Diagnosis Service integration.
+- Expand frontend and integration test coverage for project configuration, repository integration, and diagnosis workflows.
+- Address UI/UX, integration, and reliability issues discovered during Sprint 3 testing and team review.
+
+### Himson
+
+- Sprint 3 tasks to be finalized during team planning.
+
+### Kripa
+
+- Sprint 3 tasks to be finalized during team planning.
 
 ### Komal
 - Expand the User Service metadata schema to include username, connection and identity metadata, and optional first and last names editable through Profile Settings.
