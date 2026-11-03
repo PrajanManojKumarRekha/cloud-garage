@@ -545,9 +545,9 @@ The main areas are:
 - Pull Request Link: [PR #39](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/39)
 - Merge Commit: [9b3fc1d - Merge just-in-time user provisioning](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/9b3fc1de58362fa3d4654348e4462ce0ad99bfa1)
 
-### Jira Task [SCRUM-89](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-89): Complete User Service CRUD and Identity Resolution
+### Jira Task [SCRUM-86](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-86): Complete User Service CRUD and Identity Resolution
 
-- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-89](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-89)
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-86](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-86)
 - Branch: `feature/SCRUM-89-CompleteUserServiceCRUDandIdentityResolution`
 - Pull Request Link: [PR #52](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/52)
 - Merge Commit: [7aea0d1 - Merge profile, lifecycle, deletion, and messaging support](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/7aea0d1bb3a24e67454045ba2613d3b902736377)
