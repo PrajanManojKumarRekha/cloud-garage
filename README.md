@@ -896,6 +896,37 @@ Added internal Project Service file-reading endpoints for GitHub and Bitbucket a
 - Commit: [f128b15 - Add curiosity report and grade documents](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/f128b15cd716688c0ee7e1baee7cc079ac3d06a9)
 - Merge Commit: [c82d116](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c82d116f7337c635a768457ca42325e43f73114a)
 
+## Himson: “Created diagnosis history page, Implemented Secure Repository Credential Storage, Implemented Repository OAuth Integrations, Implemented API to retrieve diagnosis history”
+
+### Jira Task [SCRUM-23](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-23?atlOrigin=eyJpIjoiMTNmNGYzMWYwYmUxNDg3NmJmNWYwODJmNDVjZDVkNTIiLCJwIjoiaiJ9): Create diagnosis history page
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-23?atlOrigin=eyJpIjoiMTNmNGYzMWYwYmUxNDg3NmJmNWYwODJmNDVjZDVkNTIiLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-23?atlOrigin=eyJpIjoiMTNmNGYzMWYwYmUxNDg3NmJmNWYwODJmNDVjZDVkNTIiLCJwIjoiaiJ9)
+- Commit Link: [0ebee9d](https://bitbucket.org/cs3398-jawa-f26/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/0ebee9d92ce01cbc03ecc17babc9213ac74ad709)
+- Pull Request Link: [PR #28](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/28)
+
+### Jira Task [SCRUM-82](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-82?atlOrigin=eyJpIjoiNjYxNzc4OWM2NTFkNGNkNjgzZGJhNmEyMzMyNGZhZDMiLCJwIjoiaiJ9): Implement Repository OAuth Integrations
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-82?atlOrigin=eyJpIjoiNjYxNzc4OWM2NTFkNGNkNjgzZGJhNmEyMzMyNGZhZDMiLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-82?atlOrigin=eyJpIjoiNjYxNzc4OWM2NTFkNGNkNjgzZGJhNmEyMzMyNGZhZDMiLCJwIjoiaiJ9)
+- Commit Link: [064c7e2](https://bitbucket.org/cs3398-jawa-f26/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/064c7e23361ad9ee96616aed8815fce71d21e956)
+- Pull Request Link: [PR #57](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/57)
+
+### Jira Task [SCRUM-83](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-83?atlOrigin=eyJpIjoiNTI1OGU1YzRlNjQ5NGQzMjgzMWI0MWQ4ZWZkYjk1ZTgiLCJwIjoiaiJ9): Implement Secure Repository Credential Storage
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-83?atlOrigin=eyJpIjoiNTI1OGU1YzRlNjQ5NGQzMjgzMWI0MWQ4ZWZkYjk1ZTgiLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-83?atlOrigin=eyJpIjoiNTI1OGU1YzRlNjQ5NGQzMjgzMWI0MWQ4ZWZkYjk1ZTgiLCJwIjoiaiJ9)
+- Commit Link: [eee6192](https://bitbucket.org/cs3398-jawa-f26/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/eee6192c999abb21437410b7b8184afb78cc3f99)
+- Pull Request Link: [PR #40](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/40)
+
+### Jira Task [SCRUM-22](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-22?atlOrigin=eyJpIjoiNTNiYzc2YjQwOTAyNDlkYWFmZTliOWM0Y2RlMDgyNjciLCJwIjoiaiJ9): Implement API to retrieve diagnosis history
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-22?atlOrigin=eyJpIjoiNTNiYzc2YjQwOTAyNDlkYWFmZTliOWM0Y2RlMDgyNjciLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-22?atlOrigin=eyJpIjoiNTNiYzc2YjQwOTAyNDlkYWFmZTliOWM0Y2RlMDgyNjciLCJwIjoiaiJ9)
+- Commit Link: [bca5ade](https://bitbucket.org/cs3398-jawa-f26/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/commits/bca5ade7888821c76740a876b3b01474c028d1e4)
+- Pull Request Link: [PR #66](https://bitbucket.org/%7Be2ed853e-522c-4353-a777-1ae63bb4bd07%7D/%7B5b02e829-89f6-46f8-bbe3-2238a232e3c2%7D/pull-requests/66)
+
+### Jira Task [SCRUM-110](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-110?atlOrigin=eyJpIjoiZGI2YzZkZjNiMThiNDZhYjg5YjMyOWYxYjNhNDIyZDAiLCJwIjoiaiJ9): Terraform Research
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-110?atlOrigin=eyJpIjoiZGI2YzZkZjNiMThiNDZhYjg5YjMyOWYxYjNhNDIyZDAiLCJwIjoiaiJ9](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-110?atlOrigin=eyJpIjoiZGI2YzZkZjNiMThiNDZhYjg5YjMyOWYxYjNhNDIyZDAiLCJwIjoiaiJ9)
+
+
 # Sprint 3 plan
 
 Sprint 3 will focus on integrating the major Garage workflows built during Sprint 2, improving service boundaries, strengthening the diagnosis and repository workflows, and preparing the application for reliable cloud deployment.
@@ -933,7 +964,11 @@ The main areas are:
 
 ### Himson
 
-- Sprint 3 tasks to be finalized during team planning.
+- Build the Project Service repository archive endpoint and connect it to sandbox benchmarking with Prajan, so diagnoses can measure users' real code.
+- Lead the move of repository access (GitHub and Bitbucket OAuth, tokens, file reads) into the Repository Integration Service with Mohit.
+- Keep repository connections working after restarts by storing tokens in Azure Key Vault, and show "Reconnect needed" when a token is missing.
+- Set up GitHub and Bitbucket OAuth for the cloud environment with Trey, with secrets stored in Key Vault.
+- Let users pick a component's source path from the repository's file tree, and change or unlink a linked repository.
 
 ### Kripa
 
