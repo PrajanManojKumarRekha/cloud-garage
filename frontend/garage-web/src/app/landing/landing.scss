@@ -29,8 +29,7 @@ h1 {
   letter-spacing: -2px;
   margin: 0 0 30px;
 }
-h1 span,
-.closing h2 span {
+h1 span {
   color: #b995f2;
 }
 .hero-actions {
@@ -314,52 +313,6 @@ h1 span,
   border-radius: 18px;
   color: #bbaccb;
 }
-.platform-note {
-  font-size: 15px;
-  color: #89838f;
-  margin: 22px 0;
-}
-.platform-note strong {
-  color: #dfdae7;
-  font-weight: 500;
-}
-.closing {
-  text-align: center;
-  position: relative;
-  padding: 105px 0 85px;
-  margin-top: 70px;
-  border-top: 1px solid #27232c;
-  overflow: hidden;
-}
-.closing > *:not(.star-field) {
-  position: relative;
-}
-.closing h2 {
-  font-size: 50px;
-  letter-spacing: -1.8px;
-  font-weight: 400;
-  line-height: 1.1;
-  margin: 0 0 20px;
-}
-.closing > p:not(.eyebrow) {
-  color: #8e8798;
-  font-size: 16px;
-  line-height: 1.7;
-  margin-bottom: 25px;
-}
-.star-field {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at center, #7b3bb911, transparent 65%);
-}
-.star-field i {
-  position: absolute;
-  width: 2px;
-  height: 2px;
-  background: #b49bcf;
-  border-radius: 50%;
-  opacity: 0.5;
-}
 footer {
   display: flex;
   gap: 25px;
@@ -439,10 +392,6 @@ footer a:last-child {
     font-size: 11px;
     letter-spacing: 0.5px;
   }
-  .closing {
-    margin-top: 45px;
-    padding: 70px 0;
-  }
   footer {
     flex-wrap: wrap;
   }
@@ -481,9 +430,6 @@ footer a:last-child {
   footer > span {
     order: 3;
     width: 100%;
-  }
-  .closing h2 {
-    font-size: 44px;
   }
 }
 
@@ -543,14 +489,6 @@ footer a:last-child {
     filter: grayscale(0);
     opacity: 1;
   }
-}
-
-.star-field i:nth-child(3n) {
-  width: 9px;
-  height: 15px;
-  border-radius: 0;
-  clip-path: polygon(50% 0, 60% 42%, 100% 50%, 60% 58%, 50% 100%, 40% 58%, 0 50%, 40% 42%);
-  background: #c9a7ee;
 }
 
 .hero-actions .button {
