@@ -15,6 +15,11 @@ describe('Landing', () => {
     expect(productCard?.textContent).toContain('Bottleneck Diagnoses');
     expect(productCard?.textContent).toContain('before they reach customers');
     expect(productCard?.getAttribute('href')).toBe('/entry-diagnosis');
+    expect(
+      productCard?.querySelector<HTMLImageElement>('.product-art img')?.getAttribute('src'),
+    ).toBe('accents/bottleneck-orbit-v2.png');
+    expect(host.querySelectorAll('.feature-grid > .feature')).toHaveLength(1);
+    expect(host.textContent).not.toContain('Planned');
     expect(host.textContent).not.toContain('Project workspace');
     expect(host.textContent).not.toContain('Bottleneck diagnosis Planned');
   });

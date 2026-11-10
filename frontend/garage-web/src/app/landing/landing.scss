@@ -1,5 +1,15 @@
 :host {
   display: block;
+  font-family:
+    'Circular Std',
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  font-feature-settings: 'kern' 1;
 }
 .hero {
   display: grid;
@@ -91,27 +101,21 @@ h1 span {
 }
 .feature-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: 1fr;
 }
 .feature {
-  background: #181819;
-  border: 1px solid #2b292e;
-  border-radius: 8px;
+  background: transparent;
+  border: 0;
   position: relative;
-  overflow: hidden;
   padding: 25px 23px;
   min-height: 370px;
-  transition: border-color 0.2s;
-}
-.feature:hover {
-  border-color: #69517f;
 }
 .feature h2 {
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 550;
   margin: 0 0 19px;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 .feature h2 > span {
   color: #bdb8c8;
@@ -120,7 +124,8 @@ h1 span {
 }
 .feature p {
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.55;
+  letter-spacing: -0.005em;
   color: #aaa3b2;
   margin: 0;
   position: relative;
@@ -131,18 +136,17 @@ h1 span {
   color: #e2dfe7;
 }
 .diagnosis-product-feature {
-  grid-column: span 2;
+  grid-column: 1 / -1;
   min-height: 400px;
   color: inherit;
   text-decoration: none;
 }
 .diagnosis-product-feature:focus-visible {
-  border-color: var(--color-primary);
   outline: 2px solid var(--color-primary-strong);
   outline-offset: 3px;
 }
 .diagnosis-product-feature p {
-  max-width: 55%;
+  max-width: 46%;
 }
 .diagnosis-product-feature ul {
   padding: 0;
@@ -171,147 +175,28 @@ h1 span {
 .product-art {
   position: absolute;
   width: 46%;
-  right: 0;
-  bottom: 75px;
+  right: 1%;
+  top: 50%;
+  transform: translateY(-50%);
   pointer-events: none;
 }
 .product-art img {
-  object-fit: contain;
-}
-.product-art img,
-.product-art svg,
-.orbit-art svg {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+  animation: orbit-float 8s ease-in-out infinite;
 }
-.drifting-cloud {
-  animation: cloud-drift 7s ease-in-out infinite;
-}
-@keyframes cloud-drift {
+@keyframes orbit-float {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translateY(-7px);
+    transform: translate3d(0, -7px, 0) scale(1.015);
   }
-}
-.planned {
-  display: inline-block;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 1.1px;
-  color: #a79ab5;
-  margin-top: 12px;
-}
-.service-map {
-  height: 225px;
-  margin: 22px -23px -25px;
-  mask-image: radial-gradient(ellipse, #000 32%, transparent 74%);
-}
-.service-map img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.orbit-art {
-  position: relative;
-  height: 220px;
-  margin: 20px -8px 0;
-  padding: 12px 0;
-  pointer-events: none;
-}
-.chart-art {
-  height: 185px;
-  margin: 14px -15px -18px;
-}
-.chart-art img,
-.orbit-art img,
-.constellation img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
 }
 .little-star img {
   display: block;
-}
-.history-art {
-  margin: 26px -4px -20px;
-}
-.history-art > div {
-  display: flex;
-  gap: 14px;
-  padding: 12px 0;
-  color: #aca3b7;
-  font-size: 13px;
-  position: relative;
-}
-.history-art i {
-  height: 7px;
-  width: 7px;
-  border: 1px solid #b08ad8;
-  border-radius: 50%;
-  margin-top: 2px;
-}
-.history-art small {
-  display: block;
-  color: #615b69;
-  font-size: 12px;
-  margin-top: 5px;
-}
-.history-art b {
-  margin-left: auto;
-  color: #b899dd;
-}
-.history-art > div:not(:last-child):after {
-  content: '';
-  position: absolute;
-  left: 3px;
-  top: 22px;
-  height: 32px;
-  border-left: 1px solid #46384f;
-}
-.constellation {
-  height: 215px;
-  margin: 2px -15px -25px;
-}
-.constellation svg {
-  width: 100%;
-  height: 100%;
-}
-.access-art {
-  margin: 26px -10px -20px;
-  font: 11px monospace;
-}
-.access-art div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 10px 0;
-  position: relative;
-}
-.access-art div:before {
-  content: '';
-  position: absolute;
-  width: 100%;
-  border-top: 1px dashed #48404e;
-}
-.access-art span,
-.access-art b {
-  position: relative;
-  background: #201e23;
-  border: 1px solid #37313c;
-  padding: 7px;
-  font-weight: 400;
-  color: #a69bae;
-  border-radius: 4px;
-}
-.access-art b {
-  border-radius: 18px;
-  color: #bbaccb;
 }
 footer {
   display: flex;
@@ -361,7 +246,7 @@ footer a:last-child {
     gap: 10px;
   }
   .product-art {
-    width: 43%;
+    width: 44%;
   }
   .diagnosis-product-feature p {
     max-width: 55%;
@@ -410,8 +295,11 @@ footer a:last-child {
     position: relative;
     width: 100%;
     height: 190px;
+    top: auto;
     bottom: auto;
+    right: auto;
     margin: 8px 0;
+    transform: none;
   }
   .diagnosis-product-feature p {
     max-width: none;
@@ -451,7 +339,10 @@ footer a:last-child {
     position: relative;
     width: 100%;
     height: 200px;
+    top: auto;
     bottom: auto;
+    right: auto;
+    transform: none;
   }
   .diagnosis-product-feature p {
     max-width: none;
@@ -459,16 +350,7 @@ footer a:last-child {
 }
 
 // Artwork rests in silver-grey and reveals its lavender palette only on hover.
-.feature
-  :is(
-    .product-art,
-    .orbit-art,
-    .constellation,
-    .chart-art,
-    .history-art,
-    .access-art,
-    .service-map
-  ) {
+.feature .product-art {
   filter: grayscale(1);
   opacity: 0.78;
   transition:
@@ -476,16 +358,7 @@ footer a:last-child {
     opacity 0.5s ease;
 }
 @media (hover: hover) {
-  .feature:hover
-    :is(
-      .product-art,
-      .orbit-art,
-      .constellation,
-      .chart-art,
-      .history-art,
-      .access-art,
-      .service-map
-    ) {
+  .feature:hover .product-art {
     filter: grayscale(0);
     opacity: 1;
   }
