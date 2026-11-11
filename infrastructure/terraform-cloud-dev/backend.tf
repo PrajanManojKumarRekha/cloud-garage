@@ -5,7 +5,8 @@
 #
 #   terraform -chdir=infrastructure/terraform-cloud-dev init -backend-config=environments/dev.backend.hcl
 #   terraform -chdir=infrastructure/terraform-cloud-dev plan -var-file=environments/dev.tfvars `
-#     -var="api_gateway_image_tag=<sha>" -var="project_service_image_tag=<sha>"
+#     -var="api_gateway_image_tag=<sha>" -var="project_service_image_tag=<sha>" `
+#     -var="user_service_image_tag=<sha>"
 
 terraform {
   backend "azurerm" {}

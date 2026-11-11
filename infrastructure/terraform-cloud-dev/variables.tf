@@ -127,3 +127,14 @@ variable "tags" {
   nullable    = false
   default     = {}
 }
+
+variable "user_service_image_tag" {
+  description = "user-service image tag in ACR. Use the git short SHA of the commit that was built."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]{1,128}$", var.user_service_image_tag)) && var.user_service_image_tag != "latest"
+    error_message = "user_service_image_tag must be a valid, immutable image tag (not 'latest')."
+  }
+}
