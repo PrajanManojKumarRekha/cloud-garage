@@ -80,6 +80,7 @@ class DiagnosisResponse(BaseModel):
     updated_at: datetime
     job: JobStatusResponse | None = None
     warnings: list[str] = []
+    source_coverage: dict | None = None
     # The Diagnosis table has its own `recommendations` (raw rows), so this field is never read from it;
     # the route fills it with the validated payloads. JSON still names it `recommendations`.
     recommendations: list[dict] = Field(default_factory=list, validation_alias="saved_recommendations")

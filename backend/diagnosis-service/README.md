@@ -545,6 +545,9 @@ Service client will implement it) and returns `files` (`[{path, content}]`) plus
   change positions relative to the original repository. Prompt instructions and metadata are additional
   to the content budget.
   Fetching a file does not guarantee full inclusion; the model is told which files are partial or omitted.
+  Confirm and single-diagnosis GET responses expose `source_coverage` with fetched count, shown paths
+  and line locations, partial paths and omitted paths. Only that metadata survives raw-code cleanup.
+  When excerpts or omissions occur, the existing warnings UI also receives a short coverage summary.
   A repository whose components have no real source folder
   (empty, `.` or `/` count as none) gets only its root-level setup files instead (README, `package.json`,
   `pom.xml`, `pyproject.toml`, `requirements*.txt`, Dockerfile and a few more, at most 10) and a warning.
