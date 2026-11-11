@@ -259,11 +259,13 @@ async def confirm_spec(
     def _peek():
         diagnosis = _lookup(lock=False)
         problem = _confirmable(diagnosis) if diagnosis is not None else None
+        payload = diagnosis.request_payload if diagnosis is not None else None
+        goal = payload.get("goal", "") if isinstance(payload, dict) else ""
         db.rollback()
-        return diagnosis is not None, problem
+        return diagnosis is not None, problem, goal
 
     try:
-        found, problem = await asyncio.to_thread(_peek)
+        found, problem, goal = await asyncio.to_thread(_peek)
     except (ValueError, TypeError):
         raise HTTPException(status_code=404, detail="Diagnosis not found")
     if not found:
@@ -285,9 +287,8 @@ async def confirm_spec(
 
     # 2b. Repository code for the analysis. It never raises: whatever cannot be read becomes a warning,
     # and the diagnosis goes on with project details only. Done before the lock, like the call above.
-    gathered = await gather_repository_files(context, project_service, project_id, owner_id)
+    gathered = await gather_repository_files(context, project_service, project_id, owner_id, goal=goal)
     analysis_context.update(files=gathered.files, filesRead=gathered.files_read, warnings=gathered.warnings)
-
     # 3. Lock the diagnosis row, check again, then save the context and lock the spec in one transaction.
     def _confirm():
         diagnosis = _lookup(lock=True)

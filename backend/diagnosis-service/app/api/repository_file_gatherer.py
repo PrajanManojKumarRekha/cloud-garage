@@ -18,6 +18,7 @@ from typing import Awaitable, Callable, Protocol, TypeVar
 
 from app.api.repository_files import is_setup_file, select_files, under_folder, usable_path
 from app.api.secret_redaction import redact_secrets
+from app.recommendations.source_selection import goal_terms, relevance_score, source_folder
 
 logger = logging.getLogger(__name__)
 
@@ -154,14 +155,7 @@ def _repositories_to_read(context: dict, budget: FetchBudget, warnings: list[str
 
 def _folder(value: object) -> str | None:
     """A component's source folder as a plain relative path; None when it does not narrow anything."""
-    if not isinstance(value, str):
-        return None
-    folder = value.strip()
-    while folder.startswith("./"):
-        folder = folder[2:]
-    folder = folder.strip("/")
-    return folder if folder and folder != "." else None  # "", ".", "/" all mean the whole repository
-
+    return source_folder(value)
 
 
 def _source_folders(context: dict, repository_id: str) -> list[str]:
@@ -194,7 +188,7 @@ def _file_priority(path: str, folder: str) -> int:
     return 0 if runtime else 1
 
 
-def _pick(listing: FileListing, folders: list[str]) -> tuple[list[ListedFile], int]:
+def _pick(listing: FileListing, folders: list[str], goal: str = "") -> tuple[list[ListedFile], int]:
     """Implementation first, balanced across component folders, plus the count of oversized files.
 
     With component source folders: just the files inside them (tests and docs included, they explain the
@@ -216,6 +210,10 @@ def _pick(listing: FileListing, folders: list[str]) -> tuple[list[ListedFile], i
     for item in readable:
         folder = max((f for f in folders if under_folder(item.path.lstrip("/"), f)), key=len)
         groups[folder][_file_priority(item.path, folder)].append(item)
+    terms = goal_terms(goal)
+    for group in groups.values():
+        for items in group.values():
+            items.sort(key=lambda item: (-relevance_score(terms, item.path), item.path.count("/"), item.path))
     ordered = []
     for priority in (0, 1, 2):
         for row in zip_longest(*(group[priority] for group in groups.values())):
@@ -244,12 +242,13 @@ async def gather_repository_files(
     project_id: str,
     owner_id: str,
     budget: FetchBudget = FetchBudget(),
+    *, goal: str = "",
 ) -> GatheredFiles:
     candidates: list[dict] = []
     warnings: list[str] = []
     origins: dict[str, tuple[str, str]] = {}  # path as returned -> (repository id, path in the repository)
     try:
-        await _gather(context, source, project_id, owner_id, budget, candidates, warnings, origins)
+        await _gather(context, source, project_id, owner_id, budget, candidates, warnings, origins, goal)
     except Exception:  # file reading must never break a diagnosis
         logger.exception("Reading repository files failed unexpectedly")
         warnings.append("Repository files could not be read, so the analysis uses project details only.")
@@ -273,6 +272,7 @@ async def _gather(
     candidates: list[dict],
     warnings: list[str],
     origins: dict[str, tuple[str, str]],
+    goal: str = "",
 ) -> None:
     context = context if isinstance(context, dict) else {}
     repositories = _repositories_to_read(context, budget, warnings)
@@ -303,7 +303,7 @@ async def _gather(
                         f'Only the project setup files of "{name}" were read because none of its components '
                         "has a source folder. Set a source folder on a component to include its code."
                     )
-                picked, too_large = _pick(listing, folders)
+                picked, too_large = _pick(listing, folders, goal)
                 if too_large:
                     why = "was not read because it is" if too_large == 1 else "were not read because they are"
                     warnings.append(f'{_files(too_large)} in "{name}" {why} over 100 KB.')

@@ -86,7 +86,8 @@ def src(*names, content=None):
 
 
 async def gather(ctx, source, **budget):
-    return await gather_repository_files(ctx, source, PROJECT, OWNER, FetchBudget(**budget))
+    goal = budget.pop("goal", "")
+    return await gather_repository_files(ctx, source, PROJECT, OWNER, FetchBudget(**budget), goal=goal)
 
 
 def paths(result):
@@ -100,8 +101,25 @@ def text(n=10):
 # --- the normal case ---
 
 
+@pytest.mark.asyncio
+async def test_database_goal_selects_repository_code_before_unrelated_runtime_code():
+    source = FakeSource({"r1": {
+        "src/services/AuthService.java": text(), "src/services/OrderRepository.java": text(),
+    }})
+    result = await gather(context([repo("r1")]), source, goal="Investigate slow database queries", max_files=1)
+    assert paths(result) == ["src/services/OrderRepository.java"]
 
 
+@pytest.mark.asyncio
+async def test_goal_relevance_keeps_other_components_represented():
+    source = FakeSource({"r1": {
+        "api/services/AQuery.java": text(), "api/services/BQuery.java": text(), "web/store/view.effects.ts": text(),
+    }})
+    result = await gather(context([repo("r1")], [component("r1", "api"), component("r1", "web")]),
+                          source, goal="database query", max_files=2)
+    # Both component folders have runtime/implementation code; relevance does not remove the web file.
+    assert "api/services/AQuery.java" in paths(result)
+    assert "web/store/view.effects.ts" in paths(result)
 
 
 @pytest.mark.asyncio

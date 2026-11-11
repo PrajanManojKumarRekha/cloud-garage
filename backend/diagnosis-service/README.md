@@ -534,7 +534,9 @@ Service client will implement it) and returns `files` (`[{path, content}]`) plus
   configuration, migrations, entry points, static assets and build wrappers remain eligible after
   implementation files; they are not excluded.
   File type/name is a heuristic, not proof that a file contains useful implementation. Within each priority
-  and component, shallower paths come first. Provider response ordering cannot change this priority.
+  and component, paths matching the diagnosis goal come first, then shallower paths. Matching uses
+  deterministic words and topic aliases (for example database/query/repository), not another model call.
+  It is a relevance hint, not semantic understanding. Provider response ordering cannot change this priority.
   Fetching a file does not guarantee it fits the prompt; omitted and clipped files are named for the model.
   A repository whose components have no real source folder
   (empty, `.` or `/` count as none) gets only its root-level setup files instead (README, `package.json`,
