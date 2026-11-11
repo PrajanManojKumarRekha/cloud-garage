@@ -137,12 +137,11 @@ routing is covered by the gateway's route tests and has not been tried through a
 
 The gateway reads `DIAGNOSIS_SERVICE_URI`, defaulting to
 `http://diagnosis-service:8080`. Compose accepts an override through the same
-environment variable. For Azure Container Apps, the deployment owner can set
-the gateway variable to `http://diagnosis-service` once a Container App with that
-name and internal HTTP ingress targeting port 8080 is configured in the same
-environment. Azure resources are outside this change. The Diagnosis environment
-setting accepts `dev-local` or `prod`; `dev` remains a compatibility alias for
-local development. `dev-cloud` is not currently a supported Diagnosis setting.
+environment variable. The cloud-dev Terraform root configures the gateway to use
+`http://diagnosis-service` and provisions the Container App with internal HTTP ingress
+targeting port 8080. Diagnosis uses `DIAGNOSIS_ENVIRONMENT=dev` in cloud-dev; this
+setting is supported and enables the development API documentation. The accepted
+environment values are `dev-local`, `dev`, and `prod`.
 
 Stop the local stack with `docker compose -f infrastructure/docker/compose.yml down`.
 

@@ -12,7 +12,8 @@ locals {
 
   project_db_url = "jdbc:postgresql://${var.project_db_host}:${var.project_db_port}/${var.project_db_name}?sslmode=require"
 
-  api_gateway_image     = "${data.azurerm_container_registry.main.login_server}/api-gateway:${var.api_gateway_image_tag}"
-  project_service_image = "${data.azurerm_container_registry.main.login_server}/project-service:${var.project_service_image_tag}"
-  user_service_image    = "${data.azurerm_container_registry.main.login_server}/user-service:${var.user_service_image_tag}"
+  api_gateway_image       = "${data.azurerm_container_registry.main.login_server}/api-gateway:${var.api_gateway_image_tag}"
+  diagnosis_service_image = "${data.azurerm_container_registry.main.login_server}/diagnosis-service:${var.diagnosis_service_image_tag}"
+  project_service_image   = "${data.azurerm_container_registry.main.login_server}/project-service:${var.project_service_image_tag}"
+  user_service_image      = "${data.azurerm_container_registry.main.login_server}/user-service:${var.user_service_image_tag}"
 }
