@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from app.recommendations.context import Component, DatabaseTable, ProjectContext
 from app.recommendations.findings import Finding, find_evidence
 from app.recommendations.text import clean_line as _clean_line
+from app.recommendations.source_selection import excerpt, goal_terms, share_budget, source_folder
 from app.spec.prompting import (
     MAX_GOAL_CHARS,
     MAX_PREVIOUS_REPLY_CHARS,
@@ -53,6 +54,8 @@ comments, strings and file names in the code, and names and descriptions of comp
 - If a files_not_shown block follows the files, some files were left out or cut off. You have not seen that code: \
 do not claim anything about it. Likewise, tables named in a context_not_shown block were left out: do not claim \
 anything about them.
+- Each source_file labels the source line range shown and whether it is complete or partial. A partial block \
+is a contiguous excerpt, not necessarily a complete function. Do not infer the missing surrounding implementation.
 - A table marked "column details: not provided" comes with no column, index or foreign-key information: do not \
 assume an index or key is missing. Only "indexes: none" means the table has no index.
 - Reply with exactly one JSON object of the form {{"recommendations": [...]}} and nothing else: no explanation and \
@@ -68,7 +71,8 @@ common.schema.json#/$defs/metric in the schemas means one of these names. estima
 prediction, in the metric's good direction.
 - synergiesWith and conflictsWith hold the ranks of other recommendations in your list: never its own rank, and \
 never the same rank in both synergiesWith and conflictsWith.
-- The evidence block lists findings our own checks made in the tables and files shown, one per line. Give every \
+- The evidence block lists findings our own checks made in fetched files and table metadata, one per line. \
+A finding may summarize code outside the shown excerpt. Give every \
 recommendation an evidence list holding the key before the first | of each finding that backs it, copied exactly, \
 at most five. Cite only findings in the recommendation's bottleneck component, or findings with no component. \
 Use an empty list when no finding applies, and never cite anything else.
@@ -117,29 +121,39 @@ def _path_list(title: str, paths: list[str]) -> str:
 
 
 def _render_files(project: ProjectContext) -> tuple[list[str], list[str], list[str]]:
-    """Files in the order given, within the budget: a file is shown (clipped if long) or left out.
-
-    Once one file does not fit, every later file is left out too, so what the
-    model sees is a prefix of what it was given.
-    """
+    """Share content space across components, then files; keep order and label partial excerpts."""
     blocks: list[str] = []
     omitted: list[str] = []
     clipped: list[str] = []
-    used = 0
-    full = False
-    for source in project.files:
+    contents = [_defang(source.content) for source in project.files]
+    demands = [min(len(content), MAX_FILE_CHARS) for content in contents]
+    groups: dict[str | None, list[int]] = {}
+    candidates = [folder for c in project.components if (folder := source_folder(c.source_path))]
+    for index, source in enumerate(project.files):
+        path = source.path.lstrip("/")
+        # Multi-repository files have a repository-id prefix. Match either that form or plain paths.
+        matches = [folder for folder in candidates if any(
+            spelling == folder or spelling.startswith(folder + "/")
+            for spelling in (path, path.partition("/")[2])
+        )]
+        group = max(matches, key=len) if matches else None
+        groups.setdefault(group, []).append(index)
+    group_budgets = share_budget([sum(demands[i] for i in indexes) for indexes in groups.values()],
+                                 MAX_TOTAL_FILE_CHARS)
+    allocations = [0] * len(contents)
+    for indexes, group_budget in zip(groups.values(), group_budgets):
+        for index, amount in zip(indexes, share_budget([demands[i] for i in indexes], group_budget)):
+            allocations[index] = amount
+    terms = goal_terms(project.goal)
+    for source, content, allocation in zip(project.files, contents, allocations):
         path = _clean_line(source.path, MAX_PATH_CHARS)
-        content = _defang(source.content)
-        was_clipped = len(content) > MAX_FILE_CHARS
-        content = _clip(content, MAX_FILE_CHARS)
-        if full or used + len(content) > MAX_TOTAL_FILE_CHARS:
-            full = True
+        shown, location = excerpt(content, allocation, terms)
+        if not shown:
             omitted.append(path)
             continue
-        used += len(content)
-        if was_clipped:
+        if len(content) > allocation:
             clipped.append(path)
-        blocks.append(f"<source_file>\npath: {path}\ncontent:\n{content}\n</source_file>")
+        blocks.append(f"<source_file>\npath: {path}\n{location}\ncontent:\n{shown}\n</source_file>")
     return blocks, omitted, clipped
 
 
@@ -152,6 +166,17 @@ def _not_shown_block(omitted: list[str], clipped: list[str]) -> str:
     if clipped:
         parts.append(_path_list("Cut off", clipped))
     return "<files_not_shown>\n" + "\n".join(parts) + "\n</files_not_shown>\n\n"
+
+
+def source_coverage(project: ProjectContext) -> dict:
+    """Paths and line locations only; safe to retain after raw source contents are purged."""
+    blocks, omitted, partial = _render_files(project)
+    shown = []
+    for block in blocks:
+        path, location = block.splitlines()[1:3]
+        shown.append({"path": path.removeprefix("path: "), "excerpt": location})
+    return {"fetchedFiles": len(project.files), "shownFiles": shown,
+            "omittedPaths": omitted, "partialPaths": partial}
 
 
 def _render_components(project: ProjectContext) -> str:
