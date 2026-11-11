@@ -1,8 +1,8 @@
 """Gather the repository files a diagnosis can read, within budgets.
 
 Given the Project Service context, a file source and a budget, list each linked repository, pick the
-files most likely to matter (inside the components' source paths first, shallow paths before deep
-ones), read them in batches and return them with plain-language warnings. It never raises: a
+files most likely to matter (implementation first, taking turns across component source folders),
+read them in batches and return them with plain-language warnings. It never raises: a
 repository that cannot be read becomes a warning and the diagnosis goes on with whatever was read.
 
 No HTTP here. The source is an interface; the Project Service client implements it.
@@ -11,6 +11,8 @@ No HTTP here. The source is an interface; the Project Service client implements 
 import asyncio
 import logging
 from dataclasses import dataclass, field
+from itertools import zip_longest
+from pathlib import PurePosixPath
 from time import monotonic
 from typing import Awaitable, Callable, Protocol, TypeVar
 
@@ -23,6 +25,19 @@ SUPPORTED_PROVIDERS = frozenset({"github", "bitbucket"})
 READ_BATCH_SIZE = 20  # Project Service refuses more paths than this in one read
 MAX_FILE_BYTES = 100 * 1024  # Project Service skips larger files, so they are never requested
 MAX_SETUP_FILES = 10  # read instead of code when no component names a source folder
+CODE_EXTENSIONS = frozenset({
+    ".py", ".java", ".kt", ".kts", ".scala", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
+    ".go", ".rs", ".cs", ".rb", ".php", ".c", ".h", ".cpp", ".hpp", ".swift",
+    ".vue", ".svelte", ".sql", ".sh",
+})
+SUPPORT_FOLDERS = frozenset({
+    "test", "tests", "__tests__", "fixtures", "docs", "doc", "examples", "config", "configuration",
+    "migrations", "migration", "environments", "assets", "static",
+})
+RUNTIME_FOLDERS = frozenset({
+    "service", "services", "controller", "controllers", "repository", "repositories", "filter",
+    "filters", "middleware", "jobs", "handlers",
+})
 
 CREDENTIAL_UNAVAILABLE = "credential_unavailable"
 NOT_FOUND = "not_found"
@@ -148,14 +163,39 @@ def _folder(value: object) -> str | None:
     return folder if folder and folder != "." else None  # "", ".", "/" all mean the whole repository
 
 
+
 def _source_folders(context: dict, repository_id: str) -> list[str]:
     folders = (_folder(c.get("sourcePath")) for c in _dicts(context.get("components"))
                if c.get("repositoryId") == repository_id)
     return list(dict.fromkeys(folder for folder in folders if folder))
 
 
+def _file_priority(path: str, folder: str) -> int:
+    """Runtime handlers, then other code, then supporting files; none are excluded."""
+    relative = PurePosixPath(path.lstrip("/")).relative_to(folder)
+    name = relative.name.lower()
+    supporting = (
+        any(part.lower() in SUPPORT_FOLDERS for part in relative.parts[:-1])
+        or name.startswith("test_") or name.endswith(("_test.py", "_test.go"))
+        or ".spec." in name or ".test." in name
+        or name.endswith(("test.java", "tests.java"))
+        or name in {"__init__.py", "conftest.py", "setup.py", "package-info.java", "module-info.java"}
+        or name in {"config.py", "main.py", "health.py", "main.ts", "main.js"}
+        or name.endswith(("application.java", "config.java", "configuration.java"))
+        or ".config." in name
+    )
+    if relative.suffix.lower() not in CODE_EXTENSIONS or supporting:
+        return 2
+    runtime = (
+        any(part.lower() in RUNTIME_FOLDERS for part in relative.parts[:-1])
+        or name in {"routes.py", "runner.py", "pipeline.py", "project_service.py", "repository_file_gatherer.py"}
+        or name.endswith((".effects.ts", ".reducer.ts", ".routes.ts"))
+    )
+    return 0 if runtime else 1
+
+
 def _pick(listing: FileListing, folders: list[str]) -> tuple[list[ListedFile], int]:
-    """Only the files the analysis needs, shallow paths first, and how many large ones were left out.
+    """Implementation first, balanced across component folders, plus the count of oversized files.
 
     With component source folders: just the files inside them (tests and docs included, they explain the
     code). Without any: just the root-level project setup files, a few files that describe the stack.
@@ -167,7 +207,20 @@ def _pick(listing: FileListing, folders: list[str]) -> tuple[list[ListedFile], i
         wanted = sorted((f for f in usable if is_setup_file(f.path)), key=lambda f: f.path)[:MAX_SETUP_FILES]
     too_large = sum(1 for f in wanted if f.size > MAX_FILE_BYTES)
     readable = sorted((f for f in wanted if f.size <= MAX_FILE_BYTES), key=lambda f: (f.path.count("/"), f.path))
-    return readable, too_large
+    if not folders:
+        return readable, too_large
+
+    # Assign overlapping paths to their most specific component exactly once. Within each priority
+    # take one file per component before taking its next, so a large service cannot monopolize the cap.
+    groups = {folder: {0: [], 1: [], 2: []} for folder in folders}
+    for item in readable:
+        folder = max((f for f in folders if under_folder(item.path.lstrip("/"), f)), key=len)
+        groups[folder][_file_priority(item.path, folder)].append(item)
+    ordered = []
+    for priority in (0, 1, 2):
+        for row in zip_longest(*(group[priority] for group in groups.values())):
+            ordered.extend(item for item in row if item is not None)
+    return ordered, too_large
 
 
 _WARNINGS = {
@@ -266,7 +319,12 @@ async def _gather(
                     )
                     requested += len(batch)
                     unusable += len(contents.skipped)
-                    for path, text in contents.files.items():
+                    # Provider maps need not preserve request order. Keep our selection priority in
+                    # the stored context and the prompt, and never accept an unrequested path.
+                    for path in batch:
+                        if path not in contents.files:
+                            continue
+                        text = contents.files[path]
                         text, redactions = redact_secrets(text)
                         redacted_files += 1 if redactions else 0
                         prefix = f"{_clean(repository['id'], 64)}/" if prefix_with_id else ""

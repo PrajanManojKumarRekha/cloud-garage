@@ -526,14 +526,23 @@ Service client will implement it) and returns `files` (`[{path, content}]`) plus
 
 - **Which repositories:** the ones components point at first, then the rest. Only GitHub and
   Bitbucket are read; any other provider becomes a warning.
-- **Which files:** only the files inside a component's `sourcePath` (tests and docs there are kept, they
-  explain the code), shallower paths first. A repository whose components have no real source folder
+- **Which files:** only the files inside a component's `sourcePath`. Runtime handlers and service logic
+  are read first (service/controller/repository/filter/job folders, Python routing/runner files and
+  frontend effects/reducers/routes), then other implementation files,
+  taking turns across component folders so one large component cannot fill the file cap before the others.
+  Overlapping paths belong to the most specific folder and are read once. Tests, docs, package initializers,
+  configuration, migrations, entry points, static assets and build wrappers remain eligible after
+  implementation files; they are not excluded.
+  File type/name is a heuristic, not proof that a file contains useful implementation. Within each priority
+  and component, shallower paths come first. Provider response ordering cannot change this priority.
+  Fetching a file does not guarantee it fits the prompt; omitted and clipped files are named for the model.
+  A repository whose components have no real source folder
   (empty, `.` or `/` count as none) gets only its root-level setup files instead (README, `package.json`,
   `pom.xml`, `pyproject.toml`, `requirements*.txt`, Dockerfile and a few more, at most 10) and a warning.
   Junk folders (`node_modules`, `.git`, ...), binary extensions, empty files, files over 100 KB and files
   that look like credentials (`.env`, `*.pem`, `*.key`, `id_rsa`, `*.tfstate`, ...) are never requested.
   Reads go in batches of at most 20 paths.
-- **Budgets (`FetchBudget`):** at most 40 files, 20 seconds and 3 repositories per diagnosis, shared
+- **Budgets (`FetchBudget`):** at most 40 files, 60 seconds and 3 repositories per diagnosis, shared
   across all requests. A call that hangs is cut off when the time runs out.
 - **The real source:** `ProjectServiceClient.list_files` and `read_files` call Project Service
   `/internal/v1/projects/{p}/repositories/{r}/files` and `.../files/content?path=...` with the caller's
