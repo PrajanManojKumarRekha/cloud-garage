@@ -224,6 +224,9 @@ pipelines:
             - step: *user-service-test
             - step: *user-service-lint
             - step: *user-service-build
+            - step: *repository-integration-service-test
+            - step: *repository-integration-service-lint
+            - step: *repository-integration-service-build
             - step: *diagnosis-service-test
             - step: *diagnosis-service-lint
             - step: *diagnosis-service-build
