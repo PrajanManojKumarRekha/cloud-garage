@@ -30,6 +30,7 @@ def test_factory_wires_provider_settings():
     assert client.secondary.model_id == "test-secondary"
     assert client.timeout_per_provider == 10
     assert client.timeout_overall == 20
+    assert client.secondary.request_timeout == 10
 
 
 @pytest.mark.asyncio

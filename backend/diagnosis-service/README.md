@@ -629,8 +629,15 @@ The service uses real LLM providers with fallback: Gemini (primary) → OpenAI (
 | `DIAGNOSIS_OPENAI_API_KEY` | (required) | OpenAI API key; service fails to start if missing or empty |
 | `DIAGNOSIS_GEMINI_MODEL` | `gemini-3.8-flash` | Google Gemini model ID (primary provider) |
 | `DIAGNOSIS_OPENAI_MODEL` | `gpt-6.1-sol` | OpenAI model ID (secondary/fallback provider) |
-| `DIAGNOSIS_LLM_TIMEOUT_PER_PROVIDER` | `30` | Timeout in seconds per provider attempt (min 1) |
-| `DIAGNOSIS_LLM_TIMEOUT_OVERALL` | `60` | Overall timeout in seconds for fallback sequence (min 1) |
+| `DIAGNOSIS_LLM_TIMEOUT_PER_PROVIDER` | `60` | Timeout in seconds per provider attempt, also used by the OpenAI request (min 1) |
+| `DIAGNOSIS_LLM_TIMEOUT_OVERALL` | `120` | Overall timeout in seconds for fallback sequence (min 1) |
+
+The provider coordinator and OpenAI HTTP request use the same per-provider budget, so an analysis
+response taking over 30 seconds is not cut off by a separate hard-coded request limit. This budget is
+independent of repository fetching and the gateway response timeout: generation runs in a background
+job after the create/confirm response. Longer budgets increase the time before an outage is reported;
+they do not restore provider quota. Cancelling the async wait does not stop an SDK call already running
+in a worker thread, so these limits bound the awaited response rather than guarantee remote cancellation.
 
 **Credential handling:**
 - **Local development**: Create a `.env` file (gitignored) with `DIAGNOSIS_GEMINI_API_KEY` and `DIAGNOSIS_OPENAI_API_KEY`, then load before running.
