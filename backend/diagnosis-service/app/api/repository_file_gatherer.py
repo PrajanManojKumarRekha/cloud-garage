@@ -71,7 +71,7 @@ class RepositoryFileSource(Protocol):
 @dataclass(frozen=True)
 class FetchBudget:
     max_files: int = 40
-    max_seconds: float = 20.0
+    max_seconds: float = 60.0
     max_repositories: int = 3
 
 
