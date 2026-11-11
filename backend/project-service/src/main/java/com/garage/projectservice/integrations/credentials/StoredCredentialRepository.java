@@ -10,9 +10,8 @@ import org.springframework.stereotype.Repository;
  *
  * <p>Spring automatically generates SQL queries from method signatures:
  *
- * <p>- save(credential) → INSERT or UPDATE
- * - findByIntegrationId(id) → SELECT WHERE integration_id = ?
- * - deleteById(id) → DELETE WHERE integration_id = ?
+ * <p>- save(credential) → INSERT or UPDATE - findByIntegrationId(id) → SELECT WHERE integration_id
+ * = ? - deleteById(id) → DELETE WHERE integration_id = ?
  *
  * <p>No need to write SQL; method names declare the intent, Spring writes the queries.
  */

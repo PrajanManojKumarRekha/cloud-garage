@@ -8,12 +8,12 @@ import org.springframework.stereotype.Component;
 /**
  * Persistent credential storage using PostgreSQL and AES-256-GCM encryption.
  *
- * <p>Implements CredentialStore interface: encrypts tokens before database storage,
- * decrypts when retrieving. Each token is encrypted with a random nonce, preventing
- * pattern attacks. Survives container restarts (data in PostgreSQL).
+ * <p>Implements CredentialStore interface: encrypts tokens before database storage, decrypts when
+ * retrieving. Each token is encrypted with a random nonce, preventing pattern attacks. Survives
+ * container restarts (data in PostgreSQL).
  *
- * <p>Activated when: garage.credentials.store=database
- * Required: GARAGE_CREDENTIALS_ENCRYPTION_KEY environment variable (64 hex chars)
+ * <p>Activated when: garage.credentials.store=database Required: GARAGE_CREDENTIALS_ENCRYPTION_KEY
+ * environment variable (64 hex chars)
  */
 @Component
 @ConditionalOnProperty(name = "garage.credentials.store", havingValue = "database")
@@ -23,7 +23,8 @@ public class DatabaseCredentialStore implements CredentialStore {
   private final String encryptionKey;
 
   public DatabaseCredentialStore(
-      StoredCredentialRepository repository, CredentialEncryptionConfiguration.EncryptionKeyProperties keyProperties) {
+      StoredCredentialRepository repository,
+      CredentialEncryptionConfiguration.EncryptionKeyProperties keyProperties) {
     this.repository = repository;
     this.encryptionKey = keyProperties.getKey();
   }
@@ -37,13 +38,17 @@ public class DatabaseCredentialStore implements CredentialStore {
   @Override
   public void save(UUID integrationId, RepositoryCredential credential) {
     // Encrypt tokens using AES-256-GCM
-    String encryptedAccessToken = CredentialEncryption.encrypt(credential.accessToken(), encryptionKey);
+    String encryptedAccessToken =
+        CredentialEncryption.encrypt(credential.accessToken(), encryptionKey);
     String encryptedRefreshToken =
-        credential.refreshToken() != null ? CredentialEncryption.encrypt(credential.refreshToken(), encryptionKey) : null;
+        credential.refreshToken() != null
+            ? CredentialEncryption.encrypt(credential.refreshToken(), encryptionKey)
+            : null;
 
     // Create or update database row
     StoredCredential stored =
-        new StoredCredential(integrationId, encryptedAccessToken, encryptedRefreshToken, credential.expiresAt());
+        new StoredCredential(
+            integrationId, encryptedAccessToken, encryptedRefreshToken, credential.expiresAt());
     repository.save(stored);
   }
 
@@ -55,17 +60,23 @@ public class DatabaseCredentialStore implements CredentialStore {
    */
   @Override
   public Optional<RepositoryCredential> find(UUID integrationId) {
-    return repository.findByIntegrationId(integrationId).map(stored -> {
-      // Decrypt tokens
-      String accessToken = CredentialEncryption.decrypt(stored.getAccessTokenEncrypted(), encryptionKey);
-      String refreshToken =
-          stored.getRefreshTokenEncrypted() != null
-              ? CredentialEncryption.decrypt(stored.getRefreshTokenEncrypted(), encryptionKey)
-              : null;
+    return repository
+        .findByIntegrationId(integrationId)
+        .map(
+            stored -> {
+              // Decrypt tokens
+              String accessToken =
+                  CredentialEncryption.decrypt(stored.getAccessTokenEncrypted(), encryptionKey);
+              String refreshToken =
+                  stored.getRefreshTokenEncrypted() != null
+                      ? CredentialEncryption.decrypt(
+                          stored.getRefreshTokenEncrypted(), encryptionKey)
+                      : null;
 
-      // Return as RepositoryCredential (plaintext in memory only)
-      return new RepositoryCredential("github", accessToken, refreshToken, stored.getExpiresAt());
-    });
+              // Return as RepositoryCredential (plaintext in memory only)
+              return new RepositoryCredential(
+                  "github", accessToken, refreshToken, stored.getExpiresAt());
+            });
   }
 
   /**

@@ -8,14 +8,12 @@ import javax.crypto.spec.SecretKeySpec;
 /**
  * AES-256-GCM encryption/decryption for OAuth credentials.
  *
- * <p>Encrypts tokens before database storage, decrypts when needed for API calls.
- * Uses AES-256-GCM: 256-bit key, authenticated encryption (detects tampering).
- * Each encryption uses a random 96-bit nonce (IV) to prevent pattern attacks.
+ * <p>Encrypts tokens before database storage, decrypts when needed for API calls. Uses AES-256-GCM:
+ * 256-bit key, authenticated encryption (detects tampering). Each encryption uses a random 96-bit
+ * nonce (IV) to prevent pattern attacks.
  *
- * <p>Encrypted format: base64(nonce || ciphertext || authTag)
- * - nonce: 12 bytes (96 bits)
- * - ciphertext: variable length
- * - authTag: 16 bytes (128 bits)
+ * <p>Encrypted format: base64(nonce || ciphertext || authTag) - nonce: 12 bytes (96 bits) -
+ * ciphertext: variable length - authTag: 16 bytes (128 bits)
  */
 public class CredentialEncryption {
 
@@ -141,9 +139,7 @@ public class CredentialEncryption {
     byte[] data = new byte[len / 2];
     for (int i = 0; i < len; i += 2) {
       data[i / 2] =
-          (byte)
-              ((Character.digit(s.charAt(i), 16) << 4)
-                  | Character.digit(s.charAt(i + 1), 16));
+          (byte) ((Character.digit(s.charAt(i), 16) << 4) | Character.digit(s.charAt(i + 1), 16));
     }
     return data;
   }

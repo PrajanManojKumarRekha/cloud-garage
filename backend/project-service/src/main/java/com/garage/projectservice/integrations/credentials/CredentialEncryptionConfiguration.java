@@ -7,11 +7,11 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Spring configuration for credential encryption.
  *
- * <p>Loads encryption key from environment variable and validates it at startup.
- * Fails fast with a clear error if the key is missing or invalid.
+ * <p>Loads encryption key from environment variable and validates it at startup. Fails fast with a
+ * clear error if the key is missing or invalid.
  *
- * <p>Key must be 64 hex characters (32 bytes for AES-256). Generate locally with:
- * {@code openssl rand -hex 32}
+ * <p>Key must be 64 hex characters (32 bytes for AES-256). Generate locally with: {@code openssl
+ * rand -hex 32}
  */
 @Configuration
 @EnableConfigurationProperties(CredentialEncryptionConfiguration.EncryptionKeyProperties.class)

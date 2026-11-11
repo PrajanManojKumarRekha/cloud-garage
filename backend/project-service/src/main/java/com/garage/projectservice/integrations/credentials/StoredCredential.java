@@ -10,19 +10,18 @@ import java.util.UUID;
 /**
  * JPA entity mapping to repository_credentials table.
  *
- * <p>Represents one encrypted OAuth credential stored in PostgreSQL. Fields contain
- * encrypted tokens; decryption happens only in memory when needed (see next commit:
- * CredentialEncryption and DatabaseCredentialStore).
+ * <p>Represents one encrypted OAuth credential stored in PostgreSQL. Fields contain encrypted
+ * tokens; decryption happens only in memory when needed (see next commit: CredentialEncryption and
+ * DatabaseCredentialStore).
  *
- * <p>IMPORTANT: toString() never exposes encrypted tokens. Logs should only show
- * integration ID and timestamp, never credential data.
+ * <p>IMPORTANT: toString() never exposes encrypted tokens. Logs should only show integration ID and
+ * timestamp, never credential data.
  */
 @Entity
 @Table(name = "repository_credentials")
 public class StoredCredential {
 
-  @Id
-  private UUID integrationId;
+  @Id private UUID integrationId;
 
   @Column(name = "access_token_encrypted", nullable = false)
   private String accessTokenEncrypted;
@@ -46,7 +45,10 @@ public class StoredCredential {
 
   /** Constructor for creating new credentials. */
   public StoredCredential(
-      UUID integrationId, String accessTokenEncrypted, String refreshTokenEncrypted, Instant expiresAt) {
+      UUID integrationId,
+      String accessTokenEncrypted,
+      String refreshTokenEncrypted,
+      Instant expiresAt) {
     this.integrationId = integrationId;
     this.accessTokenEncrypted = accessTokenEncrypted;
     this.refreshTokenEncrypted = refreshTokenEncrypted;
@@ -99,8 +101,7 @@ public class StoredCredential {
   }
 
   /**
-   * Safe toString: never exposes encrypted tokens.
-   * Logs should show only non-sensitive metadata.
+   * Safe toString: never exposes encrypted tokens. Logs should show only non-sensitive metadata.
    */
   @Override
   public String toString() {
