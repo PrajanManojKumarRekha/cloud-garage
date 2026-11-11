@@ -1,7 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
+
+import { httpFailureInterceptor } from '../../../core/http/http-failure.interceptor';
 
 import { DiagnosisApiClient } from './diagnosis-api.client';
 import { DiagnosisDetail, DiagnosisPage, DiagnosisResult } from './diagnosis.types';
@@ -73,13 +75,19 @@ describe('DiagnosisApiClient', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([httpFailureInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     client = TestBed.inject(DiagnosisApiClient);
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   it('requests the newest diagnoses first and converts them to the app shape', async () => {
     const result = firstValueFrom(client.listProjectDiagnoses(projectId));
@@ -129,6 +137,47 @@ describe('DiagnosisApiClient', () => {
     expect(request.request.body).toBeNull();
     request.flush(diagnosis);
     await expect(result).resolves.toEqual(diagnosis);
+  });
+
+  it('allows a slow confirmation beyond the ordinary 15-second timeout', async () => {
+    vi.useFakeTimers();
+    const response = firstValueFrom(client.confirmProjectDiagnosisSpec(projectId, diagnosis.id));
+    const request = http.expectOne((r) => r.url.endsWith('/confirm-spec'));
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(request.cancelled).toBe(false);
+    request.flush(diagnosis);
+    await expect(response).resolves.toEqual(diagnosis);
+  });
+
+  it('times out confirmation at 75 seconds without repeating POST', async () => {
+    vi.useFakeTimers();
+    const response = firstValueFrom(client.confirmProjectDiagnosisSpec(projectId, diagnosis.id));
+    const assertion = expect(response).rejects.toMatchObject({ name: 'TimeoutError' });
+    const request = http.expectOne((r) => r.url.endsWith('/confirm-spec'));
+    await vi.advanceTimersByTimeAsync(75_000);
+    await assertion;
+    expect(request.cancelled).toBe(true);
+    http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('does not repeat confirmation after a network error', async () => {
+    vi.useFakeTimers();
+    const response = firstValueFrom(client.confirmProjectDiagnosisSpec(projectId, diagnosis.id));
+    const assertion = expect(response).rejects.toMatchObject({ status: 0 });
+    http.expectOne((r) => r.url.endsWith('/confirm-spec')).error(new ProgressEvent('error'));
+    await vi.advanceTimersByTimeAsync(500);
+    await assertion;
+    http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('keeps the ordinary 15-second timeout for diagnosis reads', async () => {
+    vi.useFakeTimers();
+    const response = firstValueFrom(client.getProjectDiagnosis(projectId, diagnosis.id));
+    const assertion = expect(response).rejects.toMatchObject({ name: 'TimeoutError' });
+    const request = http.expectOne((r) => r.url.endsWith(diagnosis.id));
+    await vi.advanceTimersByTimeAsync(15_000);
+    await assertion;
+    expect(request.cancelled).toBe(true);
   });
 
   it('gets the result for a project-scoped diagnosis', async () => {

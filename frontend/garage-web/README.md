@@ -49,6 +49,16 @@ npm test
 npm run build
 ```
 
+## Diagnosis confirmation
+
+Ordinary API requests time out after 15 seconds. Confirming a diagnosis allows
+75 seconds because the server collects repository code before responding (the
+repository-fetch budget and gateway response timeout are 60 seconds).
+Confirmation POST requests are not automatically retried on network failure.
+After a confirmation error, the page reads the saved diagnosis status and resumes
+progress/results when the server has already advanced. If the status check also
+fails, reopen the diagnosis to check its status before trying confirmation again.
+
 ## Source structure
 
 ```text
