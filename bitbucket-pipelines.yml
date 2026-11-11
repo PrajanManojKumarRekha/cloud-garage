@@ -8,6 +8,7 @@ definitions:
     maven-api-gateway: ~/.m2/repository
     maven-project-service: ~/.m2/repository
     maven-user-service: ~/.m2/repository
+    maven-repository-integration-service: ~/.m2/repository
     npm-garage-web: frontend/garage-web/node_modules
 
   services:
@@ -116,6 +117,39 @@ definitions:
             includePaths: *user-service-paths
         script:
           - bash .bitbucket/scripts/maven-service.sh user-service build
+    
+    - step: &repository-integration-service-test
+        name: Repository Integration Service — test
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-repository-integration-service]
+        condition:
+          changesets:
+            includePaths: &repository-integration-service-paths
+              - backend/repository-integration-service/**
+              # TODO(SCRUM-116): add config/checkstyle/** once the service skeleton exists
+        script:
+          - bash .bitbucket/scripts/maven-service.sh repository-integration-service test
+
+    - step: &repository-integration-service-lint
+        name: Repository Integration Service — lint
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-repository-integration-service]
+        condition:
+          changesets:
+            includePaths: *repository-integration-service-paths
+        script:
+          - bash .bitbucket/scripts/maven-service.sh repository-integration-service lint
+
+    - step: &repository-integration-service-build
+        name: Repository Integration Service — build
+        image: maven:3.9-eclipse-temurin-21
+        caches: [maven-repository-integration-service]
+        condition:
+          changesets:
+            includePaths: *repository-integration-service-paths
+        script:
+          - bash .bitbucket/scripts/maven-service.sh repository-integration-service build
+
 
     - step: &diagnosis-service-test
         name: Diagnosis Service — test
