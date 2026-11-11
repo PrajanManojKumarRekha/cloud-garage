@@ -49,6 +49,46 @@ The `dev-local` profile uses these overridable defaults:
 The `dev-cloud` and `prod` profiles require all three variables and have no credential defaults.
 `dev-cloud` also stores tables and Flyway history in the `project_service` schema.
 
+### Encrypted Credentials (SCRUM-114)
+
+OAuth credentials (GitHub/Bitbucket tokens) are encrypted before storage in `repository_credentials`
+table. A 256-bit encryption key is required at startup.
+
+**Local dev setup:**
+
+Generate a local key once:
+
+```bash
+openssl rand -hex 32
+```
+
+Add to `.env`:
+
+```
+GARAGE_CREDENTIALS_ENCRYPTION_KEY=<paste-output-here>
+```
+
+Then restart the app. Spring will validate the key format on startup.
+
+**Configuration:**
+
+- Property: `garage.credentials.encryption.key`
+- Source: `GARAGE_CREDENTIALS_ENCRYPTION_KEY` environment variable
+- Required: Yes (app fails to start without it)
+- Key format: 64 hex characters (32 bytes for AES-256)
+
+**Encryption details:**
+
+- Algorithm: AES-256-GCM (authenticated encryption)
+- Each token encrypted with random nonce (prevents pattern attacks)
+- Encrypted format: base64(nonce || ciphertext || authTag)
+- Decryption validates authentication tag (detects tampering)
+
+**Known limitation (final sprint):**
+
+Changing the encryption key invalidates all stored credentials. Workaround: users
+re-connect their GitHub/Bitbucket. Key rotation will not be implemented.
+
 ## Build and quality checks
 
 From this directory:
