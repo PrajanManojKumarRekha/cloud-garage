@@ -17,6 +17,13 @@ resource "azurerm_container_app_environment" "cloud_dev" {
     name                  = "Consumption"
     workload_profile_type = "Consumption"
   }
+
+  # Temporarily suppress recurring logging drift; review logging configuration separately.
+  lifecycle {
+    ignore_changes = [
+      log_analytics_workspace_id
+    ]
+  }
 }
 
 # Converting from Express archives and restores the empty environment (about 5 minutes).
