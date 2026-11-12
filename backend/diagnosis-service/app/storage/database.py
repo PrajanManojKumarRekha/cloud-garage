@@ -2,9 +2,28 @@
 
 import os
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Connection, Engine, create_engine, event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
+
+DATABASE_SCHEMA = "diagnosis_service"
+
+
+def configure_schema_for_transaction(connection: Connection) -> None:
+    """Select and verify the service schema for the current transaction."""
+    connection.exec_driver_sql(f"SET LOCAL search_path TO {DATABASE_SCHEMA}")
+    schema, namespace, has_usage = connection.execute(
+        text(
+            "SELECT current_schema(), to_regnamespace(:schema), "
+            "has_schema_privilege(current_user, :schema, 'USAGE')"
+        ),
+        {"schema": DATABASE_SCHEMA},
+    ).one()
+    if schema != DATABASE_SCHEMA or namespace is None or not has_usage:
+        raise RuntimeError(
+            f"Diagnosis database schema '{DATABASE_SCHEMA}' is missing or inaccessible; "
+            "have a database administrator create it and grant the service role USAGE."
+        )
 
 
 def create_database_engine(url: str | None = None) -> Engine:
@@ -22,7 +41,11 @@ def create_database_engine(url: str | None = None) -> Engine:
         raise ValueError("DIAGNOSIS_DATABASE_URL must be a valid PostgreSQL URL") from None
     if parsed.drivername != "postgresql+psycopg" or not parsed.database:
         raise ValueError("DIAGNOSIS_DATABASE_URL must use postgresql+psycopg and name a database")
-    return create_engine(parsed, pool_pre_ping=True, hide_parameters=True, connect_args={"connect_timeout": 5})
+    engine = create_engine(
+        parsed, pool_pre_ping=True, hide_parameters=True, connect_args={"connect_timeout": 5}
+    )
+    event.listen(engine, "begin", configure_schema_for_transaction)
+    return engine
 
 
 def create_session_factory(engine: Engine) -> sessionmaker:

@@ -145,6 +145,70 @@ environment values are `dev-local`, `dev`, and `prod`.
 
 Stop the local stack with `docker compose -f infrastructure/docker/compose.yml down`.
 
+## Diagnosis database schema
+
+Cloud development shares a Supabase PostgreSQL database among services, with each service isolated
+in its own schema (`user_service`, `project_service`, and `diagnosis_service`). Diagnosis uses only
+the `diagnosis_service` schema; it does not rely on or fall back to `public`. The application never
+creates this schema. Before the first cloud migration, a database administrator must create it and
+grant the configured service role `USAGE` on the schema and the required table privileges. The role
+running migrations also needs `CREATE` on the schema (or schema ownership) and the privileges
+needed to alter its objects. If application and migration credentials are the same, that role needs
+both sets of privileges.
+
+SQLAlchemy sets `search_path` to `diagnosis_service` locally for every database transaction and
+checks that the schema exists and is accessible. `SET LOCAL` is transaction-scoped, so pooled
+connections do not retain a schema setting after commit or rollback. The same setup applies to HTTP
+requests, in-process diagnosis jobs, startup recovery, and raw-code cleanup because they all use the
+service's shared SQLAlchemy engine/session factory. Alembic uses that schema for unqualified
+migration operations and explicitly stores `alembic_version` there.
+
+For cloud development, have the approved database administrator provision the schema and grants
+before running migrations. Do not run these example statements against production without the
+normal approval process; substitute the actual role names:
+
+```sql
+CREATE SCHEMA diagnosis_service AUTHORIZATION diagnosis_migrator;
+GRANT USAGE ON SCHEMA diagnosis_service TO diagnosis_app;
+GRANT CREATE ON SCHEMA diagnosis_service TO diagnosis_migrator;
+```
+
+Grant the application role the required DML privileges on the tables after migration, and arrange
+default privileges for newly created tables if the migrator and application roles differ. Keep
+`DIAGNOSIS_DATABASE_URL` in the approved secret store and use the existing
+`postgresql+psycopg` URL format. Migrations remain an explicit operation, from
+`backend/diagnosis-service`:
+
+```sh
+python -m alembic upgrade head
+```
+
+Verify placement with a database client using an appropriately authorized account:
+
+```sql
+SELECT schemaname, tablename
+FROM pg_tables
+WHERE schemaname = 'diagnosis_service'
+ORDER BY tablename;
+
+SELECT schemaname, tablename
+FROM pg_tables
+WHERE tablename = 'alembic_version';
+```
+
+The second query should report `diagnosis_service` for `alembic_version`. The service sets the
+search path inside each transaction rather than relying on startup connection options, which avoids
+session-state leakage and supports transaction-pooling semantics. Supabase pooler behavior can
+depend on the selected endpoint and pooler configuration; verify the deployed URL with a
+non-production database before rollout. The schema must already exist and be accessible or
+application and migration transactions fail with an actionable error.
+
+Docker Compose is different: it uses a dedicated local `garage_diagnosis` PostgreSQL database, not
+the shared Supabase database. Its PostgreSQL initialization SQL creates `diagnosis_service` in that
+local database before the explicit `diagnosis-migrate` container runs. The init SQL is applied only
+when PostgreSQL initializes a new data volume; an existing local volume needs a one-time manual
+schema provisioning step before migrations.
+
 ## API Foundation
 
 All API endpoints follow RFC 9457 Problem Details for error responses and require the gateway-supplied `X-User-Id` header.
