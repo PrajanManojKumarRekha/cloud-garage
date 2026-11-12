@@ -14,4 +14,5 @@ locals {
 
   api_gateway_image     = "${data.azurerm_container_registry.main.login_server}/api-gateway:${var.api_gateway_image_tag}"
   project_service_image = "${data.azurerm_container_registry.main.login_server}/project-service:${var.project_service_image_tag}"
+  user_service_image    = "${data.azurerm_container_registry.main.login_server}/user-service:${var.user_service_image_tag}"
 }
