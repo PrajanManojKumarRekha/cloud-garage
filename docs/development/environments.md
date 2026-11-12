@@ -90,11 +90,16 @@ do not guess or replace them with the new User Service tag.
 
 ```powershell
 $sha = git rev-parse --short HEAD
+$userTag = "${sha}-amd64"
 $acr = 'garagedevacrjawa.azurecr.io'
 az acr login --name garagedevacrjawa
-docker build -t "$acr/user-service:$sha" backend/user-service
-docker push "$acr/user-service:$sha"
+docker buildx build --platform linux/amd64 --push -t "$acr/user-service:$userTag" backend/user-service
+docker buildx imagetools inspect "$acr/user-service:$userTag"
 ```
+
+Azure Container Apps requires the Linux AMD64 image platform for this deployment; an ARM64
+image built on an ARM64 machine will not run there. Confirm the pushed image's platform in the
+`imagetools inspect` output before deploying.
 
 ### 2. Apply Terraform
 
@@ -121,7 +126,7 @@ terraform init '-backend-config=environments/dev.backend.hcl'
 # Supply the actual deployed image tags for the unchanged services.
 $gatewaySha = '<deployed api-gateway image tag>'
 $projectSha = '<deployed project-service image tag>'
-terraform plan '-var-file=environments/dev.tfvars' "-var=api_gateway_image_tag=$gatewaySha" "-var=project_service_image_tag=$projectSha" "-var=user_service_image_tag=$sha" '-out=cloud-dev.tfplan'
+terraform plan '-var-file=environments/dev.tfvars' "-var=api_gateway_image_tag=$gatewaySha" "-var=project_service_image_tag=$projectSha" "-var=user_service_image_tag=$userTag" '-out=cloud-dev.tfplan'
 terraform apply 'cloud-dev.tfplan'
 terraform output api_gateway_url
 terraform output user_service_internal_fqdn
@@ -130,16 +135,17 @@ terraform output user_service_internal_fqdn
 `environments/dev.tfvars` supplies the existing non-secret infrastructure, database, and JWT
 settings. `api_gateway_image_tag` and `project_service_image_tag` remain required; set
 `$gatewaySha` and `$projectSha` to the actual deployed image tags. The new
-`user_service_image_tag` is the short SHA used for the image just pushed to ACR. If the deployed
-tags or required configuration are unavailable, stop and obtain them rather than guessing or
-editing `.tfvars` as part of this ticket.
+`user_service_image_tag` is `$userTag` (the short SHA with the `-amd64` suffix) used for the image
+just pushed to ACR. If the deployed tags or required configuration are unavailable, stop and
+obtain them rather than guessing or editing `.tfvars` as part of this ticket.
 
 For SCRUM-122, review the saved plan before applying. Expected changes are the `user-service`
 Container App, the gateway revision to set `USER_SERVICE_URI`, and the User Service image tag (plus
 the new internal endpoint output). There should be no new Key Vault role assignments and no
 changes to the shared platform, existing Container Apps environment, ACR, managed identity, or
-Key Vault. Stop and investigate any unexpected replacement or deletion. Later deploys should
-change only the image tags.
+Key Vault. In particular, check for unexpected changes to the Container Apps environment or its
+Log Analytics association. Stop and investigate any unexpected replacement or deletion. Later
+deploys should change only the image tags.
 
 If `api_gateway_url` ever differs from the target in `frontend/garage-web/proxy.dev-cloud.json`
 (for example, after the environment is recreated), update that file.
