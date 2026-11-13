@@ -9,7 +9,11 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "database_tables")
@@ -29,6 +33,14 @@ public class DatabaseTable {
 
   private String description;
 
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(nullable = false, columnDefinition = "jsonb")
+  private List<DatabaseColumn> columns = new ArrayList<>();
+
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(nullable = false, columnDefinition = "jsonb")
+  private List<DatabaseForeignKey> foreignKeys = new ArrayList<>();
+
   @Column(nullable = false, updatable = false)
   private Instant createdAt;
 
@@ -39,10 +51,22 @@ public class DatabaseTable {
 
   public DatabaseTable(
       UUID databaseComponentId, String tableName, String schemaName, String description) {
+    this(databaseComponentId, tableName, schemaName, description, List.of(), List.of());
+  }
+
+  public DatabaseTable(
+      UUID databaseComponentId,
+      String tableName,
+      String schemaName,
+      String description,
+      List<DatabaseColumn> columns,
+      List<DatabaseForeignKey> foreignKeys) {
     this.databaseComponentId = databaseComponentId;
     this.tableName = tableName;
     this.schemaName = schemaName;
     this.description = description;
+    this.columns = new ArrayList<>(columns);
+    this.foreignKeys = new ArrayList<>(foreignKeys);
   }
 
   @PrePersist
@@ -80,6 +104,14 @@ public class DatabaseTable {
 
   public String getDescription() {
     return description;
+  }
+
+  public List<DatabaseColumn> getColumns() {
+    return List.copyOf(columns);
+  }
+
+  public List<DatabaseForeignKey> getForeignKeys() {
+    return List.copyOf(foreignKeys);
   }
 
   public Instant getCreatedAt() {
