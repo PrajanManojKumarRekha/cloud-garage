@@ -1,3 +1,22 @@
+spring:
+  datasource:
+    url: ${PROJECT_DB_URL}
+    username: ${PROJECT_DB_USERNAME}
+    password: ${PROJECT_DB_PASSWORD}
+    hikari:
+      # Supabase's session pooler allows only a small number of client connections per project.
+      maximum-pool-size: 5
+      minimum-idle: 1
+  flyway:
+    default-schema: repository_integration
+    schemas: repository_integration
+    create-schemas: true
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        default_schema: repository_integration
+
 logging:
   level:
     # dev-cloud is the production environment for now, so keep DEBUG logs for troubleshooting.
