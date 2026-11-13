@@ -9,6 +9,8 @@ import com.tngtech.archunit.lang.ArchRule;
 @AnalyzeClasses(packages = "com.garage.repositoryintegrationservice")
 class LayeredArchitectureTest {
 
+  private static final String ROOT = "com.garage.repositoryintegrationservice";
+
   @ArchTest
   static final ArchRule CONTROLLERS_MUST_NOT_ACCESS_REPOSITORIES =
       noClasses()
@@ -43,14 +45,20 @@ class LayeredArchitectureTest {
           .allowEmptyShould(true);
 
   // No allowEmptyShould: the domain package exists, so an empty match means the rule is broken.
+  // The targets are anchored to this service so library packages such as org.assertj.core.api or
+  // org.springframework.data.repository, used by tests in the domain package, do not match.
   @ArchTest
   static final ArchRule DOMAIN_MUST_NOT_DEPEND_ON_OTHER_LAYERS =
       noClasses()
           .that()
-          .resideInAPackage("..domain..")
+          .resideInAPackage(ROOT + "..domain..")
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage("..api..", "..service..", "..repository..", "..integrations..")
+          .resideInAnyPackage(
+              ROOT + "..api..",
+              ROOT + "..service..",
+              ROOT + "..repository..",
+              ROOT + "..integrations..")
           .because("entities are shared by every feature and must not depend on any of them");
 
   private LayeredArchitectureTest() {}
