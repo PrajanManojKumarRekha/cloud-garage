@@ -10,6 +10,13 @@ spring:
       fail-on-unknown-properties: true
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
 
 server:
   port: 8080
@@ -29,5 +36,4 @@ management:
         liveness:
           include: livenessState
         readiness:
-          # Add db here once the service owns a datasource (SCRUM-120).
-          include: readinessState
+          include: readinessState,db
