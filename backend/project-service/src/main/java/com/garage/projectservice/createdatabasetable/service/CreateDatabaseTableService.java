@@ -4,6 +4,8 @@ import com.garage.projectservice.api.dto.DatabaseTableResponse;
 import com.garage.projectservice.createcomponent.repository.ProjectComponentCrudRepository;
 import com.garage.projectservice.createdatabasetable.dto.CreateDatabaseTableRequest;
 import com.garage.projectservice.domain.model.DatabaseTable;
+import com.garage.projectservice.domain.model.DatabaseColumn;
+import com.garage.projectservice.domain.model.DatabaseForeignKey;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
@@ -52,7 +54,13 @@ public class CreateDatabaseTableService {
             component.getComponentId(),
             request.tableName(),
             request.schemaName(),
-            request.description());
+            request.description(),
+            request.columns().stream()
+                .map(column -> new DatabaseColumn(column.name().trim(), column.dataType().trim(), column.nullable(), column.primaryKey()))
+                .toList(),
+            request.foreignKeys().stream()
+                .map(key -> new DatabaseForeignKey(key.name(), key.columns(), key.referencedSchema(), key.referencedTable(), key.referencedColumns()))
+                .toList());
     return DatabaseTableResponse.from(databaseTableRepository.save(table));
   }
 }
