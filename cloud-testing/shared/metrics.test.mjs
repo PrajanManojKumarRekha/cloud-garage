@@ -51,10 +51,25 @@ function summaryData() {
   };
 }
 
+test('throughput uses the tagged counter rate as requests per second', () => {
+  const doc = buildResultDocument(summaryData(), meta);
+  assert.equal(doc.throughput.benchmarkRequests, 100);
+  assert.equal(doc.throughput.requestsPerSecond, 3.5);
+  assert.equal(doc.throughput.iterations, 100);
+});
+
 test('statusDistribution counts responses by HTTP status code', () => {
   const counts = extractStatusCounts(summaryData());
   assert.deepEqual(counts, { 200: 80, 400: 15, 500: 5 });
 
   const doc = buildResultDocument(summaryData(), meta);
   assert.deepEqual(doc.statusDistribution, { 200: 80, 400: 15, 500: 5 });
+});
+
+test('falls back to the untagged request counter when no submetric exists', () => {
+  const data = summaryData();
+  delete data.metrics['benchmark_requests{benchmark:true}'];
+  const doc = buildResultDocument(data, meta);
+  assert.equal(doc.throughput.benchmarkRequests, 120);
+  assert.equal(doc.throughput.requestsPerSecond, 4);
 });

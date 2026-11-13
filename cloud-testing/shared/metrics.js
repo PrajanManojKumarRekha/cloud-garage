@@ -41,9 +41,9 @@ export function buildResultDocument(data, meta) {
     errorMetric?.values?.rate ??
     errorMetric?.values?.['rate'];
 
-  const requestMetric = data.metrics['benchmark_requests'];
-  const requestCount =
-    requestMetric?.values?.['benchmark:true;count'] ?? requestMetric?.values?.count;
+  const requestMetric = benchmarkRequestMetric(data);
+  const requestCount = requestMetric?.values?.count ?? null;
+  const requestsPerSecond = requestMetric?.values?.rate ?? null;
 
   const env = typeof __ENV === 'undefined' ? {} : __ENV;
 
@@ -73,6 +73,7 @@ export function buildResultDocument(data, meta) {
       : null,
     throughput: {
       benchmarkRequests: requestCount ?? null,
+      requestsPerSecond: requestsPerSecond ?? null,
       iterations: data.metrics.iterations?.values?.count ?? null,
     },
     errorRate: errorRate ?? null,
@@ -83,6 +84,13 @@ export function buildResultDocument(data, meta) {
     thresholdResults: summarizeThresholds(data),
     cloudRunName: meta.cloudRunName ?? null,
   };
+}
+
+function benchmarkRequestMetric(data) {
+  return (
+    data.metrics['benchmark_requests{benchmark:true}'] ??
+    data.metrics.benchmark_requests
+  );
 }
 
 /**
