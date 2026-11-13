@@ -1,47 +1,49 @@
-<div class="announcement">
-  <div class="announcement-stars announcement-stars-left" aria-hidden="true">
-    <div class="announcement-star-track">
-      @for (track of starTracks; track track) {
-        <div class="announcement-star-group">
-          @for (star of stars; track $index) {
-            <i
-              class="announcement-star"
-              [class.sparkle]="star.sparkle"
-              [style.left.%]="star.x"
-              [style.top.px]="star.y"
-              [style.--star-size.px]="star.size"
-              [style.--star-opacity]="star.opacity"
-              [style.--star-color]="star.color"
-            ></i>
-          }
-        </div>
-      }
+@if (showPromotion()) {
+  <div class="announcement">
+    <div class="announcement-stars announcement-stars-left" aria-hidden="true">
+      <div class="announcement-star-track">
+        @for (track of starTracks; track track) {
+          <div class="announcement-star-group">
+            @for (star of stars; track $index) {
+              <i
+                class="announcement-star"
+                [class.sparkle]="star.sparkle"
+                [style.left.%]="star.x"
+                [style.top.px]="star.y"
+                [style.--star-size.px]="star.size"
+                [style.--star-opacity]="star.opacity"
+                [style.--star-color]="star.color"
+              ></i>
+            }
+          </div>
+        }
+      </div>
+    </div>
+    <span>
+      A clearer view of your cloud <span class="announcement-dot">·</span>
+      <a routerLink="/" fragment="platform">Meet Garage ↗</a>
+    </span>
+    <div class="announcement-stars announcement-stars-right" aria-hidden="true">
+      <div class="announcement-star-track">
+        @for (track of starTracks; track track) {
+          <div class="announcement-star-group">
+            @for (star of stars; track $index) {
+              <i
+                class="announcement-star"
+                [class.sparkle]="star.sparkle"
+                [style.left.%]="star.x"
+                [style.top.px]="star.y"
+                [style.--star-size.px]="star.size"
+                [style.--star-opacity]="star.opacity"
+                [style.--star-color]="star.color"
+              ></i>
+            }
+          </div>
+        }
+      </div>
     </div>
   </div>
-  <span>
-    A clearer view of your cloud <span class="announcement-dot">·</span>
-    <a routerLink="/" fragment="platform">Meet Garage ↗</a>
-  </span>
-  <div class="announcement-stars announcement-stars-right" aria-hidden="true">
-    <div class="announcement-star-track">
-      @for (track of starTracks; track track) {
-        <div class="announcement-star-group">
-          @for (star of stars; track $index) {
-            <i
-              class="announcement-star"
-              [class.sparkle]="star.sparkle"
-              [style.left.%]="star.x"
-              [style.top.px]="star.y"
-              [style.--star-size.px]="star.size"
-              [style.--star-opacity]="star.opacity"
-              [style.--star-color]="star.color"
-            ></i>
-          }
-        </div>
-      }
-    </div>
-  </div>
-</div>
+}
 
 <header class="app-header">
   <div class="header-inner">
