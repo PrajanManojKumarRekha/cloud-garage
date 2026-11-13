@@ -88,12 +88,12 @@ export interface DiagnosisVariantResult {
   disposition: DiagnosisVariantDisposition;
   runCount: number;
   failedChecks?: string[];
-  violatedConstraints?: Array<{
+  violatedConstraints?: {
     metric: string;
     operator: 'lt' | 'lte' | 'gt' | 'gte';
     threshold: number;
     observed: number;
-  }>;
+  }[];
   metrics?: Record<string, { median: number; variance: number }>;
   score?: number;
   inParetoSet?: boolean;

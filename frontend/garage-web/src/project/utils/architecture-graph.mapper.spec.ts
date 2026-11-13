@@ -6,7 +6,7 @@ import {
 } from '../../shared/data-access/project/project.types';
 import { mapArchitectureGraph } from './architecture-graph.mapper';
 
-function component(id: string, componentType: string = 'SERVICE'): ProjectComponentDto {
+function component(id: string, componentType = 'SERVICE'): ProjectComponentDto {
   return {
     id,
     repositoryId: null,
@@ -22,7 +22,7 @@ function relationship(
   id: string,
   source: string,
   target: string,
-  relationshipType: string = 'http',
+  relationshipType = 'http',
 ): ComponentRelationshipDto {
   return {
     id,
