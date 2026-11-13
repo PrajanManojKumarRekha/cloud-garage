@@ -38,13 +38,12 @@ class DevCloudSchemaIT extends PostgresTestContainer {
         .contains(
             "flyway_schema_history",
             "projects",
-            "code_repositories",
             "project_components",
             "environments",
-            "project_integrations",
             "component_relationships",
             "component_environments",
             "database_tables");
+    assertThat(tables).doesNotContain("code_repositories", "project_integrations", "oauth_states");
     assertThat(
             jdbcTemplate.queryForObject(
                 "select count(*) from project_service.flyway_schema_history where not success",
