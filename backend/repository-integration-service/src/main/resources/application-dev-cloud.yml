@@ -1,3 +1,4 @@
 logging:
   level:
-    com.garage.repositoryintegrationservice: INFO
+    # dev-cloud is the production environment for now, so keep DEBUG logs for troubleshooting.
+    com.garage.repositoryintegrationservice: DEBUG
