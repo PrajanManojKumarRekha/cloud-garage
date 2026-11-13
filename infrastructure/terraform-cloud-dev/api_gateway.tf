@@ -45,6 +45,11 @@ resource "azurerm_container_app" "api_gateway" {
       }
 
       env {
+        name  = "DIAGNOSIS_SERVICE_URI"
+        value = "http://${azurerm_container_app.diagnosis_service.name}"
+      }
+
+      env {
         name  = "SPRING_DATA_REDIS_HOST"
         value = azurerm_container_app.redis.name
       }

@@ -8,12 +8,12 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import inspect, select, text
+from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.storage.database import create_database_engine, create_session_factory
+from app.storage.database import DATABASE_SCHEMA, create_database_engine, create_session_factory
 from app.storage.models import Diagnosis, DiagnosisJob
 
 
@@ -29,6 +29,12 @@ def database():
     parsed = make_url(url)
     if parsed.host not in {"127.0.0.1", "localhost"} or parsed.database != "garage_diagnosis_test":
         pytest.fail("Storage tests require localhost database garage_diagnosis_test")
+    bootstrap_engine = create_engine(url)
+    try:
+        with bootstrap_engine.begin() as connection:
+            connection.exec_driver_sql(f"CREATE SCHEMA IF NOT EXISTS {DATABASE_SCHEMA}")
+    finally:
+        bootstrap_engine.dispose()
     engine = create_database_engine(url)
     config = Config(str(SERVICE / "alembic.ini"))
     with engine.begin() as connection:
@@ -70,7 +76,9 @@ def new_job(session, diagnosis, **values):
 
 def test_migrations_create_tables_and_match_models(database):
     engine, config = database
-    assert {"diagnoses", "diagnosis_jobs", "alembic_version"} <= set(inspect(engine).get_table_names())
+    schema_tables = set(inspect(engine).get_table_names(schema=DATABASE_SCHEMA))
+    assert {"diagnoses", "diagnosis_jobs", "alembic_version"} <= schema_tables
+    assert inspect(engine).has_table("alembic_version", schema=DATABASE_SCHEMA)
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         command.check(config)

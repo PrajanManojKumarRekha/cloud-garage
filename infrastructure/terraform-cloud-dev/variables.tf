@@ -27,6 +27,47 @@ variable "container_apps_identity_name" {
   nullable    = false
 }
 
+variable "diagnosis_database_url_secret_id" {
+  description = "Key Vault secret URI for the Diagnosis Service PostgreSQL URL."
+  type        = string
+  nullable    = false
+}
+
+variable "diagnosis_gemini_api_key_secret_id" {
+  description = "Key Vault secret URI for the Diagnosis Service Gemini API key."
+  type        = string
+  nullable    = false
+}
+
+variable "diagnosis_openai_api_key_secret_id" {
+  description = "Key Vault secret URI for the Diagnosis Service OpenAI API key."
+  type        = string
+  nullable    = false
+}
+
+variable "diagnosis_service_image_tag" {
+  description = "diagnosis-service image tag in ACR. Use the git short SHA of the commit that was built."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]{1,128}$", var.diagnosis_service_image_tag)) && var.diagnosis_service_image_tag != "latest"
+    error_message = "diagnosis_service_image_tag must be a valid, immutable image tag (not 'latest')."
+  }
+}
+
+variable "diagnosis_service_min_replicas" {
+  description = "Minimum Diagnosis Service replicas. Defaults to one; zero enables scale-to-zero."
+  type        = number
+  default     = 1
+  nullable    = false
+
+  validation {
+    condition     = contains([0, 1], var.diagnosis_service_min_replicas)
+    error_message = "diagnosis_service_min_replicas must be 0 or 1 because max_replicas is fixed at 1."
+  }
+}
+
 variable "db_password_secret_name" {
   description = "Name of the existing Key Vault secret holding the Supabase database password."
   type        = string

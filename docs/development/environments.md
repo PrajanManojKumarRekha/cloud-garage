@@ -9,8 +9,9 @@ requests go.
 | API Gateway | Docker Compose | Azure Container Apps (public HTTPS) | Kubernetes Deployment |
 | Project Service | Docker Compose | Azure Container Apps (internal only) | Kubernetes Deployment |
 | User Service | Docker Compose | Azure Container Apps (internal only) | Not yet deployed |
+| Diagnosis Service | Docker Compose | Azure Container Apps (internal only) | Not included |
 | Redis (rate limiting) | Docker Compose | Azure Container App `redis` (internal TCP) | Kubernetes Deployment |
-| Database | One local PostgreSQL server with separate service databases (`public` schemas) | Supabase PostgreSQL (`project_service` and `user_service` schemas) | PostgreSQL in the cluster |
+| Database | One local PostgreSQL server with separate service databases (`public` schemas) | Supabase PostgreSQL (`project_service` and `user_service` schemas); Diagnosis database/schema is an external prerequisite, not managed here | PostgreSQL in the cluster |
 | Secrets | `infrastructure/docker/.env` (gitignored) | Azure Key Vault | Kubernetes Secret (local-only values) |
 | Infrastructure | `infrastructure/docker/compose.yml` | `infrastructure/terraform-cloud-dev/` | `infrastructure/kubernetes/dev/` |
 | Spring profile | `dev-local` | `dev-cloud` | `dev-local` |
@@ -77,24 +78,42 @@ for deploying a new backend version.
   schema, and run its Flyway migrations (including `pgcrypto` availability). The app reuses the
   existing configured database and `db-password` secret; no new database or credentials are
   provisioned by this deployment.
+- Diagnosis Service's database, intended schema, migration role and Alembic migrations are
+  separate prerequisites and are not configured by this Terraform deployment. Its three Key Vault
+  secrets and the apps identity's per-secret access grants must also be verified; this deployment
+  does not create secret values or role assignments.
 - The operator needs permission to push images to ACR. The Container Apps identity's `AcrPull`
   permission is for runtime image pulls, not operator image pushes.
 
 ### 1. Build and push images
 
-Images are tagged with the git short SHA of the commit you build. Commit first, so the tag
-matches the code. For SCRUM-122, only User Service needs a new image; keep the currently
-deployed API Gateway and Project Service image tags when supplying their required Terraform
-variables. Get those tags from the approved deployment record or Azure resource configuration;
-do not guess or replace them with the new User Service tag.
+Build and push a new image only when intentionally releasing that service. Each example below
+uses the commit's short SHA with an `-amd64` suffix, and both images must target `linux/amd64`.
+Building a new image is separate from deploying an already available image. For a Diagnosis-only
+deployment, do not run the User Service build; reuse its existing `4798318-amd64` tag. The current
+User Service and Diagnosis Service tags are both `4798318-amd64`; the existing API Gateway and
+Project Service tags are both `0f6fe39`.
 
 ```powershell
 $sha = git rev-parse --short HEAD
-$userTag = "${sha}-amd64"
+$newUserTag = "${sha}-amd64"
 $acr = 'garagedevacrjawa.azurecr.io'
 az acr login --name garagedevacrjawa
-docker buildx build --platform linux/amd64 --push -t "$acr/user-service:$userTag" backend/user-service
-docker buildx imagetools inspect "$acr/user-service:$userTag"
+docker buildx build --platform linux/amd64 --push -t "$acr/user-service:$newUserTag" backend/user-service
+docker buildx imagetools inspect "$acr/user-service:$newUserTag"
+```
+
+Only when intentionally building a new Diagnosis Service image:
+
+```powershell
+$sha = git rev-parse --short HEAD
+$newDiagnosisTag = "${sha}-amd64"
+$acr = 'garagedevacrjawa.azurecr.io'
+az acr login --name garagedevacrjawa
+# Run from the repository root. Diagnosis needs contracts/ from the build context.
+docker buildx build --platform linux/amd64 -f backend/diagnosis-service/Dockerfile -t "$acr/diagnosis-service:$newDiagnosisTag" .
+docker push "$acr/diagnosis-service:$newDiagnosisTag"
+docker buildx imagetools inspect "$acr/diagnosis-service:$newDiagnosisTag"
 ```
 
 Azure Container Apps requires the Linux AMD64 image platform for this deployment; an ARM64
@@ -102,6 +121,14 @@ image built on an ARM64 machine will not run there. Confirm the pushed image's p
 `imagetools inspect` output before deploying.
 
 ### 2. Apply Terraform
+
+Before deployment, make sure the SCRUM-122 User Service and SCRUM-123 Diagnosis Service
+Terraform changes are synchronized in the same branch. They share `variables.tf`, `locals.tf`,
+`api_gateway.tf`, `outputs.tf`, and this document, and use the same cloud-dev Terraform state.
+Do not plan or apply this branch against that state while SCRUM-122 resources are absent from its
+configuration; Terraform could otherwise remove an already-managed User Service or its Gateway
+configuration. Review the saved plan for both service deployments and include both
+`user_service_image_tag` and `diagnosis_service_image_tag` in the plan inputs.
 
 The cloud-dev root has its own state (`garage/cloud-dev-apps.tfstate`). It only *reads* the shared
 platform (resource group, registry, Key Vault, identity) through data sources. It manages the
@@ -123,29 +150,64 @@ Quote arguments that contain `=` or `.` in PowerShell.
 ```powershell
 Set-Location infrastructure/terraform-cloud-dev
 terraform init '-backend-config=environments/dev.backend.hcl'
-# Supply the actual deployed image tags for the unchanged services.
-$gatewaySha = '<deployed api-gateway image tag>'
-$projectSha = '<deployed project-service image tag>'
-terraform plan '-var-file=environments/dev.tfvars' "-var=api_gateway_image_tag=$gatewaySha" "-var=project_service_image_tag=$projectSha" "-var=user_service_image_tag=$userTag" '-out=cloud-dev.tfplan'
+# Reuse the verified current ACR tags. A Diagnosis-only deployment does not rebuild User Service.
+$gatewayTag = '0f6fe39'
+$projectTag = '0f6fe39'
+$userTag = '4798318-amd64'
+$diagnosisTag = '4798318-amd64'
+# Supply versionless Key Vault secret URIs, not secret contents or a database URL.
+$diagnosisDatabaseUrlSecretId = '<versionless Key Vault secret URI>'
+$diagnosisGeminiApiKeySecretId = '<versionless Key Vault secret URI>'
+$diagnosisOpenAiApiKeySecretId = '<versionless Key Vault secret URI>'
+terraform plan '-var-file=environments/dev.tfvars' `
+  "-var=api_gateway_image_tag=$gatewayTag" `
+  "-var=project_service_image_tag=$projectTag" `
+  "-var=user_service_image_tag=$userTag" `
+  "-var=diagnosis_service_image_tag=$diagnosisTag" `
+  "-var=diagnosis_database_url_secret_id=$diagnosisDatabaseUrlSecretId" `
+  "-var=diagnosis_gemini_api_key_secret_id=$diagnosisGeminiApiKeySecretId" `
+  "-var=diagnosis_openai_api_key_secret_id=$diagnosisOpenAiApiKeySecretId" `
+  '-var=diagnosis_service_min_replicas=1' `
+  '-out=cloud-dev.tfplan'
 terraform apply 'cloud-dev.tfplan'
 terraform output api_gateway_url
 terraform output user_service_internal_fqdn
+terraform output diagnosis_service_internal_fqdn
 ```
 
 `environments/dev.tfvars` supplies the existing non-secret infrastructure, database, and JWT
-settings. `api_gateway_image_tag` and `project_service_image_tag` remain required; set
-`$gatewaySha` and `$projectSha` to the actual deployed image tags. The new
-`user_service_image_tag` is `$userTag` (the short SHA with the `-amd64` suffix) used for the image
-just pushed to ACR. If the deployed tags or required configuration are unavailable, stop and
-obtain them rather than guessing or editing `.tfvars` as part of this ticket.
+settings. The plan above reuses the verified deployed tags; if deploying a newly built image,
+change only that service's Terraform image-tag input to its new ACR tag. Do not change the
+User Service tag for a Diagnosis-only deployment.
 
-For SCRUM-122, review the saved plan before applying. Expected changes are the `user-service`
-Container App, the gateway revision to set `USER_SERVICE_URI`, and the User Service image tag (plus
-the new internal endpoint output). There should be no new Key Vault role assignments and no
-changes to the shared platform, existing Container Apps environment, ACR, managed identity, or
-Key Vault. In particular, check for unexpected changes to the Container Apps environment or its
-Log Analytics association. Stop and investigate any unexpected replacement or deletion. Later
-deploys should change only the image tags.
+Review the saved plan before applying. The Diagnosis Service Container App, its gateway variable,
+and its internal endpoint output are expected for SCRUM-123. Preserve the existing User Service
+resource and its gateway variable; do not allow an unexpected deletion or replacement. There
+should be no new Key Vault role assignments and no changes to the shared platform, existing
+Container Apps environment, ACR, managed identity, or Key Vault. Check for unexpected changes to
+the Container Apps environment or its Log Analytics association, and investigate any unexpected
+replacement or deletion, especially of the Gateway, Project Service, or User Service. Later
+deploys should change only image tags.
+
+Before creating the app, ensure the PostgreSQL database and intended schema exist, the configured
+database role can create the migration objects, and the Alembic migrations have been applied.
+`DIAGNOSIS_DATABASE_URL` must use the `postgresql+psycopg` driver and name the database; the
+migrations do not configure a custom schema, so verify the role's default schema and privileges.
+The image contains the migrations, but the web container does not run them on startup. Run
+`python -m alembic upgrade head` once through an approved one-off migration runner configured
+with the same Key Vault-backed `DIAGNOSIS_DATABASE_URL`; do not put the database URL in a command
+line or run migrations on every app restart.
+
+Required new Terraform inputs are `diagnosis_service_image_tag`,
+`diagnosis_database_url_secret_id`, `diagnosis_gemini_api_key_secret_id`, and
+`diagnosis_openai_api_key_secret_id`. `diagnosis_service_min_replicas` defaults to `1` and may be
+set to `0` only when scale-to-zero is intentional. The three secret-ID inputs identify existing
+Key Vault secrets; they are not secret values. The cloud-dev apps identity must have
+`Key Vault Secrets User` access scoped to each referenced secret. The existing grant for
+`db-password` does not grant access to these other secrets; this Terraform change deliberately
+does not add role assignments or create secret values. Confirm the secret names, URI versions,
+role grants, ACR image availability, database/schema, and migration privileges with the team
+before applying.
 
 If `api_gateway_url` ever differs from the target in `frontend/garage-web/proxy.dev-cloud.json`
 (for example, after the environment is recreated), update that file.
@@ -213,6 +275,28 @@ Account-deletion outbox publishing remains disabled in cloud. Account-deletion r
 database jobs and outbox events, but no message publisher is deployed to process them; do not
 consider that workflow operational as part of this deployment.
 
+### Diagnosis Service
+
+For Diagnosis Service, the gateway's existing health route rewrites to `/health`:
+
+```powershell
+Invoke-RestMethod -Uri "$gw/api/v1/diagnoses/health" -Headers @{ Authorization = "Bearer $accessToken" }
+```
+
+Diagnosis's `/health` endpoint is liveness only: successful probes and the Gateway health route
+do not verify PostgreSQL connectivity, applied migrations, or AI provider credentials. Once the
+database and migrations are ready, verify an authenticated project diagnosis route using a
+project owned by the signed-in user. LLM-backed drafting additionally requires usable Gemini and
+OpenAI credentials.
+
+Repository-file retrieval also requires `INTERNAL_API_SECRET` to be configured on both services.
+Project Service currently disables its `/internal` endpoints when that secret is absent; this
+deployment does not change Project Service authentication. Sandbox execution is disabled by
+default and needs the separate SCRUM-146 work; its archive endpoint is not implemented. Diagnosis
+jobs run in-process rather than through a durable queue, so interruptions can affect running jobs.
+Keep the default minimum replica count at one for initial validation; zero replicas can introduce
+cold starts and is not recommended while validating background-job behavior.
+
 ### Cold starts
 
 `api-gateway` and `project-service` scale to zero when idle (`redis` always keeps one replica).
@@ -246,8 +330,8 @@ az containerapp logs show -n project-service -g garage-dev-rg --type system
 
 Minikube is a separate local workflow. It doesn't replace Docker Compose, and it uses none of
 the Azure resources. It currently runs the API Gateway, Project Service, PostgreSQL, and Redis.
-User Service has a Dockerfile but is not yet included in the Minikube deployment; User Service
-and Diagnosis Service can be added to Minikube in their respective deployment tasks.
+User Service has a Dockerfile, but neither User Service nor Diagnosis Service is included in this
+Minikube deployment.
 
 ```powershell
 minikube start

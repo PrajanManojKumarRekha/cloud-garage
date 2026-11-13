@@ -6,7 +6,11 @@
 #   terraform -chdir=infrastructure/terraform-cloud-dev init -backend-config=environments/dev.backend.hcl
 #   terraform -chdir=infrastructure/terraform-cloud-dev plan -var-file=environments/dev.tfvars `
 #     -var="api_gateway_image_tag=<sha>" -var="project_service_image_tag=<sha>" `
-#     -var="user_service_image_tag=<sha>"
+#     -var="user_service_image_tag=<sha>" `
+#     -var="diagnosis_service_image_tag=<sha>" `
+#     -var="diagnosis_database_url_secret_id=<secret-uri>" `
+#     -var="diagnosis_gemini_api_key_secret_id=<secret-uri>" `
+#     -var="diagnosis_openai_api_key_secret_id=<secret-uri>"
 
 terraform {
   backend "azurerm" {}

@@ -13,6 +13,11 @@ output "api_gateway_url" {
   value       = "https://${azurerm_container_app.api_gateway.ingress[0].fqdn}"
 }
 
+output "diagnosis_service_internal_fqdn" {
+  description = "Internal-only FQDN of diagnosis-service. Not reachable from outside the environment."
+  value       = azurerm_container_app.diagnosis_service.ingress[0].fqdn
+}
+
 output "project_service_internal_fqdn" {
   description = "Internal-only FQDN of project-service. Not reachable from outside the environment."
   value       = azurerm_container_app.project_service.ingress[0].fqdn
