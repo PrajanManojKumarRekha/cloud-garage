@@ -45,11 +45,13 @@ export function buildResultDocument(data, meta) {
   const requestCount =
     requestMetric?.values?.['benchmark:true;count'] ?? requestMetric?.values?.count;
 
+  const env = typeof __ENV === 'undefined' ? {} : __ENV;
+
   return {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
-    k6Version: __ENV.K6_VERSION || 'unknown',
-    gitSha: __ENV.GIT_SHA || null,
+    k6Version: env.K6_VERSION || 'unknown',
+    gitSha: env.GIT_SHA || null,
     environment: meta.environment,
     baseUrl: meta.baseUrl,
     service: meta.service,
@@ -83,19 +85,27 @@ export function buildResultDocument(data, meta) {
   };
 }
 
-function extractStatusCounts(data) {
-  const metric = data.metrics.benchmark_status;
-  if (!metric?.values) {
-    return {};
-  }
+/**
+ * k6 emits one submetric per threshold tag set. Counts live on
+ * `benchmark_status{status:200,benchmark:true}.values.count`, not inside
+ * the parent counter's values object.
+ */
+export function extractStatusCounts(data) {
   const out = {};
-  for (const [key, value] of Object.entries(metric.values)) {
-    if (key.includes('status:') && key.includes('benchmark:true')) {
-      const m = key.match(/status:(\d+)/);
-      if (m) {
-        out[m[1]] = value;
-      }
+  for (const [name, metric] of Object.entries(data.metrics ?? {})) {
+    const tags = name.match(/^benchmark_status\{([^}]*)\}$/);
+    if (!tags) {
+      continue;
     }
+    const status = tags[1].match(/(?:^|,)status:(\d+)(?:,|$)/);
+    if (!status) {
+      continue;
+    }
+    const count = metric?.values?.count;
+    if (typeof count !== 'number') {
+      continue;
+    }
+    out[status[1]] = count;
   }
   return out;
 }
