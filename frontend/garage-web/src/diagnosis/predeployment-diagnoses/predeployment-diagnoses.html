@@ -10,7 +10,11 @@
 @if (selectedDiagnosis(); as diagnosis) {
   <main class="diagnosis-dashboard">
     <app-diagnosis-warnings [warnings]="diagnosis.warnings ?? []" [projectId]="projectId()" />
-    @if (diagnosis.status === 'SPEC_DRAFT' && diagnosis.draft_spec_payload != null) {
+    @if (
+      diagnosis.status === 'SPEC_DRAFT' &&
+      diagnosis.draft_spec_payload !== null &&
+      diagnosis.draft_spec_payload !== undefined
+    ) {
       <section class="diagnosis-state draft-review" aria-labelledby="draft-review-heading">
         <h2 id="draft-review-heading">Review diagnosis specification</h2>
         <p class="diagnosis-goal">

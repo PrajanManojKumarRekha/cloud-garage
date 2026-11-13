@@ -38,4 +38,11 @@ module.exports = defineConfig([
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {},
   },
+  {
+    files: ['**/*.spec.ts'],
+    rules: {
+      // Browser API test doubles intentionally use no-op lifecycle methods.
+      '@typescript-eslint/no-empty-function': 'off',
+    },
+  },
 ]);
