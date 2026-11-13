@@ -115,134 +115,16 @@ kubectl create secret generic project-service-secrets `
 
 Do not place real values in shell history in production; use the platform's secret manager.
 
-## Repository OAuth integrations
+## Internal project ownership
 
-A project can connect to GitHub and Bitbucket through OAuth and link one repository per provider.
-Access tokens are never stored in PostgreSQL: they live in the configured `CredentialStore`
-(in-memory locally, Azure Key Vault with the `dev-cloud` profile).
+Other Garage services (for example Repository Integration Service) call
+`GET /internal/v1/projects/{projectId}/can-access?userId={userId}` with `X-Internal-Secret`
+(`INTERNAL_API_SECRET`, generated with `openssl rand -hex 32`). The response is
+`{ "canAccess": true | false }`. The user id is a query parameter, not `X-User-Id`, so callers pass
+the identity they have already verified.
 
-### Endpoints
-
-All endpoints require the `X-User-Id` header (set by the gateway from the JWT). `{provider}` is
-`github` or `bitbucket`. Paths are under `/api/v1/projects/{projectId}/integrations`.
-
-| Method | Path | Body | Response |
-|---|---|---|---|
-| `GET` | (base path) | none | `200`: every integration with its `status` |
-| `POST` | `/{provider}/authorize` | none | `200`: `{ "authorizationUrl": "..." }` |
-| `POST` | `/{provider}/callback` | `{ "code": "...", "state": "..." }` | `200`: the integration, `status: active` |
-| `PUT` | `/{provider}/repository` | `{ "fullName": "owner/repo" }` | `200`: the linked repository |
-| `DELETE` | `/{provider}` | none | `204`: token deleted, `status: inactive` |
-
-### Flow
-
-1. The frontend calls `authorize` and sends the browser to `authorizationUrl`.
-2. The provider redirects the browser to the frontend at
-   `/integrations/callback/{provider}?code=...&state=...`. The redirect goes to the frontend, not
-   the backend, because a browser redirect cannot carry the JWT that the gateway requires.
-3. The frontend posts `code` and `state` to `callback`. The `state` is single-use, expires after
-   10 minutes, and must match the project, user, and provider that requested it.
-4. The frontend calls `PUT .../repository`. The service fetches the repository from the provider
-   with the stored token, which proves the user can access it.
-
-The token belongs to whoever approves the consent screen, so a user can only link repositories
-their own GitHub or Bitbucket account can access.
-
-Errors use the standard problem responses: `400` for invalid input or a repository the token
-cannot see, `404` for an unknown project or a missing or disconnected integration, and `502` when
-the provider cannot be reached.
-
-### Local setup
-
-Each developer registers their own OAuth apps for local development. Never share a client secret
-in chat, tickets, or pull requests.
-
-1. Create a GitHub OAuth App (Settings > Developer settings > OAuth Apps) with the callback URL
-   `http://localhost:4200/integrations/callback/github`.
-2. Create a Bitbucket OAuth client (workspace Settings > OAuth clients) with the callback URL
-   `http://localhost:4200/integrations/callback/bitbucket`, the Authorization code and Refresh
-   token grants, and the Repositories: Read permission. A client in the team workspace
-   `cs3398-jawa-f26` can be managed by any workspace admin.
-3. Copy `.env.example` to `.env` at the repository root and fill in:
-   - `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `BITBUCKET_OAUTH_CLIENT_ID`, and
-     `BITBUCKET_OAUTH_CLIENT_SECRET`.
-   - `INTERNAL_API_SECRET`, generated with `openssl rand -hex 32`. The Diagnosis Service uses it
-     to read the linked repository's files through the Project Service. If it is empty, a
-     diagnosis runs without the code and shows a warning.
-   - `DIAGNOSIS_GEMINI_API_KEY`, `DIAGNOSIS_OPENAI_API_KEY`, or both. Gemini is tried first and
-     OpenAI is the fallback. With only the placeholder values, every diagnosis fails.
-
-   `.env` is gitignored; confirm with `git check-ignore .env`.
-4. Start the whole stack from the repository root. Pass the file explicitly, because the Compose
-   file lives in another directory:
-
-```powershell
-docker compose --env-file .env -f infrastructure/docker/compose.yml up --build -d
-```
-
-5. In a second terminal, start the frontend against the local stack, then open
-   `http://localhost:4200` and sign in:
-
-```powershell
-cd frontend/garage-web
-npm install
-npm run start:dev-local
-```
-
-Override the callback URLs with `GITHUB_OAUTH_REDIRECT_URI` and `BITBUCKET_OAUTH_REDIRECT_URI`.
-They must match the URLs registered with each provider.
-
-If `user-service` keeps restarting with `database "garage_user" does not exist`, the PostgreSQL
-volume was created before the init script existed. Create the database once:
-
-```powershell
-Get-Content infrastructure/docker/postgres/init/01-create-user-database.sql |
-  docker compose -f infrastructure/docker/compose.yml exec -T project-postgres psql -U garage -d postgres
-```
-
-If sign-in then reports "Unknown or invalid refresh token", clear the site data for
-`localhost:4200` and sign in again.
-
-### Using it from the web app
-
-1. Open a project, then **Settings > Integrations**, and select **Connect GitHub** or
-   **Connect Bitbucket**. Approve the consent screen; you return to the Integrations page.
-2. Enter the repository as `owner/repo` (for Bitbucket, `workspace/repo-slug`) and select
-   **Link repository**.
-3. On the project **Overview**, select **Add component**. Choose the linked repository and set the
-   **Source path** to the folder or file that the diagnosis should read, such as `src` or
-   `README.md`.
-4. Open **Predeployment** in the project sidebar and select **Run diagnosis**. Enter a goal,
-   review the generated specification, and select **Confirm and run**.
-5. The recommendations appear when the run completes. The latest completed run also fills the
-   Predeployment dashboard and the Overview's *Latest findings*. Every run is listed under
-   **History**.
-
-Once any component on a repository has a source path, a diagnosis reads only the files under the
-source paths of that repository's components. Root-level setup files such as `README.md` and
-`package.json` are read only when none of its components has one. The benchmark fields show *Not
-measured yet*: diagnoses do not run sandbox benchmarks yet.
-
-### Provider notes
-
-- The in-memory credential store is cleared when the service restarts. After a restart,
-  integrations still show `active`, but linking a repository or reading its files for a
-  diagnosis fails until the user selects **Reconnect** on the Integrations page.
-- GitHub tokens do not expire.
-- Bitbucket access tokens last two hours and are refreshed automatically shortly before expiry.
-  Bitbucket rotates refresh tokens: each refresh returns a new one, which is saved. A refresh
-  token unused for three months expires, and the user must reconnect.
-- Bitbucket authorization codes are signed JWTs of about 1,100 characters. The callback accepts
-  codes up to 4,096 characters.
-
-### Deployment
-
-GitHub OAuth Apps and Bitbucket OAuth clients each allow one callback URL, so every environment
-needs its own app. For deployed environments, register team-owned apps (a team GitHub
-organization and the `cs3398-jawa-f26` Bitbucket workspace) with the deployed frontend's callback
-URLs. The Azure `dev-cloud` deployment does not provision the OAuth client ID and secret yet; they
-must be stored in Key Vault and passed to the Container App before the integration is used in
-the cloud.
+Git repository OAuth, metadata CRUD, and file reads are implemented in Repository Integration
+Service (SCRUM-116), not Project Service.
 
 ## Health behavior
 

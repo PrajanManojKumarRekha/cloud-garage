@@ -21,9 +21,3 @@ logging:
   level:
     com.garage.projectservice: INFO
 
-garage:
-  credentials:
-    store: key-vault
-    key-vault:
-      uri: ${REPO_CREDENTIALS_VAULT_URI}
-

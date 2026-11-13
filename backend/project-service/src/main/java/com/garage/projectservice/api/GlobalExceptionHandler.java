@@ -5,14 +5,9 @@ import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.ComponentRelationshipAlreadyExistsException;
 import com.garage.projectservice.shared.exceptions.ComponentRelationshipNotFoundException;
 import com.garage.projectservice.shared.exceptions.DatabaseTableNotFoundException;
-import com.garage.projectservice.shared.exceptions.IntegrationNotFoundException;
 import com.garage.projectservice.shared.exceptions.InternalAccessException;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
-import com.garage.projectservice.shared.exceptions.ProviderCommunicationException;
-import com.garage.projectservice.shared.exceptions.RepositoryCredentialUnavailableException;
-import com.garage.projectservice.shared.exceptions.RepositoryInUseException;
-import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -36,11 +31,6 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(ProjectNotFoundException.class)
   ResponseEntity<ProblemDetail> handleNotFound(ProjectNotFoundException exception) {
     return response(HttpStatus.NOT_FOUND, "Project not found", exception.getMessage());
-  }
-
-  @ExceptionHandler(RepositoryNotFoundException.class)
-  ResponseEntity<ProblemDetail> handleRepositoryNotFound(RepositoryNotFoundException exception) {
-    return response(HttpStatus.NOT_FOUND, "Repository not found", exception.getMessage());
   }
 
   @ExceptionHandler(ComponentNotFoundException.class)
@@ -73,40 +63,14 @@ public class GlobalExceptionHandler {
     return response(HttpStatus.CONFLICT, "Component in use", exception.getMessage());
   }
 
-  @ExceptionHandler(RepositoryInUseException.class)
-  ResponseEntity<ProblemDetail> handleRepositoryInUse(RepositoryInUseException exception) {
-    return response(HttpStatus.CONFLICT, "Repository in use", exception.getMessage());
-  }
-
   @ExceptionHandler(InvalidRequestException.class)
   ResponseEntity<ProblemDetail> handleInvalidRequest(InvalidRequestException exception) {
     return response(HttpStatus.BAD_REQUEST, "Invalid request", exception.getMessage());
   }
 
-  @ExceptionHandler(IntegrationNotFoundException.class)
-  ResponseEntity<ProblemDetail> handleIntegrationNotFound(IntegrationNotFoundException exception) {
-    return response(HttpStatus.NOT_FOUND, "Integration not found", exception.getMessage());
-  }
-
   @ExceptionHandler(InternalAccessException.class)
   ResponseEntity<ProblemDetail> handleInternalAccess(InternalAccessException exception) {
     return response(exception.status(), "Internal access refused", exception.getMessage());
-  }
-
-  @ExceptionHandler(RepositoryCredentialUnavailableException.class)
-  ResponseEntity<ProblemDetail> handleCredentialUnavailable(
-      RepositoryCredentialUnavailableException exception) {
-    return response(
-        HttpStatus.CONFLICT, "Repository credential unavailable", exception.getMessage());
-  }
-
-  @ExceptionHandler(ProviderCommunicationException.class)
-  ResponseEntity<ProblemDetail> handleProviderFailure(ProviderCommunicationException exception) {
-    log.warn("Repository provider call failed: {}", exception.getMessage());
-    return response(
-        HttpStatus.BAD_GATEWAY,
-        "Provider unavailable",
-        "The repository provider could not be reached");
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)

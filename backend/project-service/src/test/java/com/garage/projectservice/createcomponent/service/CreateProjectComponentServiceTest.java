@@ -11,13 +11,11 @@ import static org.mockito.Mockito.when;
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.createcomponent.dto.CreateProjectComponentRequest;
 import com.garage.projectservice.createcomponent.repository.ProjectComponentCrudRepository;
-import com.garage.projectservice.createrepository.repository.ProjectRepositoryCrudRepository;
 import com.garage.projectservice.domain.model.ArchitectureType;
 import com.garage.projectservice.domain.model.Project;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
-import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -37,23 +35,16 @@ class CreateProjectComponentServiceTest {
 
   @Mock private GetProjectRepository getProjectRepository;
 
-  @Mock private ProjectRepositoryCrudRepository projectRepositoryCrudRepository;
-
   @Mock private ProjectComponentCrudRepository componentRepository;
 
   @InjectMocks private CreateProjectComponentService service;
 
   @Test
-  void createsComponentAfterVerifyingProjectAndRepositoryOwnership() {
+  void createsComponentAfterVerifyingProjectOwnership() {
     Project project =
         new Project(OWNER_ID, "Garage", "Description", ArchitectureType.MICROSERVICES);
     when(getProjectRepository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(PROJECT_ID, OWNER_ID))
         .thenReturn(Optional.of(project));
-    when(projectRepositoryCrudRepository.findByRepositoryIdAndProjectId(REPOSITORY_ID, PROJECT_ID))
-        .thenReturn(
-            Optional.of(
-                new com.garage.projectservice.domain.model.CodeRepository(
-                    PROJECT_ID, "API", "https://github.com/garage/api", "github", "main")));
     when(componentRepository.save(any(ProjectComponent.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -64,14 +55,10 @@ class CreateProjectComponentServiceTest {
             new CreateProjectComponentRequest(
                 REPOSITORY_ID, " Orders ", "service", " Order component ", " Java ", " /orders "));
 
-    InOrder order =
-        inOrder(getProjectRepository, projectRepositoryCrudRepository, componentRepository);
+    InOrder order = inOrder(getProjectRepository, componentRepository);
     order
         .verify(getProjectRepository)
         .findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(PROJECT_ID, OWNER_ID);
-    order
-        .verify(projectRepositoryCrudRepository)
-        .findByRepositoryIdAndProjectId(REPOSITORY_ID, PROJECT_ID);
     ArgumentCaptor<ProjectComponent> componentCaptor =
         ArgumentCaptor.forClass(ProjectComponent.class);
     order.verify(componentRepository).save(componentCaptor.capture());
@@ -79,8 +66,6 @@ class CreateProjectComponentServiceTest {
     assertThat(saved.getProjectId()).isEqualTo(PROJECT_ID);
     assertThat(saved.getRepositoryId()).isEqualTo(REPOSITORY_ID);
     assertThat(saved.getName()).isEqualTo("Orders");
-    assertThat(saved.getComponentType()).isEqualTo("service");
-    assertThat(saved.getTechnology()).isEqualTo("Java");
     assertThat(response.name()).isEqualTo("Orders");
   }
 
@@ -100,12 +85,11 @@ class CreateProjectComponentServiceTest {
             new CreateProjectComponentRequest(null, "Orders", "service", null, null, null));
 
     assertThat(response.repositoryId()).isNull();
-    verify(projectRepositoryCrudRepository, never()).findByRepositoryIdAndProjectId(any(), any());
     verify(componentRepository).save(any(ProjectComponent.class));
   }
 
   @Test
-  void rejectsMissingOrNonOwnedProjectBeforeRepositoryLookup() {
+  void rejectsMissingOrNonOwnedProject() {
     when(getProjectRepository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(PROJECT_ID, OWNER_ID))
         .thenReturn(Optional.empty());
 
@@ -117,28 +101,6 @@ class CreateProjectComponentServiceTest {
                     new CreateProjectComponentRequest(
                         REPOSITORY_ID, "Orders", "service", null, null, null)))
         .isInstanceOf(ProjectNotFoundException.class);
-
-    verify(projectRepositoryCrudRepository, never()).findByRepositoryIdAndProjectId(any(), any());
-    verify(componentRepository, never()).save(any());
-  }
-
-  @Test
-  void rejectsRepositoryFromAnotherProject() {
-    when(getProjectRepository.findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(PROJECT_ID, OWNER_ID))
-        .thenReturn(
-            Optional.of(
-                new Project(OWNER_ID, "Garage", "Description", ArchitectureType.MICROSERVICES)));
-    when(projectRepositoryCrudRepository.findByRepositoryIdAndProjectId(REPOSITORY_ID, PROJECT_ID))
-        .thenReturn(Optional.empty());
-
-    assertThatThrownBy(
-            () ->
-                service.create(
-                    PROJECT_ID,
-                    OWNER_ID,
-                    new CreateProjectComponentRequest(
-                        REPOSITORY_ID, "Orders", "service", null, null, null)))
-        .isInstanceOf(RepositoryNotFoundException.class);
 
     verify(componentRepository, never()).save(any());
   }

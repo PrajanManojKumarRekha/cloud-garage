@@ -3,15 +3,12 @@ package com.garage.projectservice.getprojectcontext.service;
 import com.garage.projectservice.api.dto.ComponentRelationshipResponse;
 import com.garage.projectservice.api.dto.DatabaseTableResponse;
 import com.garage.projectservice.api.dto.EnvironmentResponse;
-import com.garage.projectservice.api.dto.IntegrationResponse;
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
-import com.garage.projectservice.getprojectcontext.repository.GetProjectContextCodeRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
-import com.garage.projectservice.getprojectcontext.repository.GetProjectContextIntegrationRepository;
 import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
 import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
@@ -24,27 +21,21 @@ import org.springframework.transaction.annotation.Transactional;
 public class GetProjectContextService {
 
   private final GetProjectRepository repository;
-  private final GetProjectContextCodeRepository codeRepositoryRepository;
   private final GetProjectContextComponentRepository componentRepository;
   private final ComponentRelationshipCrudRepository relationshipRepository;
   private final GetProjectContextEnvironmentRepository environmentRepository;
-  private final GetProjectContextIntegrationRepository integrationRepository;
   private final DatabaseTableCrudRepository databaseTableRepository;
 
   public GetProjectContextService(
       GetProjectRepository repository,
-      GetProjectContextCodeRepository codeRepositoryRepository,
       GetProjectContextComponentRepository componentRepository,
       ComponentRelationshipCrudRepository relationshipRepository,
       GetProjectContextEnvironmentRepository environmentRepository,
-      GetProjectContextIntegrationRepository integrationRepository,
       DatabaseTableCrudRepository databaseTableRepository) {
     this.repository = repository;
-    this.codeRepositoryRepository = codeRepositoryRepository;
     this.componentRepository = componentRepository;
     this.relationshipRepository = relationshipRepository;
     this.environmentRepository = environmentRepository;
-    this.integrationRepository = integrationRepository;
     this.databaseTableRepository = databaseTableRepository;
   }
 
@@ -54,10 +45,6 @@ public class GetProjectContextService {
         repository
             .findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId)
             .orElseThrow(() -> new ProjectNotFoundException(projectId));
-    var repositories =
-        codeRepositoryRepository.findAllByProjectId(projectId).stream()
-            .map(com.garage.projectservice.api.dto.RepositoryResponse::from)
-            .toList();
     var components = componentRepository.findAllByProjectId(projectId);
     var relationships =
         relationshipRepository.findAllByProjectId(projectId).stream()
@@ -66,10 +53,6 @@ public class GetProjectContextService {
     var environments =
         environmentRepository.findAllByProjectId(projectId).stream()
             .map(EnvironmentResponse::from)
-            .toList();
-    var integrations =
-        integrationRepository.findAllByProjectId(projectId).stream()
-            .map(IntegrationResponse::from)
             .toList();
     var databaseComponentIds =
         components.stream()
@@ -84,11 +67,9 @@ public class GetProjectContextService {
                 .toList();
     return new ProjectContextResponse(
         ProjectResponse.from(project),
-        repositories,
         components.stream().map(ProjectComponentResponse::from).toList(),
         relationships,
         environments,
-        integrations,
         databaseMetadata);
   }
 }
