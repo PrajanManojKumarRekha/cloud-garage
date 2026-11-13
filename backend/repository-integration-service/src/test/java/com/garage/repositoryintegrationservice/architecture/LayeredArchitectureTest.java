@@ -42,5 +42,16 @@ class LayeredArchitectureTest {
           .because("integrations are called by feature services, not HTTP adapters")
           .allowEmptyShould(true);
 
+  // No allowEmptyShould: the domain package exists, so an empty match means the rule is broken.
+  @ArchTest
+  static final ArchRule DOMAIN_MUST_NOT_DEPEND_ON_OTHER_LAYERS =
+      noClasses()
+          .that()
+          .resideInAPackage("..domain..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..api..", "..service..", "..repository..", "..integrations..")
+          .because("entities are shared by every feature and must not depend on any of them");
+
   private LayeredArchitectureTest() {}
 }
