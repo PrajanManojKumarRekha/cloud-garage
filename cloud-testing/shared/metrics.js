@@ -1,0 +1,113 @@
+import { Trend, Counter, Rate } from 'k6/metrics';
+
+export const benchmarkReqDuration = new Trend('benchmark_req_duration', true);
+export const benchmarkRequests = new Counter('benchmark_requests');
+export const benchmarkErrors = new Rate('benchmark_errors');
+export const benchmarkStatus = new Counter('benchmark_status');
+
+/**
+ * @param {import('k6/http').RefinedResponse} response
+ * @param {boolean} bodyOk
+ */
+export function recordBenchmark(response, bodyOk) {
+  const status = response.status;
+  const tags = {
+    benchmark: 'true',
+    status: String(status),
+    status_class: `${Math.floor(status / 100)}xx`,
+  };
+
+  benchmarkReqDuration.add(response.timings.duration, tags);
+  benchmarkRequests.add(1, tags);
+  benchmarkStatus.add(1, tags);
+
+  const statusOk = status >= 200 && status < 400;
+  const failed = !statusOk || !bodyOk;
+  benchmarkErrors.add(failed ? 1 : 0, tags);
+}
+
+/**
+ * Whitelisted JSON summary for results/ (no tokens).
+ * @param {object} data - k6 handleSummary data
+ * @param {object} meta
+ */
+export function buildResultDocument(data, meta) {
+  const durationMetric = data.metrics['benchmark_req_duration'];
+  const durationTagged = durationMetric?.values?.['benchmark:true'] ?? durationMetric?.values;
+
+  const errorMetric = data.metrics['benchmark_errors'];
+  const errorRate =
+    errorMetric?.values?.['benchmark:true;rate'] ??
+    errorMetric?.values?.rate ??
+    errorMetric?.values?.['rate'];
+
+  const requestMetric = data.metrics['benchmark_requests'];
+  const requestCount =
+    requestMetric?.values?.['benchmark:true;count'] ?? requestMetric?.values?.count;
+
+  return {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    k6Version: __ENV.K6_VERSION || 'unknown',
+    gitSha: __ENV.GIT_SHA || null,
+    environment: meta.environment,
+    baseUrl: meta.baseUrl,
+    service: meta.service,
+    endpoint: meta.endpointKey,
+    method: meta.method,
+    pathTemplate: meta.pathTemplate,
+    workload: meta.workload,
+    workloadParams: meta.workloadParams,
+    latency: durationTagged
+      ? {
+          avg: durationTagged.avg,
+          min: durationTagged.min,
+          med: durationTagged.med,
+          max: durationTagged.max,
+          p90: durationTagged['p(90)'],
+          p95: durationTagged['p(95)'],
+          p99: durationTagged['p(99)'],
+        }
+      : null,
+    throughput: {
+      benchmarkRequests: requestCount ?? null,
+      iterations: data.metrics.iterations?.values?.count ?? null,
+    },
+    errorRate: errorRate ?? null,
+    virtualUsers: {
+      max: data.metrics.vus_max?.values?.max ?? null,
+    },
+    statusDistribution: extractStatusCounts(data),
+    thresholdResults: summarizeThresholds(data),
+    cloudRunName: meta.cloudRunName ?? null,
+  };
+}
+
+function extractStatusCounts(data) {
+  const metric = data.metrics.benchmark_status;
+  if (!metric?.values) {
+    return {};
+  }
+  const out = {};
+  for (const [key, value] of Object.entries(metric.values)) {
+    if (key.includes('status:') && key.includes('benchmark:true')) {
+      const m = key.match(/status:(\d+)/);
+      if (m) {
+        out[m[1]] = value;
+      }
+    }
+  }
+  return out;
+}
+
+function summarizeThresholds(data) {
+  const out = [];
+  for (const [name, metric] of Object.entries(data.metrics)) {
+    if (metric.thresholds) {
+      for (const [expr, result] of Object.entries(metric.thresholds)) {
+        out.push({ metric: name, expression: expr, ok: result.ok });
+      }
+    }
+  }
+  return out;
+}
