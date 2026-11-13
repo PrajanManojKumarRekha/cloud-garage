@@ -99,6 +99,8 @@ export interface CreateDatabaseTableRequest {
   tableName: string;
   schemaName: string | null;
   description: string | null;
+  columns?: DatabaseColumnDto[];
+  foreignKeys?: DatabaseForeignKeyDto[];
 }
 
 export interface ComponentRelationshipDto {

@@ -26,6 +26,45 @@
     </div>
   </div>
 
+  <fieldset formArrayName="columns">
+    <div class="section-heading">
+      <legend>Columns</legend>
+      <button type="button" class="secondary-button" (click)="addColumn()">Add column</button>
+    </div>
+    @for (column of columns.controls; track $index) {
+      <div class="repeating-row" [formGroupName]="$index">
+        <div class="field">
+          <label [for]="'column-name-' + $index">Name</label>
+          <input [id]="'column-name-' + $index" formControlName="name" required />
+        </div>
+        <div class="field">
+          <label [for]="'column-type-' + $index">Data type</label>
+          <input [id]="'column-type-' + $index" formControlName="dataType" placeholder="e.g. UUID" required />
+        </div>
+        <label class="checkbox"><input type="checkbox" formControlName="nullable" /> Nullable</label>
+        <label class="checkbox"><input type="checkbox" formControlName="primaryKey" /> Primary key</label>
+        <button type="button" class="remove-button" [disabled]="columns.length === 1" (click)="removeColumn($index)" [attr.aria-label]="'Remove column ' + ($index + 1)">Remove</button>
+      </div>
+    }
+  </fieldset>
+
+  <fieldset formArrayName="foreignKeys">
+    <div class="section-heading">
+      <legend>Relationships (optional)</legend>
+      <button type="button" class="secondary-button" (click)="addForeignKey()">Add relationship</button>
+    </div>
+    @for (foreignKey of foreignKeys.controls; track $index) {
+      <div class="repeating-row relationship-row" [formGroupName]="$index">
+        <div class="field"><label [for]="'fk-column-' + $index">Local column</label><input [id]="'fk-column-' + $index" formControlName="column" required /></div>
+        <div class="field"><label [for]="'fk-schema-' + $index">Referenced schema</label><input [id]="'fk-schema-' + $index" formControlName="referencedSchema" placeholder="public" /></div>
+        <div class="field"><label [for]="'fk-table-' + $index">Referenced table</label><input [id]="'fk-table-' + $index" formControlName="referencedTable" required /></div>
+        <div class="field"><label [for]="'fk-ref-column-' + $index">Referenced column</label><input [id]="'fk-ref-column-' + $index" formControlName="referencedColumn" required /></div>
+        <div class="field"><label [for]="'fk-name-' + $index">Constraint name</label><input [id]="'fk-name-' + $index" formControlName="name" /></div>
+        <button type="button" class="remove-button" (click)="removeForeignKey($index)" [attr.aria-label]="'Remove relationship ' + ($index + 1)">Remove</button>
+      </div>
+    }
+  </fieldset>
+
   <div class="form-row">
     <label for="table-name">Table name</label>
     <div class="field">
