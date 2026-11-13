@@ -118,6 +118,35 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  repository-integration-service:
+    build:
+      context: ../../backend/repository-integration-service
+      dockerfile: Dockerfile
+    image: garage/repository-integration-service:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev-local
+      PROJECT_DB_URL: jdbc:postgresql://project-postgres:5432/garage_project
+      PROJECT_DB_USERNAME: garage
+      PROJECT_DB_PASSWORD: garage
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
+    ports:
+      - "8083:8080"
+    depends_on:
+      project-postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - http://localhost:8080/actuator/health/readiness
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
   user-service:
     build:
       context: ../../backend/user-service
