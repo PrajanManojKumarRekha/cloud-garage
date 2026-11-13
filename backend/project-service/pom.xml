@@ -159,6 +159,13 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <!-- dev-local sets garage.credentials.store=database, which needs a valid-format key to
+               boot the Spring context at all. Not a secret: IT tests never read real credentials. -->
+          <environmentVariables>
+            <GARAGE_CREDENTIALS_ENCRYPTION_KEY>abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789</GARAGE_CREDENTIALS_ENCRYPTION_KEY>
+          </environmentVariables>
+        </configuration>
         <executions>
           <execution>
             <goals>

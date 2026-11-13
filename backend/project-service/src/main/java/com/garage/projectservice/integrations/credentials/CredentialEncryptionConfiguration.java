@@ -1,5 +1,6 @@
 package com.garage.projectservice.integrations.credentials;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
@@ -14,6 +15,7 @@ import org.springframework.context.annotation.Configuration;
  * rand -hex 32}
  */
 @Configuration
+@ConditionalOnProperty(name = "garage.credentials.store", havingValue = "database")
 @EnableConfigurationProperties(CredentialEncryptionConfiguration.EncryptionKeyProperties.class)
 public class CredentialEncryptionConfiguration {
 
