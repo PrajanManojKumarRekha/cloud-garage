@@ -3,11 +3,9 @@ package com.garage.projectservice.createcomponent.service;
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.createcomponent.dto.CreateProjectComponentRequest;
 import com.garage.projectservice.createcomponent.repository.ProjectComponentCrudRepository;
-import com.garage.projectservice.createrepository.repository.ProjectRepositoryCrudRepository;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
-import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,15 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class CreateProjectComponentService {
 
   private final GetProjectRepository getProjectRepository;
-  private final ProjectRepositoryCrudRepository projectRepositoryCrudRepository;
   private final ProjectComponentCrudRepository componentRepository;
 
   public CreateProjectComponentService(
       GetProjectRepository getProjectRepository,
-      ProjectRepositoryCrudRepository projectRepositoryCrudRepository,
       ProjectComponentCrudRepository componentRepository) {
     this.getProjectRepository = getProjectRepository;
-    this.projectRepositoryCrudRepository = projectRepositoryCrudRepository;
     this.componentRepository = componentRepository;
   }
 
@@ -34,12 +29,6 @@ public class CreateProjectComponentService {
     getProjectRepository
         .findByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId)
         .orElseThrow(() -> new ProjectNotFoundException(projectId));
-
-    if (request.repositoryId() != null) {
-      projectRepositoryCrudRepository
-          .findByRepositoryIdAndProjectId(request.repositoryId(), projectId)
-          .orElseThrow(() -> new RepositoryNotFoundException(request.repositoryId()));
-    }
 
     ProjectComponent component =
         new ProjectComponent(

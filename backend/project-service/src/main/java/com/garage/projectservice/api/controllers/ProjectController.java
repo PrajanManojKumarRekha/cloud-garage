@@ -6,28 +6,22 @@ import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectDetailsResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
-import com.garage.projectservice.api.dto.RepositoryResponse;
 import com.garage.projectservice.createcomponent.dto.CreateProjectComponentRequest;
 import com.garage.projectservice.createcomponent.service.CreateProjectComponentService;
 import com.garage.projectservice.createdatabasetable.dto.CreateDatabaseTableRequest;
 import com.garage.projectservice.createdatabasetable.service.CreateDatabaseTableService;
 import com.garage.projectservice.createproject.dto.CreateProjectRequest;
 import com.garage.projectservice.createproject.service.CreateProjectService;
-import com.garage.projectservice.createrepository.dto.CreateRepositoryRequest;
-import com.garage.projectservice.createrepository.service.CreateProjectRepositoryService;
 import com.garage.projectservice.deletedatabasetable.service.DeleteDatabaseTableService;
 import com.garage.projectservice.deleteproject.service.DeleteProjectService;
 import com.garage.projectservice.deleteprojectcomponent.service.DeleteProjectComponentService;
-import com.garage.projectservice.deleterepository.service.DeleteProjectRepositoryService;
 import com.garage.projectservice.getdatabasetable.service.GetDatabaseTableService;
 import com.garage.projectservice.getproject.service.GetProjectService;
 import com.garage.projectservice.getprojectcomponent.service.GetProjectComponentService;
 import com.garage.projectservice.getprojectcontext.service.GetProjectContextService;
 import com.garage.projectservice.getprojectdetails.service.GetProjectDetailsService;
-import com.garage.projectservice.getprojectrepository.service.GetProjectRepositoryService;
 import com.garage.projectservice.listdatabasetables.service.ListDatabaseTablesService;
 import com.garage.projectservice.listprojectcomponents.service.ListProjectComponentsService;
-import com.garage.projectservice.listprojectrepositories.service.ListProjectRepositoriesService;
 import com.garage.projectservice.listprojects.service.ListProjectsService;
 import com.garage.projectservice.updatedatabasetable.dto.UpdateDatabaseTableRequest;
 import com.garage.projectservice.updatedatabasetable.service.UpdateDatabaseTableService;
@@ -35,8 +29,6 @@ import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.service.UpdateProjectService;
 import com.garage.projectservice.updateprojectcomponent.dto.UpdateProjectComponentRequest;
 import com.garage.projectservice.updateprojectcomponent.service.UpdateProjectComponentService;
-import com.garage.projectservice.updaterepository.dto.UpdateRepositoryRequest;
-import com.garage.projectservice.updaterepository.service.UpdateProjectRepositoryService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -58,7 +50,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProjectController {
 
   private final CreateProjectService createProjectService;
-  private final CreateProjectRepositoryService createProjectRepositoryService;
   private final CreateProjectComponentService createProjectComponentService;
   private final CreateDatabaseTableService createDatabaseTableService;
   private final ListDatabaseTablesService listDatabaseTablesService;
@@ -66,23 +57,18 @@ public class ProjectController {
   private final ListProjectComponentsService listProjectComponentsService;
   private final GetProjectComponentService getProjectComponentService;
   private final GetProjectService getProjectService;
-  private final ListProjectRepositoriesService listProjectRepositoriesService;
-  private final GetProjectRepositoryService getProjectRepositoryService;
   private final GetProjectContextService getProjectContextService;
   private final GetProjectDetailsService getProjectDetailsService;
   private final ListProjectsService listProjectsService;
   private final UpdateProjectService updateProjectService;
   private final UpdateProjectComponentService updateProjectComponentService;
   private final UpdateDatabaseTableService updateDatabaseTableService;
-  private final UpdateProjectRepositoryService updateProjectRepositoryService;
   private final DeleteDatabaseTableService deleteDatabaseTableService;
   private final DeleteProjectComponentService deleteProjectComponentService;
-  private final DeleteProjectRepositoryService deleteProjectRepositoryService;
   private final DeleteProjectService deleteProjectService;
 
   public ProjectController(
       CreateProjectService createProjectService,
-      CreateProjectRepositoryService createProjectRepositoryService,
       CreateProjectComponentService createProjectComponentService,
       CreateDatabaseTableService createDatabaseTableService,
       ListDatabaseTablesService listDatabaseTablesService,
@@ -90,21 +76,16 @@ public class ProjectController {
       ListProjectComponentsService listProjectComponentsService,
       GetProjectComponentService getProjectComponentService,
       GetProjectService getProjectService,
-      ListProjectRepositoriesService listProjectRepositoriesService,
-      GetProjectRepositoryService getProjectRepositoryService,
       GetProjectContextService getProjectContextService,
       GetProjectDetailsService getProjectDetailsService,
       ListProjectsService listProjectsService,
       UpdateProjectService updateProjectService,
       UpdateProjectComponentService updateProjectComponentService,
       UpdateDatabaseTableService updateDatabaseTableService,
-      UpdateProjectRepositoryService updateProjectRepositoryService,
       DeleteDatabaseTableService deleteDatabaseTableService,
       DeleteProjectComponentService deleteProjectComponentService,
-      DeleteProjectRepositoryService deleteProjectRepositoryService,
       DeleteProjectService deleteProjectService) {
     this.createProjectService = createProjectService;
-    this.createProjectRepositoryService = createProjectRepositoryService;
     this.createProjectComponentService = createProjectComponentService;
     this.createDatabaseTableService = createDatabaseTableService;
     this.listDatabaseTablesService = listDatabaseTablesService;
@@ -112,18 +93,14 @@ public class ProjectController {
     this.listProjectComponentsService = listProjectComponentsService;
     this.getProjectComponentService = getProjectComponentService;
     this.getProjectService = getProjectService;
-    this.listProjectRepositoriesService = listProjectRepositoriesService;
-    this.getProjectRepositoryService = getProjectRepositoryService;
     this.getProjectContextService = getProjectContextService;
     this.getProjectDetailsService = getProjectDetailsService;
     this.listProjectsService = listProjectsService;
     this.updateProjectService = updateProjectService;
     this.updateProjectComponentService = updateProjectComponentService;
     this.updateDatabaseTableService = updateDatabaseTableService;
-    this.updateProjectRepositoryService = updateProjectRepositoryService;
     this.deleteDatabaseTableService = deleteDatabaseTableService;
     this.deleteProjectComponentService = deleteProjectComponentService;
-    this.deleteProjectRepositoryService = deleteProjectRepositoryService;
     this.deleteProjectService = deleteProjectService;
   }
 
@@ -133,15 +110,6 @@ public class ProjectController {
       @Valid @RequestBody CreateProjectRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(createProjectService.create(ownerUserId, request));
-  }
-
-  @PostMapping(value = "/{projectId}/repositories", version = "1")
-  ResponseEntity<RepositoryResponse> createRepository(
-      @PathVariable UUID projectId,
-      @RequestHeader("X-User-Id") UUID ownerUserId,
-      @Valid @RequestBody CreateRepositoryRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(createProjectRepositoryService.create(projectId, ownerUserId, request));
   }
 
   @PostMapping(value = "/{projectId}/components", version = "1")
@@ -244,20 +212,6 @@ public class ProjectController {
     return getProjectService.get(projectId, ownerUserId);
   }
 
-  @GetMapping(value = "/{projectId}/repositories", version = "1")
-  List<RepositoryResponse> listRepositories(
-      @PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
-    return listProjectRepositoriesService.list(projectId, ownerUserId);
-  }
-
-  @GetMapping(value = "/{projectId}/repositories/{repositoryId}", version = "1")
-  RepositoryResponse getRepository(
-      @PathVariable UUID projectId,
-      @PathVariable UUID repositoryId,
-      @RequestHeader("X-User-Id") UUID ownerUserId) {
-    return getProjectRepositoryService.get(projectId, repositoryId, ownerUserId);
-  }
-
   @GetMapping(value = "/{projectId}/context", version = "1")
   ProjectContextResponse getContext(
       @PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
@@ -291,24 +245,6 @@ public class ProjectController {
   ResponseEntity<Void> delete(
       @PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
     deleteProjectService.delete(projectId, ownerUserId);
-    return ResponseEntity.noContent().build();
-  }
-
-  @PatchMapping(value = "/{projectId}/repositories/{repositoryId}", version = "1")
-  RepositoryResponse updateRepository(
-      @PathVariable UUID projectId,
-      @PathVariable UUID repositoryId,
-      @RequestHeader("X-User-Id") UUID ownerUserId,
-      @Valid @RequestBody UpdateRepositoryRequest request) {
-    return updateProjectRepositoryService.update(projectId, repositoryId, ownerUserId, request);
-  }
-
-  @DeleteMapping(value = "/{projectId}/repositories/{repositoryId}", version = "1")
-  ResponseEntity<Void> deleteRepository(
-      @PathVariable UUID projectId,
-      @PathVariable UUID repositoryId,
-      @RequestHeader("X-User-Id") UUID ownerUserId) {
-    deleteProjectRepositoryService.delete(projectId, repositoryId, ownerUserId);
     return ResponseEntity.noContent().build();
   }
 }

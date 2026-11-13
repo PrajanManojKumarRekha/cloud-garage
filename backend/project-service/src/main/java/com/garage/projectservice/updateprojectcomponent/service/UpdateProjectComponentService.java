@@ -2,12 +2,10 @@ package com.garage.projectservice.updateprojectcomponent.service;
 
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.createcomponent.repository.ProjectComponentCrudRepository;
-import com.garage.projectservice.createrepository.repository.ProjectRepositoryCrudRepository;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
-import com.garage.projectservice.shared.exceptions.RepositoryNotFoundException;
 import com.garage.projectservice.updateprojectcomponent.dto.UpdateProjectComponentRequest;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -18,15 +16,12 @@ public class UpdateProjectComponentService {
 
   private final GetProjectRepository getProjectRepository;
   private final ProjectComponentCrudRepository componentRepository;
-  private final ProjectRepositoryCrudRepository projectRepositoryCrudRepository;
 
   public UpdateProjectComponentService(
       GetProjectRepository getProjectRepository,
-      ProjectComponentCrudRepository componentRepository,
-      ProjectRepositoryCrudRepository projectRepositoryCrudRepository) {
+      ProjectComponentCrudRepository componentRepository) {
     this.getProjectRepository = getProjectRepository;
     this.componentRepository = componentRepository;
-    this.projectRepositoryCrudRepository = projectRepositoryCrudRepository;
   }
 
   @Transactional
@@ -42,9 +37,6 @@ public class UpdateProjectComponentService {
             .orElseThrow(() -> new ComponentNotFoundException(componentId));
 
     if (request.isRepositoryIdPresent()) {
-      projectRepositoryCrudRepository
-          .findByRepositoryIdAndProjectId(request.getRepositoryId(), projectId)
-          .orElseThrow(() -> new RepositoryNotFoundException(request.getRepositoryId()));
       component.assignRepository(request.getRepositoryId());
     }
 
