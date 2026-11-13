@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: repository-integration-service
+  profiles:
+    group:
+      # Same alias as the other Java services: SPRING_PROFILES_ACTIVE=dev loads dev-local.
+      dev: dev-local
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          # Add db here once the service owns a datasource (SCRUM-120).
+          include: readinessState

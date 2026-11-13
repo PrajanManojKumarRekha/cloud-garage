@@ -20,7 +20,7 @@ There are **no** deployment triggers, custom deploy pipelines, OIDC steps, or Az
 | API Gateway                    | `backend/api-gateway`                    | `maven:3.9-eclipse-temurin-21` | `SPRING_PROFILES_ACTIVE=dev-local`; Redis service container |
 | Project Service                | `backend/project-service`                | `maven:3.9-eclipse-temurin-21` | Testcontainers (Docker service)                             |
 | User Service                   | `backend/user-service`                   | `maven:3.9-eclipse-temurin-21` | CI only                                                     |
-| Repository Integration Service | `backend/repository-integration-service` | `maven:3.9-eclipse-temurin-21` | Pending SCRUM-116; steps skip until the service exists      |
+| Repository Integration Service | `backend/repository-integration-service` | `maven:3.9-eclipse-temurin-21` | CI only; no database yet                                    |
 | Diagnosis Service              | `backend/diagnosis-service`              | `python:3.13-bookworm`         | `pytest`; lint via `compileall`                             |
 | Frontend                       | `frontend/garage-web`                    | `node:24-bookworm`             | Vitest; Prettier; development build                         |
 

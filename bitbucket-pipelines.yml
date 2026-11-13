@@ -126,7 +126,7 @@ definitions:
           changesets:
             includePaths: &repository-integration-service-paths
               - backend/repository-integration-service/**
-              # TODO(SCRUM-116): add config/checkstyle/** once the service skeleton exists
+              - config/checkstyle/**
         script:
           - bash .bitbucket/scripts/maven-service.sh repository-integration-service test
 
