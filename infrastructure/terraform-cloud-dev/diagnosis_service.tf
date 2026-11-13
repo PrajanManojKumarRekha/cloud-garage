@@ -36,6 +36,12 @@ resource "azurerm_container_app" "diagnosis_service" {
     name                = "diagnosis-openai-api-key"
   }
 
+  secret {
+    identity            = data.azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = local.internal_api_secret_id
+    name                = "internal-api-secret"
+  }
+
   template {
     min_replicas = var.diagnosis_service_min_replicas
     max_replicas = 1
@@ -74,6 +80,11 @@ resource "azurerm_container_app" "diagnosis_service" {
       env {
         name        = "DIAGNOSIS_OPENAI_API_KEY"
         secret_name = "diagnosis-openai-api-key"
+      }
+
+      env {
+        name        = "INTERNAL_API_SECRET"
+        secret_name = "internal-api-secret"
       }
 
       startup_probe {
@@ -120,5 +131,6 @@ resource "azurerm_container_app" "diagnosis_service" {
 
   depends_on = [
     azapi_update_resource.cloud_dev_environment_mode,
+    time_sleep.diagnosis_secrets_rbac,
   ]
 }

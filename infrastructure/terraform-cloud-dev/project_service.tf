@@ -25,6 +25,12 @@ resource "azurerm_container_app" "project_service" {
     name                = "db-password"
   }
 
+  secret {
+    identity            = data.azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = local.internal_api_secret_id
+    name                = "internal-api-secret"
+  }
+
   template {
     min_replicas = 0
     max_replicas = 1
@@ -58,6 +64,11 @@ resource "azurerm_container_app" "project_service" {
       env {
         name        = "PROJECT_DB_PASSWORD"
         secret_name = "db-password"
+      }
+
+      env {
+        name        = "INTERNAL_API_SECRET"
+        secret_name = "internal-api-secret"
       }
 
       env {
@@ -117,6 +128,7 @@ resource "azurerm_container_app" "project_service" {
   depends_on = [
     azapi_update_resource.cloud_dev_environment_mode,
     time_sleep.db_password_rbac,
+    time_sleep.diagnosis_secrets_rbac,
     azurerm_role_assignment.apps_repo_credentials_officer,
   ]
 }

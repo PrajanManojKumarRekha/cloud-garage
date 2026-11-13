@@ -10,6 +10,18 @@ locals {
   db_password_secret_id    = "${data.azurerm_key_vault.main.vault_uri}secrets/${var.db_password_secret_name}"
   db_password_secret_scope = "${data.azurerm_key_vault.main.id}/secrets/${var.db_password_secret_name}"
 
+  diagnosis_key_vault_secret_names = toset([
+    "diagnosis-database-url",
+    "diagnosis-gemini-api-key",
+    "diagnosis-openai-api-key",
+    "internal-api-secret",
+  ])
+  diagnosis_key_vault_secret_scopes = {
+    for name in local.diagnosis_key_vault_secret_names :
+    name => "${data.azurerm_key_vault.main.id}/secrets/${name}"
+  }
+  internal_api_secret_id = "${data.azurerm_key_vault.main.vault_uri}secrets/internal-api-secret"
+
   project_db_url = "jdbc:postgresql://${var.project_db_host}:${var.project_db_port}/${var.project_db_name}?sslmode=require"
 
   api_gateway_image       = "${data.azurerm_container_registry.main.login_server}/api-gateway:${var.api_gateway_image_tag}"
