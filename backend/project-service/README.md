@@ -22,11 +22,8 @@ HTTP request -> controller -> feature service -> feature repository/integration
 - Controllers contain HTTP concerns only and never call repositories.
 - Feature services own workflow and transaction boundaries.
 - Feature repositories own only that use case's database access.
-- External systems belong under `integrations`, grouped by job: `config` (provider properties and
-  HTTP client setup), `providers` (GitHub and Bitbucket adapters), `credentials` (storage, refresh
-  and token parsing), `files` (listing and reading repository files) and `models` (provider-neutral
-  data shapes). The providers still make their own HTTP calls. Extracting `GitHubClient` and
-  `BitbucketClient` out of them is a possible later improvement.
+- Git repository integration (OAuth, provider APIs, credentials, file reads) lives in the separate
+  Repository Integration Service; Project Service keeps project ownership checks for internal callers.
 - `shared` is reserved for code already reused across features.
 - Java package names are lowercase without hyphens, for example `createproject`.
 
@@ -65,34 +62,22 @@ From this directory:
 feature tests should use the existing Spring Boot test, Web MVC test, Data JPA test, and
 Testcontainers dependencies.
 
-## Internal repository file access (Diagnosis Service)
+## Internal project ownership check
 
-Two read-only endpoints let the Diagnosis Service read the source code of a project's linked
-GitHub or Bitbucket repository, using the project's stored credential. They live under
-`/internal/v1/...`, which the API gateway has no route for, so they are reachable from inside the
-cluster but not by users. They still require `X-User-Id` and check that the caller owns the project.
+Other Garage services can verify that a user owns a project before acting on their behalf. The
+endpoint is under `/internal/v1/...` (not exposed through the API gateway).
 
-Every `/internal/**` request must also send the shared secret in the `X-Internal-Secret` header.
-Set the same value as `INTERNAL_API_SECRET` on Project Service and on the services that call it
-(generate one with `openssl rand -hex 32`; never commit it). The secret is compared in constant
-time and never logged. With no secret configured, `/internal` answers `503` to everyone; a missing
-or wrong secret answers `401`.
+Every `/internal/**` request must send the shared secret in the `X-Internal-Secret` header. Set the
+same value as `INTERNAL_API_SECRET` on Project Service and on callers
+(`openssl rand -hex 32`; never commit it). With no secret configured, `/internal` answers `503`; a
+missing or wrong secret answers `401`.
 
 | Call | Returns |
 |---|---|
-| `GET /internal/v1/projects/{projectId}/repositories/{repositoryId}/files` | `{ref, truncated, files: [{path, size}]}` for the default branch (paths only, at most 2,000) |
-| `GET .../files/content?path=a.py&path=b.py` | `{files: [{path, content}], skipped: [{path, reason}]}` |
+| `GET /internal/v1/projects/{projectId}/can-access?userId={userId}` | `{ "canAccess": true \| false }` |
 
-- Reading takes at most 20 distinct paths, 300 characters each, and returns at most 400 KB of text
-  within a 20 second budget. A file is skipped, not an error, when it is missing (`not_found`),
-  over 100 KB (`too_large`), not text (`binary`), or when a limit was reached (`response_limit`,
-  `time_limit`, `provider_error`).
-- Errors: `404` project or repository not found for this caller, `409` no connected credential or
-  the hosting provider rejected it (401/403) or the stored connection could not be renewed (reconnect
-  the repository), `400` bad or too many paths or a repository the provider cannot show (404),
-  `502` the provider failed or is throttling (429).
-- The credential never leaves Project Service and file contents are not logged.
-- Azure Repos is not supported.
+The user id is passed as the `userId` query parameter (not `X-User-Id`) so internal callers supply
+the identity they have already verified.
 
 ## Health
 
