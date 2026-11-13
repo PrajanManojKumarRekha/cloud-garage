@@ -83,8 +83,8 @@ To test the Diagnosis Service with real LLM providers (Gemini and OpenAI), you n
 
 2. **Create `.env` file** in the repository root (it is gitignored):
    ```
-   GEMINI_API_KEY=your-gemini-key-here
-   OPENAI_API_KEY=your-openai-key-here
+   DIAGNOSIS_GEMINI_API_KEY=your-gemini-key-here
+   DIAGNOSIS_OPENAI_API_KEY=your-openai-key-here
    ```
 
 3. **Load the environment** before running:
@@ -114,12 +114,16 @@ Compose starts Diagnosis Service in `dev-local` mode, matching the other service
 inherited Dockerfile health check to pass. Diagnosis has no published host port;
 other containers reach it at `http://diagnosis-service:8080`.
 
-Diagnosis has its own database. Three services start in order: `diagnosis-postgres` (its own PostgreSQL 17 with a
-`diagnosis-postgres-data` volume; development credentials only, like `project-postgres`), then
+This Compose stack is local-only: Diagnosis uses a dedicated PostgreSQL 17 database named
+`garage_diagnosis` with a `diagnosis-postgres-data` volume, separate from the shared Supabase
+database used in cloud development. Three services start in order: `diagnosis-postgres` (development
+credentials only, like `project-postgres`), then
 `diagnosis-migrate` (runs once, `python -m alembic upgrade head`, then exits), then `diagnosis-service`
 (`DIAGNOSIS_DATABASE_URL`, and `PROJECT_SERVICE_URI` pointing at `http://project-service:8080`). The database is
-not published to the host. `docker compose down -v` deletes the volume and every stored diagnosis. Both model API
-keys are still required; the service refuses to start without them.
+not published to the host. `docker compose down` stops the stack while preserving the database volume.
+Do not add `-v` when existing local data must be retained: `docker compose down -v` deletes the
+volume and every stored diagnosis. Both model API keys are still required; the service refuses to
+start without them.
 
 With a valid access token for the configured issuer and audience in
 `ACCESS_TOKEN`, check through the gateway:
@@ -143,7 +147,9 @@ targeting port 8080. Diagnosis uses `DIAGNOSIS_ENVIRONMENT=dev` in cloud-dev; th
 setting is supported and enables the development API documentation. The accepted
 environment values are `dev-local`, `dev`, and `prod`.
 
-Stop the local stack with `docker compose -f infrastructure/docker/compose.yml down`.
+Stop the local stack without deleting its database volume with
+`docker compose -f infrastructure/docker/compose.yml down`. Do not add `-v` if you need to preserve
+existing diagnoses.
 
 ## Diagnosis database schema
 
@@ -183,6 +189,10 @@ default privileges for newly created tables if the migrator and application role
 python -m alembic upgrade head
 ```
 
+Azure deployment does not run Alembic automatically. Provision the cloud schema and permissions,
+then apply the existing migration history explicitly before sending requests that need persistent
+storage. No new migration or recreated model definitions are needed for schema isolation.
+
 Verify placement with a database client using an appropriately authorized account:
 
 ```sql
@@ -206,8 +216,21 @@ application and migration transactions fail with an actionable error.
 Docker Compose is different: it uses a dedicated local `garage_diagnosis` PostgreSQL database, not
 the shared Supabase database. Its PostgreSQL initialization SQL creates `diagnosis_service` in that
 local database before the explicit `diagnosis-migrate` container runs. The init SQL is applied only
-when PostgreSQL initializes a new data volume; an existing local volume needs a one-time manual
-schema provisioning step before migrations.
+when PostgreSQL initializes a new data volume. For an existing volume, the init script is not
+replayed: preserve the volume and check where existing diagnosis tables and records reside. If
+legacy tables are in `public`, do not just create a new schema and migrate; Alembic does not move
+those tables or records, and the service would use a separate dataset. Plan any data migration
+separately. If the existing database has no legacy diagnosis data and needs the schema, provision it
+in the local `garage_diagnosis` database:
+
+```sql
+CREATE SCHEMA IF NOT EXISTS diagnosis_service AUTHORIZATION garage;
+```
+
+Then start the migration service normally. With an existing `diagnosis_service.alembic_version`,
+Alembic applies only pending revisions and preserves existing records; for a newly created schema,
+it creates the tables but does not copy data from elsewhere. Running `docker compose down` does not
+remove the volume; do not use `docker compose down -v` as a way to replay initialization.
 
 ## API Foundation
 
@@ -601,8 +624,8 @@ The service uses real LLM providers with fallback: Gemini (primary) → OpenAI (
 | `DIAGNOSIS_LLM_TIMEOUT_OVERALL` | `60` | Overall timeout in seconds for fallback sequence (min 1) |
 
 **Credential handling:**
-- **Local development**: Create a `.env` file (gitignored) with `GEMINI_API_KEY` and `OPENAI_API_KEY`, then load before running.
-- **Azure**: Key Vault secrets exposed as environment variables by Container Apps (Trey's SCRUM-94).
+- **Local development**: Create a `.env` file (gitignored) with `DIAGNOSIS_GEMINI_API_KEY` and `DIAGNOSIS_OPENAI_API_KEY`, then load before running.
+- **Azure**: Key Vault secrets are exposed using the same `DIAGNOSIS_GEMINI_API_KEY` and `DIAGNOSIS_OPENAI_API_KEY` environment variable names.
 - **Never log or commit credentials**; they are only read at startup and validated for presence/non-emptiness.
 
 ### Examples
