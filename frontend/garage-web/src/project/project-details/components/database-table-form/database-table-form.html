@@ -1,118 +1,236 @@
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-  <div class="form-row">
-    <label for="database-component">Database component</label>
-    <div class="field">
-      <select
-        id="database-component"
-        formControlName="databaseComponentId"
-        required
-        aria-describedby="database-component-error"
-        [attr.aria-invalid]="
-          form.controls.databaseComponentId.touched && form.controls.databaseComponentId.invalid
-        "
-      >
-        <option value="" disabled>Select a database component</option>
-        @for (component of databaseComponents(); track component.id) {
-          <option [value]="component.id">{{ component.name }}</option>
-        }
-      </select>
-      <div id="database-component-error">
-        @if (
-          form.controls.databaseComponentId.touched && form.controls.databaseComponentId.invalid
-        ) {
-          <p class="error">Select a database component.</p>
-        }
+  <div class="form-grid">
+    <div class="form-row">
+      <label for="table-name">Table name</label>
+      <div class="field">
+        <input
+          id="table-name"
+          formControlName="tableName"
+          maxlength="255"
+          placeholder="e.g. orders"
+          required
+          aria-describedby="table-name-error"
+          [attr.aria-invalid]="form.controls.tableName.touched && form.controls.tableName.invalid"
+        />
+        <div id="table-name-error">
+          @if (form.controls.tableName.touched && form.controls.tableName.invalid) {
+            <p class="error">Enter a table name.</p>
+          }
+        </div>
+      </div>
+    </div>
+    <div class="form-row">
+      <label for="database-component">Database component</label>
+      <div class="field">
+        <select
+          id="database-component"
+          formControlName="databaseComponentId"
+          required
+          aria-describedby="database-component-error"
+          [attr.aria-invalid]="
+            form.controls.databaseComponentId.touched && form.controls.databaseComponentId.invalid
+          "
+        >
+          <option value="" disabled>Select a database component</option>
+          @for (component of databaseComponents(); track component.id) {
+            <option [value]="component.id">{{ component.name }}</option>
+          }
+        </select>
+        <div id="database-component-error">
+          @if (
+            form.controls.databaseComponentId.touched && form.controls.databaseComponentId.invalid
+          ) {
+            <p class="error">Select a database component.</p>
+          }
+        </div>
+      </div>
+    </div>
+    <div class="form-row">
+      <label for="schema-name">Schema</label>
+      <div class="field">
+        <input id="schema-name" formControlName="schemaName" placeholder="e.g. public" />
+      </div>
+    </div>
+    <div class="form-row form-row-wide">
+      <label for="table-description">Description</label>
+      <div class="field">
+        <textarea
+          id="table-description"
+          formControlName="description"
+          rows="3"
+          placeholder="What data does this table store?"
+        ></textarea>
       </div>
     </div>
   </div>
 
-  <fieldset formArrayName="columns">
+  <fieldset class="schema-section" formArrayName="columns" aria-describedby="columns-hint">
+    <legend>Columns</legend>
     <div class="section-heading">
-      <legend>Columns</legend>
+      <p id="columns-hint">Define each column and its database type.</p>
       <button type="button" class="secondary-button" (click)="addColumn()">Add column</button>
     </div>
-    @for (column of columns.controls; track $index) {
-      <div class="repeating-row" [formGroupName]="$index">
-        <div class="field">
-          <label [for]="'column-name-' + $index">Name</label>
-          <input [id]="'column-name-' + $index" formControlName="name" required />
+    <div class="repeating-list">
+      @for (column of columns.controls; track $index) {
+        <div class="repeating-card column-row" [formGroupName]="$index">
+          <div class="row-number" aria-hidden="true">{{ $index + 1 }}</div>
+          <div class="field">
+            <label [for]="'column-name-' + $index">Column name</label>
+            <input
+              [id]="'column-name-' + $index"
+              formControlName="name"
+              placeholder="e.g. customer_id"
+              required
+              [attr.aria-invalid]="column.get('name')?.touched && column.get('name')?.invalid"
+            />
+            @if (column.get('name')?.touched && column.get('name')?.invalid) {
+              <p class="error">Enter a column name.</p>
+            }
+          </div>
+          <div class="field">
+            <label [for]="'column-type-' + $index">Data type</label>
+            <input
+              [id]="'column-type-' + $index"
+              formControlName="dataType"
+              placeholder="e.g. UUID"
+              required
+              [attr.aria-invalid]="
+                column.get('dataType')?.touched && column.get('dataType')?.invalid
+              "
+            />
+            @if (column.get('dataType')?.touched && column.get('dataType')?.invalid) {
+              <p class="error">Enter a data type.</p>
+            }
+          </div>
+          <div class="column-options" aria-label="Column options">
+            <label class="checkbox"
+              ><input type="checkbox" formControlName="nullable" /> Nullable</label
+            >
+            <label class="checkbox"
+              ><input type="checkbox" formControlName="primaryKey" /> Primary key</label
+            >
+          </div>
+          <button
+            type="button"
+            class="remove-button"
+            [disabled]="columns.length === 1"
+            (click)="removeColumn($index)"
+            [attr.aria-label]="'Remove column ' + ($index + 1)"
+          >
+            Remove
+          </button>
         </div>
-        <div class="field">
-          <label [for]="'column-type-' + $index">Data type</label>
-          <input [id]="'column-type-' + $index" formControlName="dataType" placeholder="e.g. UUID" required />
-        </div>
-        <label class="checkbox"><input type="checkbox" formControlName="nullable" /> Nullable</label>
-        <label class="checkbox"><input type="checkbox" formControlName="primaryKey" /> Primary key</label>
-        <button type="button" class="remove-button" [disabled]="columns.length === 1" (click)="removeColumn($index)" [attr.aria-label]="'Remove column ' + ($index + 1)">Remove</button>
-      </div>
-    }
-  </fieldset>
-
-  <fieldset formArrayName="foreignKeys">
-    <div class="section-heading">
-      <legend>Relationships (optional)</legend>
-      <button type="button" class="secondary-button" (click)="addForeignKey()">Add relationship</button>
+      }
     </div>
-    @for (foreignKey of foreignKeys.controls; track $index) {
-      <div class="repeating-row relationship-row" [formGroupName]="$index">
-        <div class="field"><label [for]="'fk-column-' + $index">Local column</label><input [id]="'fk-column-' + $index" formControlName="column" required /></div>
-        <div class="field"><label [for]="'fk-schema-' + $index">Referenced schema</label><input [id]="'fk-schema-' + $index" formControlName="referencedSchema" placeholder="public" /></div>
-        <div class="field"><label [for]="'fk-table-' + $index">Referenced table</label><input [id]="'fk-table-' + $index" formControlName="referencedTable" required /></div>
-        <div class="field"><label [for]="'fk-ref-column-' + $index">Referenced column</label><input [id]="'fk-ref-column-' + $index" formControlName="referencedColumn" required /></div>
-        <div class="field"><label [for]="'fk-name-' + $index">Constraint name</label><input [id]="'fk-name-' + $index" formControlName="name" /></div>
-        <button type="button" class="remove-button" (click)="removeForeignKey($index)" [attr.aria-label]="'Remove relationship ' + ($index + 1)">Remove</button>
-      </div>
-    }
   </fieldset>
 
-  <div class="form-row">
-    <label for="table-name">Table name</label>
-    <div class="field">
-      <input
-        id="table-name"
-        type="text"
-        formControlName="tableName"
-        maxlength="255"
-        required
-        aria-describedby="table-name-error"
-        [attr.aria-invalid]="form.controls.tableName.touched && form.controls.tableName.invalid"
-      />
-      <div id="table-name-error">
-        @if (form.controls.tableName.touched && form.controls.tableName.invalid) {
-          <p class="error">Enter a table name.</p>
+  <fieldset
+    class="schema-section"
+    formArrayName="foreignKeys"
+    aria-describedby="relationships-hint"
+  >
+    <legend>Relationships</legend>
+    <div class="section-heading">
+      <p id="relationships-hint">Optionally connect a local column to another table.</p>
+      <button type="button" class="secondary-button" (click)="addForeignKey()">
+        Add relationship
+      </button>
+    </div>
+    @if (foreignKeys.length === 0) {
+      <p class="empty-state">No relationships added.</p>
+    } @else {
+      <div class="repeating-list">
+        @for (foreignKey of foreignKeys.controls; track $index) {
+          <div class="repeating-card relationship-row" [formGroupName]="$index">
+            <div class="row-number" aria-hidden="true">{{ $index + 1 }}</div>
+            <div class="field">
+              <label [for]="'fk-column-' + $index">Local column</label>
+              <input
+                [id]="'fk-column-' + $index"
+                formControlName="column"
+                placeholder="e.g. customer_id"
+                required
+                [attr.aria-invalid]="
+                  foreignKey.get('column')?.touched && foreignKey.get('column')?.invalid
+                "
+              />
+              @if (foreignKey.get('column')?.touched && foreignKey.get('column')?.invalid) {
+                <p class="error">Enter a local column.</p>
+              }
+            </div>
+            <div class="field">
+              <label [for]="'fk-schema-' + $index">Referenced schema</label
+              ><input
+                [id]="'fk-schema-' + $index"
+                formControlName="referencedSchema"
+                placeholder="e.g. public"
+              />
+            </div>
+            <div class="field">
+              <label [for]="'fk-table-' + $index">Referenced table</label>
+              <input
+                [id]="'fk-table-' + $index"
+                formControlName="referencedTable"
+                placeholder="e.g. customers"
+                required
+                [attr.aria-invalid]="
+                  foreignKey.get('referencedTable')?.touched &&
+                  foreignKey.get('referencedTable')?.invalid
+                "
+              />
+              @if (
+                foreignKey.get('referencedTable')?.touched &&
+                foreignKey.get('referencedTable')?.invalid
+              ) {
+                <p class="error">Enter a referenced table.</p>
+              }
+            </div>
+            <div class="field">
+              <label [for]="'fk-ref-column-' + $index">Referenced column</label>
+              <input
+                [id]="'fk-ref-column-' + $index"
+                formControlName="referencedColumn"
+                placeholder="e.g. id"
+                required
+                [attr.aria-invalid]="
+                  foreignKey.get('referencedColumn')?.touched &&
+                  foreignKey.get('referencedColumn')?.invalid
+                "
+              />
+              @if (
+                foreignKey.get('referencedColumn')?.touched &&
+                foreignKey.get('referencedColumn')?.invalid
+              ) {
+                <p class="error">Enter a referenced column.</p>
+              }
+            </div>
+            <div class="field constraint-field">
+              <label [for]="'fk-name-' + $index">Constraint name</label
+              ><input [id]="'fk-name-' + $index" formControlName="name" placeholder="Optional" />
+            </div>
+            <button
+              type="button"
+              class="remove-button"
+              (click)="removeForeignKey($index)"
+              [attr.aria-label]="'Remove relationship ' + ($index + 1)"
+            >
+              Remove
+            </button>
+          </div>
         }
       </div>
-    </div>
-  </div>
-
-  <div class="form-row">
-    <label for="schema-name">Schema</label>
-    <div class="field">
-      <input id="schema-name" type="text" formControlName="schemaName" placeholder="e.g. public" />
-    </div>
-  </div>
-
-  <div class="form-row">
-    <label for="table-description">Description</label>
-    <div class="field">
-      <textarea id="table-description" formControlName="description" rows="3"></textarea>
-    </div>
-  </div>
-
-  @if (errorMessage()) {
-    <p class="error" role="alert">{{ errorMessage() }}</p>
-  }
+    }
+  </fieldset>
 
   <div class="form-actions">
     @if (showCancel()) {
       <button class="cancel-button" type="button" (click)="cancelRequested.emit()">Cancel</button>
     }
-    <button type="submit" [disabled]="saving()">
-      @if (saving()) {
-        Saving…
-      } @else {
-        Save table
-      }
+    @if (errorMessage()) {
+      <p class="error save-error" role="alert">{{ errorMessage() }}</p>
+    }
+    <button class="save-button" type="submit" [disabled]="saving()">
+      {{ saving() ? 'Saving…' : 'Save table' }}
     </button>
   </div>
 </form>
