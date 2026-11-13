@@ -205,7 +205,11 @@ class ProjectControllerWebMvcTest {
                     {
                       "tableName": " Orders ",
                       "schemaName": " public ",
-                      "description": " Order data "
+                      "description": " Order data ",
+                      "columns": [
+                        {"name": "id", "dataType": "UUID", "nullable": false, "primaryKey": true}
+                      ],
+                      "foreignKeys": []
                     }
                     """))
         .hasStatus(HttpStatus.CREATED)
