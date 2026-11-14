@@ -23,30 +23,6 @@ resource "azurerm_container_app" "repository_integration_service" {
     name                = "db-password"
   }
 
-  secret {
-    identity            = data.azurerm_user_assigned_identity.apps.id
-    key_vault_secret_id = "${data.azurerm_key_vault.repo_credentials.vault_uri}secrets/github-oauth-client-id"
-    name                = "github-oauth-client-id"
-  }
-
-  secret {
-    identity            = data.azurerm_user_assigned_identity.apps.id
-    key_vault_secret_id = "${data.azurerm_key_vault.repo_credentials.vault_uri}secrets/github-oauth-client-secret"
-    name                = "github-oauth-client-secret"
-  }
-
-  secret {
-    identity            = data.azurerm_user_assigned_identity.apps.id
-    key_vault_secret_id = "${data.azurerm_key_vault.repo_credentials.vault_uri}secrets/bitbucket-oauth-client-id"
-    name                = "bitbucket-oauth-client-id"
-  }
-
-  secret {
-    identity            = data.azurerm_user_assigned_identity.apps.id
-    key_vault_secret_id = "${data.azurerm_key_vault.repo_credentials.vault_uri}secrets/bitbucket-oauth-client-secret"
-    name                = "bitbucket-oauth-client-secret"
-  }
-
   template {
     min_replicas = 0
     max_replicas = 1
@@ -91,26 +67,6 @@ resource "azurerm_container_app" "repository_integration_service" {
       env {
         name  = "AZURE_CLIENT_ID"
         value = data.azurerm_user_assigned_identity.apps.client_id
-      }
-
-      env {
-        name        = "GITHUB_OAUTH_CLIENT_ID"
-        secret_name = "github-oauth-client-id"
-      }
-
-      env {
-        name        = "GITHUB_OAUTH_CLIENT_SECRET"
-        secret_name = "github-oauth-client-secret"
-      }
-
-      env {
-        name        = "BITBUCKET_OAUTH_CLIENT_ID"
-        secret_name = "bitbucket-oauth-client-id"
-      }
-
-      env {
-        name        = "BITBUCKET_OAUTH_CLIENT_SECRET"
-        secret_name = "bitbucket-oauth-client-secret"
       }
 
       # JVM start, Flyway, and the first Supabase connection can take ~40s.
