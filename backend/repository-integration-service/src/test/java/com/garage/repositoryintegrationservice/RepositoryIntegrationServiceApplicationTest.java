@@ -1,9 +1,12 @@
 package com.garage.repositoryintegrationservice;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.garage.repositoryintegrationservice.integrations.credentials.CredentialStore;
+import com.garage.repositoryintegrationservice.integrations.credentials.InMemoryCredentialStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,8 +29,15 @@ class RepositoryIntegrationServiceApplicationTest {
 
   @Autowired private MockMvc mvc;
 
+  @Autowired private CredentialStore credentialStore;
+
   @Test
   void contextLoads() {}
+
+  @Test
+  void testsUseTheInMemoryCredentialStoreFromTheSharedTestConfig() {
+    assertThat(credentialStore).isInstanceOf(InMemoryCredentialStore.class);
+  }
 
   @Test
   void livenessProbeReportsUp() throws Exception {

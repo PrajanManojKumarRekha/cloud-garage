@@ -16,3 +16,8 @@ spring:
 logging:
   level:
     com.garage.repositoryintegrationservice: DEBUG
+
+garage:
+  credentials:
+    # Lost on restart: reconnect GitHub or Bitbucket after restarting the service locally.
+    store: in-memory

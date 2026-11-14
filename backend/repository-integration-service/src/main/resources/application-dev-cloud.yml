@@ -21,3 +21,9 @@ logging:
   level:
     # dev-cloud is the production environment for now, so keep DEBUG logs for troubleshooting.
     com.garage.repositoryintegrationservice: DEBUG
+
+garage:
+  credentials:
+    store: key-vault
+    key-vault:
+      uri: ${REPO_CREDENTIALS_VAULT_URI}

@@ -2,3 +2,9 @@ logging:
   level:
     root: INFO
     com.garage.repositoryintegrationservice: INFO
+
+garage:
+  credentials:
+    store: key-vault
+    key-vault:
+      uri: ${REPO_CREDENTIALS_VAULT_URI}

@@ -1,0 +1,6 @@
+# Spring Boot loads this on top of src/main/resources/application.yml for every Spring test, so no
+# test class has to set the credential store itself. A test that activates a profile still gets
+# that profile's own store, because profile files take precedence over this one.
+garage:
+  credentials:
+    store: in-memory
