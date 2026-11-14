@@ -122,6 +122,7 @@ definitions:
         name: Repository Integration Service — test
         image: maven:3.9-eclipse-temurin-21
         caches: [maven-repository-integration-service]
+        services: [docker]
         condition:
           changesets:
             includePaths: &repository-integration-service-paths

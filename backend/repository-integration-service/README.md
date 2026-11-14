@@ -4,8 +4,8 @@ Spring Boot service that will own Garage's connections to GitHub and Bitbucket: 
 flows, token storage and refresh, repository linking, and internal file reads for Diagnosis
 Service. It is being split out of Project Service under SCRUM-113.
 
-This is the skeleton (SCRUM-116) with database connectivity and container packaging (SCRUM-121).
-Data models and the moved integration code arrive in SCRUM-120 and SCRUM-138–141.
+The skeleton (SCRUM-116) has database connectivity and container packaging (SCRUM-121) and the
+data model (SCRUM-120). The moved integration code arrives in SCRUM-138–141.
 
 ## Requirements
 
@@ -23,8 +23,30 @@ HTTP request -> controller -> feature service -> feature repository/integration
 - Controllers contain HTTP concerns only and never call repositories or integrations.
 - External systems live under `integrations`, grouped by job: `config`, `providers`,
   `credentials`, `files` and `models`.
+- JPA entities live in `domain.model` and depend on no controller, service, repository or
+  integration.
 
 ArchUnit enforces these boundaries in the test suite.
+
+## Data model
+
+Flyway migrations in `src/main/resources/db/migration` own the `repository_integration` schema:
+
+| Table | Purpose |
+| --- | --- |
+| `oauth_states` | One-time `state` values that tie an OAuth callback to its project, user and provider |
+| `project_integrations` | One row per project and provider; its id keys the stored OAuth credential |
+| `code_repositories` | The repository linked for each project and provider; Project Service components refer to it by `repository_id` |
+
+- `project_id` and `owner_user_id` point at Project Service and User Service data, so they have
+  no foreign keys.
+- Providers (`GITHUB`, `BITBUCKET`) and statuses (`ACTIVE`, `INACTIVE`) are stored as enum names;
+  URLs and JSON use the lower-case form (`github`).
+- Each project has at most one integration and one linked repository per provider (unique
+  constraints). Rows are meant to be updated, not replaced: disconnecting marks the integration
+  `INACTIVE` and relinking updates the repository row, so their ids stay stable (SCRUM-139).
+- Tokens are not stored in this database. SCRUM-138 keeps them in memory under `dev-local` and in
+  Azure Key Vault under `dev-cloud`.
 
 ## Configuration
 
