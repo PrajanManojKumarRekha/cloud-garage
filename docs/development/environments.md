@@ -308,9 +308,15 @@ Confirm the Container App revision's startup, liveness, and readiness probes are
 Azure portal. In the logs, verify Flyway created the `repository_integration` schema and applied
 its migrations successfully.
 
-**Deferred acceptance criteria:** Verification of successful GitHub and Bitbucket repository
-integration is deferred to a follow-up ticket once the OAuth provider code (SCRUM-138–141) is
-implemented and deployed.
+**Deferred acceptance criteria:** The OAuth secret wiring for GitHub and Bitbucket
+(`github-oauth-client-id`, `github-oauth-client-secret`, `bitbucket-oauth-client-id`,
+`bitbucket-oauth-client-secret`) was removed from `repository_integration_service.tf` in
+commit 2a6515b because those secrets do not yet exist in `garage-dev-rc-jawa` and the app
+code does not read them. When SCRUM-138–141 (OAuth provider implementation) is picked up,
+re-add the secret definitions and environment variables using the pattern in commit 5cd61c5
+as a reference (the removed block in that commit shows the exact configuration). Verification
+of successful GitHub and Bitbucket repository integration is deferred until that code and
+configuration are deployed.
 
 ### Diagnosis Service
 
