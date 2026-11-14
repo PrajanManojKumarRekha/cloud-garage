@@ -179,3 +179,14 @@ variable "user_service_image_tag" {
     error_message = "user_service_image_tag must be a valid, immutable image tag (not 'latest')."
   }
 }
+
+variable "repository_integration_service_image_tag" {
+  description = "repository-integration-service image tag in ACR. Use the git short SHA of the commit that was built."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]{1,128}$", var.repository_integration_service_image_tag)) && var.repository_integration_service_image_tag != "latest"
+    error_message = "repository_integration_service_image_tag must be a valid, immutable image tag (not 'latest')."
+  }
+}

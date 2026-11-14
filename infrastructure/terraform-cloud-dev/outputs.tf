@@ -27,3 +27,8 @@ output "user_service_internal_fqdn" {
   description = "Internal-only FQDN of user-service. Not reachable from outside the environment."
   value       = azurerm_container_app.user_service.ingress[0].fqdn
 }
+
+output "repository_integration_service_internal_fqdn" {
+  description = "Internal-only FQDN of repository-integration-service. Not reachable from outside the environment."
+  value       = azurerm_container_app.repository_integration_service.ingress[0].fqdn
+}
