@@ -6,12 +6,6 @@ spring:
   jpa:
     show-sql: false
 
-garage:
-  credentials:
-    store: database
-    encryption:
-      key: ${GARAGE_CREDENTIALS_ENCRYPTION_KEY}
-
 logging:
   level:
     com.garage.projectservice: DEBUG
