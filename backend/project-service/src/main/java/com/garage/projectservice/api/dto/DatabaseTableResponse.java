@@ -25,10 +25,20 @@ public record DatabaseTableResponse(
         table.getSchemaName(),
         table.getDescription(),
         table.getColumns().stream()
-            .map(column -> new DatabaseColumnResponse(column.name(), column.dataType(), column.nullable(), column.primaryKey()))
+            .map(
+                column ->
+                    new DatabaseColumnResponse(
+                        column.name(), column.dataType(), column.nullable(), column.primaryKey()))
             .toList(),
         table.getForeignKeys().stream()
-            .map(key -> new DatabaseForeignKeyResponse(key.name(), key.columns(), key.referencedSchema(), key.referencedTable(), key.referencedColumns()))
+            .map(
+                key ->
+                    new DatabaseForeignKeyResponse(
+                        key.name(),
+                        key.columns(),
+                        key.referencedSchema(),
+                        key.referencedTable(),
+                        key.referencedColumns()))
             .toList(),
         List.of(),
         table.getCreatedAt(),
