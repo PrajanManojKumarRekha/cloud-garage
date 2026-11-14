@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter } from '@angular/router';
 import { provideMockStore, MockStore } from '@ngrx/store/testing';
-import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError, TimeoutError } from 'rxjs';
 
 import { initialProjectDetailsState } from '../../project/store/project-details/project-details.reducer';
 import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
@@ -340,6 +340,9 @@ describe('PredeploymentDiagnosesPage', () => {
     createDiagnosis.mockReturnValue(
       of(diagnosis({ draft_spec_payload: { name: 'Checkout performance' } })),
     );
+    getDiagnosis.mockReturnValue(
+      of(diagnosis({ draft_spec_payload: { name: 'Checkout performance' } })),
+    );
     fixture.componentInstance.openDiagnosisDialog();
     fixture.detectChanges();
     setGoal(fixture, 'Improve checkout reliability.');
@@ -351,6 +354,58 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Review diagnosis specification');
     expect(fixture.nativeElement.textContent).toContain('The draft is no longer available.');
     expect(fixture.componentInstance.selectedDiagnosis()?.status).toBe('SPEC_DRAFT');
+  });
+
+  for (const failure of [new TimeoutError(), new HttpErrorResponse({ status: 409 })]) {
+    for (const status of ['RUNNING', 'COMPLETED'] as const) {
+      it(`recovers ${status} after ${failure.name} without confirming again`, async () => {
+        vi.useFakeTimers();
+        const page = fixture.componentInstance;
+        page.selectedDiagnosis.set(diagnosis({ draft_spec_payload: { name: 'Draft' } }));
+        confirmDiagnosis.mockReturnValue(throwError(() => failure));
+        getDiagnosis.mockReturnValue(of(diagnosis({ status })));
+
+        page.confirmDiagnosisSpec();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+
+        expect(page.selectedDiagnosis()?.status).toBe(status);
+        expect(page.confirmError()).toBeNull();
+        expect(fixture.nativeElement.querySelector('.confirm-button')).toBeNull();
+        page.confirmDiagnosisSpec();
+        expect(confirmDiagnosis).toHaveBeenCalledTimes(1);
+        if (status === 'RUNNING') {
+          await vi.advanceTimersByTimeAsync(2000);
+          expect(getDiagnosis.mock.calls.length).toBeGreaterThanOrEqual(3);
+        } else {
+          expect(getDiagnosisResult).toHaveBeenCalledWith(projectId, 'diagnosis-id');
+        }
+      });
+    }
+  }
+
+  it('reports when confirmation status cannot be checked', () => {
+    const page = fixture.componentInstance;
+    page.selectedDiagnosis.set(diagnosis({ draft_spec_payload: { name: 'Draft' } }));
+    confirmDiagnosis.mockReturnValue(throwError(() => new TimeoutError()));
+    getDiagnosis.mockReturnValue(throwError(() => new Error('Offline')));
+    page.confirmDiagnosisSpec();
+    expect(page.confirmError()).toContain('Reopen this diagnosis');
+    expect(page.confirming()).toBe(false);
+    expect(confirmDiagnosis).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a late confirmation response after selecting another diagnosis', () => {
+    const page = fixture.componentInstance;
+    const pending = new Subject<unknown>();
+    page.selectedDiagnosis.set(diagnosis({ draft_spec_payload: { name: 'Draft' } }));
+    confirmDiagnosis.mockReturnValue(pending);
+    page.confirmDiagnosisSpec();
+    page.selectedDiagnosis.set(diagnosis({ id: 'other-diagnosis' }));
+    pending.next(diagnosis({ status: 'RUNNING' }));
+    pending.complete();
+    expect(page.selectedDiagnosis()?.id).toBe('other-diagnosis');
+    expect(getDiagnosis).not.toHaveBeenCalled();
   });
 
   it('prevents duplicate confirmation while the request is pending', () => {

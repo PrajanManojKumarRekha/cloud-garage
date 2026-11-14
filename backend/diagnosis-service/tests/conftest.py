@@ -13,10 +13,11 @@ class TestProvider(LlmClient):
 
     __test__ = False
 
-    def __init__(self, api_key: str, model: str, provider_name: str):
+    def __init__(self, api_key: str, model: str, provider_name: str, request_timeout: float | None = None):
         self.api_key = api_key
         self.model_id = model
         self.provider_name = provider_name
+        self.request_timeout = request_timeout
 
     async def complete(self, prompt: str) -> str:
         return f"{self.provider_name} test response"
@@ -45,5 +46,5 @@ def isolated_service(monkeypatch):
     )
     monkeypatch.setattr(
         factory, "OpenAIProvider",
-        lambda api_key, model: TestProvider(api_key, model, "openai"),
+        lambda api_key, model, request_timeout=60: TestProvider(api_key, model, "openai", request_timeout),
     )

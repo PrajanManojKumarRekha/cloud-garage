@@ -320,9 +320,35 @@ export class PredeploymentDiagnosesPage implements OnInit {
     this.confirming.set(true);
     this.diagnosisService
       .confirmProjectDiagnosisSpec(projectId, diagnosis.id)
-      .pipe(finalize(() => this.confirming.set(false)))
+      .pipe(
+        catchError((error: unknown) =>
+          this.diagnosisService.getProjectDiagnosis(projectId, diagnosis.id).pipe(
+            tap((current) => {
+              if (this.projectId() !== projectId || this.selectedDiagnosis()?.id !== diagnosis.id)
+                return;
+              if (current.status === 'SPEC_DRAFT') {
+                this.confirmError.set(
+                  diagnosisErrorMessage(error, 'Unable to confirm the diagnosis specification.'),
+                );
+              }
+            }),
+            catchError(() => {
+              if (this.projectId() === projectId && this.selectedDiagnosis()?.id === diagnosis.id) {
+                this.confirmError.set(
+                  'Unable to verify confirmation. Reopen this diagnosis to check its status before trying again.',
+                );
+              }
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.confirming.set(false)),
+      )
       .subscribe({
         next: (response) => {
+          if (this.projectId() !== projectId || this.selectedDiagnosis()?.id !== diagnosis.id)
+            return;
           const updated = diagnosisDetailFromResponse(response);
           if (updated) this.updateSelectedDiagnosis(updated);
           this.selectedDiagnosisIds.next(diagnosis.id);

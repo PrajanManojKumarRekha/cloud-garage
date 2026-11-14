@@ -1,6 +1,7 @@
 """The prompts that ask the model for five ranked recommendations."""
 
 import json
+import re
 
 import pytest
 
@@ -56,6 +57,55 @@ def file_of(size: int, path: str = "app/big.py", fill: str = "x") -> SourceFile:
 
 
 # --- what the model is told to do -------------------------------------------------------------
+
+
+def test_large_early_component_cannot_crowd_another_component_out():
+    components = [Component(COMPONENT_A, "api", source_path="api"),
+                  Component(COMPONENT_B, "web", source_path="web")]
+    files = [file_of(MAX_FILE_CHARS, f"api/file{n}.py") for n in range(12)]
+    files.append(SourceFile("web/checkout.ts", "export function checkout() { return fetchOrders(); }"))
+    built = build(project(files=files, components=components))
+    assert "path: web/checkout.ts\n" in built.text
+    assert "web/checkout.ts" not in built.omitted_paths
+
+
+@pytest.mark.parametrize("folder", ["web", "./web", "/web/"])
+@pytest.mark.parametrize("prefix", ["", "repo-id/"])
+def test_small_component_gets_its_full_share_with_normalized_or_prefixed_paths(folder, prefix):
+    components = [Component(COMPONENT_A, "api", source_path="api"),
+                  Component(COMPONENT_B, "web", source_path=folder)]
+    files = [file_of(MAX_FILE_CHARS, f"{prefix}api/file{n}.py") for n in range(20)]
+    path = prefix + "web/checkout.ts"
+    files.append(file_of(MAX_FILE_CHARS, path))
+
+    built = build(project(files=files, components=components))
+
+    assert path not in built.omitted_paths
+    assert path not in built.clipped_paths
+    assert len(built.clipped_paths) == 20
+
+
+def test_relevant_code_near_the_end_of_a_large_file_is_shown_with_line_locations():
+    content = "# unrelated setup\n" * 1000 + "def slow_database_query():\n    return repository.query()\n"
+    built = build(project(goal="Investigate database query latency", files=[SourceFile("api/orders.py", content)]))
+    assert "def slow_database_query" in built.text
+    assert "source lines" in built.text
+    assert "earlier code omitted" in built.text
+    assert built.clipped_paths == ("api/orders.py",)
+
+
+def test_coverage_matches_rendered_paths_and_retains_no_source_contents():
+    from app.recommendations.prompting import source_coverage
+
+    context = project(files=[SourceFile("api/orders.py", "return database.query()\n" * 1000)])
+    built = build(context)
+    coverage = source_coverage(context)
+    assert coverage["fetchedFiles"] == 1
+    assert coverage["shownFiles"][0]["path"] == "api/orders.py"
+    assert coverage["shownFiles"][0]["excerpt"] in built.text
+    assert coverage["partialPaths"] == list(built.clipped_paths)
+    assert coverage["omittedPaths"] == list(built.omitted_paths)
+    assert "return database.query()" not in json.dumps(coverage)
 
 
 def test_prompt_ranks_by_the_primary_metric_and_its_direction():
@@ -274,27 +324,32 @@ def test_the_cut_off_notice_names_the_clipped_file_and_warns_the_model():
     assert "Not included" not in block
 
 
-def test_files_that_do_not_fit_are_left_out_and_named():
+def test_large_files_share_the_content_budget_instead_of_dropping_later_files():
     fitting = MAX_TOTAL_FILE_CHARS // MAX_FILE_CHARS
     files = [file_of(MAX_FILE_CHARS, f"app/f{n}.py", chr(ord("a") + n)) for n in range(fitting + 1)]
 
     built = build(project(files=files))
 
-    assert built.text.count("<source_file>") == fitting
-    assert built.omitted_paths == (f"app/f{fitting}.py",)
-    assert built.clipped_paths == ()
+    assert built.text.count("<source_file>") == len(files)
+    assert built.omitted_paths == ()
+    assert len(built.clipped_paths) == len(files)
+    contents = re.findall(r"<source_file>.*?content:\n(.*?)\n</source_file>", built.text, re.S)
+    assert sum(map(len, contents)) <= MAX_TOTAL_FILE_CHARS
+    assert all(len(content) <= MAX_FILE_CHARS for content in contents)
     block = built.text.split("<files_not_shown>")[1].split("</files_not_shown>")[0]
-    assert f"Not included:\n- app/f{fitting}.py" in block
-    assert "Cut off" not in block
+    assert f"app/f{fitting}.py" in block
+    assert "Cut off" in block
 
 
-def test_once_a_file_is_left_out_every_later_file_is_too():
+def test_a_small_late_file_still_fits_after_large_files():
     fitting = MAX_TOTAL_FILE_CHARS // MAX_FILE_CHARS
     files = [file_of(MAX_FILE_CHARS, f"app/f{n}.py") for n in range(fitting + 1)] + [SourceFile("app/tiny.py", "z = 1")]
 
     built = build(project(files=files))
 
-    assert built.omitted_paths == (f"app/f{fitting}.py", "app/tiny.py")
+    assert built.omitted_paths == ()
+    assert "path: app/tiny.py\n" in built.text
+    assert "app/tiny.py" not in built.clipped_paths
 
 
 def test_files_are_shown_in_the_order_given():
@@ -305,10 +360,10 @@ def test_files_are_shown_in_the_order_given():
     assert text.index("path: app/second.py") < text.index("path: app/first.py")
 
 
-def test_the_notice_lists_a_limited_number_of_omitted_paths_and_counts_the_rest():
-    fitting = MAX_TOTAL_FILE_CHARS // MAX_FILE_CHARS
+def test_the_notice_lists_a_limited_number_of_omitted_paths_and_counts_the_rest(monkeypatch):
+    monkeypatch.setattr("app.recommendations.prompting.MAX_TOTAL_FILE_CHARS", 100)
     extra = MAX_LISTED_PATHS + 7
-    files = [file_of(MAX_FILE_CHARS, f"app/f{n}.py") for n in range(fitting + extra)]
+    files = [file_of(MAX_FILE_CHARS, f"app/f{n}.py") for n in range(extra)]
 
     built = build(project(files=files))
 

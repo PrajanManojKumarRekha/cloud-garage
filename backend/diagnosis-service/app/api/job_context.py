@@ -19,6 +19,11 @@ def stored_warnings(analysis_context: object) -> list[str]:
     return [item for item in warnings if isinstance(item, str)] if isinstance(warnings, list) else []
 
 
+def stored_source_coverage(analysis_context: object) -> dict | None:
+    coverage = analysis_context.get("sourceCoverage") if isinstance(analysis_context, dict) else None
+    return coverage if isinstance(coverage, dict) else None
+
+
 def package_job_context(context: object) -> dict:
     if not isinstance(context, dict) or not isinstance(context.get("project"), dict) \
             or not isinstance(context["project"].get("name"), str):

@@ -1,6 +1,11 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
+
+import {
+  REQUEST_TIMEOUT_MS,
+  RETRY_NETWORK_FAILURE,
+} from '../../../core/http/http-failure.interceptor';
 
 import {
   CreateDiagnosisRequest,
@@ -46,6 +51,13 @@ export class DiagnosisApiClient {
     return this.http.post<unknown>(
       `/api/v1/projects/${encodeURIComponent(projectId)}/diagnoses/${encodeURIComponent(diagnosisId)}/confirm-spec`,
       null,
+      {
+        // Repository collection can take up to 60s. A lost response must be
+        // reconciled by reading status, rather than automatically repeating POST.
+        context: new HttpContext()
+          .set(REQUEST_TIMEOUT_MS, 75_000)
+          .set(RETRY_NETWORK_FAILURE, false),
+      },
     );
   }
 }

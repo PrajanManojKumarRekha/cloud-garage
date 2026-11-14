@@ -91,8 +91,8 @@ def under_folder(path: str, folder: str) -> bool:
 def select_files(candidates: list, source_paths: list[str]) -> list[dict]:
     """Return `[{"path", "content"}]` ready for `analysis_context.files`; `[]` means no files.
 
-    Content is passed through unchanged. The prompt builder keeps files in this order and leaves out
-    every file after the first one that does not fit, so the order is the priority.
+    Content is passed through unchanged. The prompt builder preserves this display order while
+    sharing content space across components and files and labeling partial excerpts.
     """
     seen: set[str] = set()
     usable = []

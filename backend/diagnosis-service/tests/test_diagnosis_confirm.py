@@ -144,9 +144,33 @@ def test_confirm_locks_the_spec_stores_the_context_internally_and_returns_the_ne
     assert "analysis_context" not in data
     no_repository = "The project has no linked repository, so the analysis uses project details only."
     assert data["warnings"] == [no_repository]
+    empty_coverage = {"fetchedFiles": 0, "shownFiles": [], "omittedPaths": [], "partialPaths": []}
+    assert data["source_coverage"] == empty_coverage
     assert diagnosis.analysis_context == {
         "files": [], "filesRead": [], "project": CONTEXT, "warnings": [no_repository],
+        "sourceCoverage": empty_coverage,
     }
+
+
+def test_confirm_exposes_partial_source_locations_without_returning_source(
+    client, wired, diagnosis, owner_id, project_id, diagnosis_id, monkeypatch,
+):
+    from app.api.repository_file_gatherer import GatheredFiles
+
+    content = "def private_source_marker():\n    return database.query()\n" * 1000
+    gathered = GatheredFiles(files=[{"path": "src/orders.py", "content": content}], warnings=[])
+    fetch = AsyncMock(return_value=gathered)
+    monkeypatch.setattr("app.api.routes.gather_repository_files", fetch)
+
+    response = _confirm(client, project_id, diagnosis_id, owner_id)
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["source_coverage"]["shownFiles"][0]["path"] == "src/orders.py"
+    assert data["source_coverage"]["partialPaths"] == ["src/orders.py"]
+    assert any("Source coverage:" in warning for warning in data["warnings"])
+    assert "private_source_marker" not in response.text
+    assert fetch.call_args.kwargs["goal"] == diagnosis.request_payload["goal"]
 
 
 def test_the_context_is_saved_before_the_spec_is_locked_and_the_run_starts_after_commit(

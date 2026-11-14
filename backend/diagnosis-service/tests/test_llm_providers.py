@@ -230,6 +230,22 @@ async def test_provider_attribution():
 
 
 @pytest.mark.asyncio
+async def test_openai_request_uses_the_configured_provider_budget(monkeypatch):
+    from unittest.mock import MagicMock
+    from app.llm.providers import openai
+
+    client = MagicMock()
+    client.chat.completions.create.return_value = MagicMock(
+        choices=[MagicMock(message=MagicMock(content="valid response"))],
+    )
+    monkeypatch.setattr(openai, "OpenAI", lambda api_key: client)
+    provider = openai.OpenAIProvider("test-only-openai", "test-model", request_timeout=47)
+
+    assert await provider.complete("test prompt") == "valid response"
+    assert client.chat.completions.create.call_args.kwargs["timeout"] == 47
+
+
+@pytest.mark.asyncio
 async def test_openai_call_does_not_block_other_requests():
     """A slow OpenAI call runs in a thread, so the service keeps answering other requests."""
     import time

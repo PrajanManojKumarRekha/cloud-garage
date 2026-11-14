@@ -86,7 +86,8 @@ def src(*names, content=None):
 
 
 async def gather(ctx, source, **budget):
-    return await gather_repository_files(ctx, source, PROJECT, OWNER, FetchBudget(**budget))
+    goal = budget.pop("goal", "")
+    return await gather_repository_files(ctx, source, PROJECT, OWNER, FetchBudget(**budget), goal=goal)
 
 
 def paths(result):
@@ -98,6 +99,27 @@ def text(n=10):
 
 
 # --- the normal case ---
+
+
+@pytest.mark.asyncio
+async def test_database_goal_selects_repository_code_before_unrelated_runtime_code():
+    source = FakeSource({"r1": {
+        "src/services/AuthService.java": text(), "src/services/OrderRepository.java": text(),
+    }})
+    result = await gather(context([repo("r1")]), source, goal="Investigate slow database queries", max_files=1)
+    assert paths(result) == ["src/services/OrderRepository.java"]
+
+
+@pytest.mark.asyncio
+async def test_goal_relevance_keeps_other_components_represented():
+    source = FakeSource({"r1": {
+        "api/services/AQuery.java": text(), "api/services/BQuery.java": text(), "web/store/view.effects.ts": text(),
+    }})
+    result = await gather(context([repo("r1")], [component("r1", "api"), component("r1", "web")]),
+                          source, goal="database query", max_files=2)
+    # Both component folders have runtime/implementation code; relevance does not remove the web file.
+    assert "api/services/AQuery.java" in paths(result)
+    assert "web/store/view.effects.ts" in paths(result)
 
 
 @pytest.mark.asyncio
@@ -133,6 +155,97 @@ async def test_several_components_in_one_repository_add_their_folders_together()
     result = await gather(context([repo("r1")], [component("r1", "api"), component("r1", "web")]), source)
 
     assert sorted(paths(result)) == ["api/a.py", "web/b.js"]
+
+
+@pytest.mark.asyncio
+async def test_implementation_from_each_component_reaches_the_prompt_before_supporting_files():
+    from app.recommendations import ProjectContext, SourceFile
+    from app.recommendations.prompting import _render_files
+
+    folders = ["backend/api", "backend/diagnosis", "backend/project", "backend/user", "frontend/web"]
+    files = {}
+    implementations = []
+    for folder in folders:
+        files.update({f"{folder}/README.md": text(90_000), f"{folder}/mvnw": text(15_000)})
+        implementations.append(f"{folder}/src/main/handler.py")
+        files[implementations[-1]] = "def handle():\n    return lookup()\n" * 500
+        files.update({f"{folder}/tests/test_{i}.py": text(8_000) for i in range(12)})
+    source = FakeSource({"r1": files})
+
+    result = await gather(context([repo("r1")], [component("r1", folder) for folder in folders]), source)
+    rendered, omitted, _ = _render_files(ProjectContext(
+        goal="Find bottlenecks", repo_summary="", files=[SourceFile(**item) for item in result.files], components=[],
+    ))
+
+    assert set(paths(result)[:5]) == set(implementations)
+    assert all(any(f"path: {path}\n" in block for block in rendered) for path in implementations)
+    assert not set(implementations) & set(omitted)
+    assert len(source.read_paths) == 40
+
+
+@pytest.mark.asyncio
+async def test_one_large_component_does_not_take_the_small_file_budget_from_another():
+    source = FakeSource({"r1": {
+        **{f"api/src/controller_{i:02}.java": text() for i in range(25)},
+        "web/src/component.ts": text(),
+    }})
+
+    result = await gather(context([repo("r1")], [component("r1", "api"), component("r1", "web")]),
+                          source, max_files=2)
+
+    assert set(paths(result)) == {"api/src/controller_00.java", "web/src/component.ts"}
+
+
+@pytest.mark.asyncio
+async def test_runtime_handlers_beat_shallow_migrations_config_bootstrap_and_static_assets():
+    folders = ["java", "python", "web"]
+    source = FakeSource({"r1": {
+        "java/src/main/resources/db/migration/V1__schema.sql": text(),
+        "java/src/main/java/org/shop/config/SecurityConfig.java": text(),
+        "java/src/main/java/org/shop/ShopApplication.java": text(),
+        "java/src/main/java/org/shop/domain/Order.java": text(),
+        "java/src/main/java/org/shop/orders/service/CreateOrderService.java": text(),
+        "python/app/config.py": text(), "python/app/main.py": text(), "python/app/health.py": text(),
+        "python/app/api/routes.py": text(),
+        "web/src/index.html": text(), "web/src/main.ts": text(), "web/src/styles.scss": text(),
+        "web/src/orders/store/orders.effects.ts": text(),
+    }})
+
+    result = await gather(context([repo("r1")], [component("r1", folder) for folder in folders]),
+                          source, max_files=3)
+
+    assert set(paths(result)) == {
+        "java/src/main/java/org/shop/orders/service/CreateOrderService.java",
+        "python/app/api/routes.py", "web/src/orders/store/orders.effects.ts",
+    }
+
+
+@pytest.mark.asyncio
+async def test_provider_response_order_does_not_change_file_priority():
+    class ReversedSource(FakeSource):
+        async def read_files(self, *args):
+            result = await super().read_files(*args)
+            return FileContents(dict(reversed(list(result.files.items()))), result.skipped)
+
+    source = ReversedSource({"r1": {"src/README.md": text(), "src/app.py": text()}})
+    result = await gather(context([repo("r1")]), source)
+
+    assert source.read_paths == ["src/app.py", "src/README.md"]
+    assert paths(result) == ["src/app.py", "src/README.md"]
+
+
+@pytest.mark.asyncio
+async def test_supporting_files_remain_available_after_code_and_overlapping_folders_do_not_duplicate():
+    source = FakeSource({"r1": {
+        "src/.env": "SECRET=never-request",
+        "src/tests/test_app.py": text(), "src/docs/guide.md": text(),
+        "src/app/__init__.py": text(), "src/app/handler.py": text(), "src/README.md": text(),
+    }})
+    result = await gather(context([repo("r1")], [component("r1", "src"), component("r1", "src/app")]), source)
+
+    assert paths(result)[0] == "src/app/handler.py"
+    assert set(paths(result)) == set(source.repositories["r1"]) - {"src/.env"}
+    assert len(source.read_paths) == len(set(source.read_paths))
 
 
 @pytest.mark.asyncio

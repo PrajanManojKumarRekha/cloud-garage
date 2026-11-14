@@ -29,6 +29,8 @@ def test_defaults_support_local_development():
     assert settings.environment == "dev-local"
     assert settings.app_name == "Garage Diagnosis Service"
     assert settings.llm_provider == "fallback"
+    assert settings.llm_timeout_per_provider == 60
+    assert settings.llm_timeout_overall == 120
 
 
 @pytest.mark.parametrize("field", ["gemini_api_key", "openai_api_key"])

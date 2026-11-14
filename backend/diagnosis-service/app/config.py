@@ -21,8 +21,8 @@ class Settings(BaseSettings):
     openai_api_key: str = Field(min_length=1, description="OpenAI API key (required)")
     gemini_model: str = Field(default="gemini-3.8-flash", description="Google Gemini model ID")
     openai_model: str = Field(default="gpt-6.1-sol", description="OpenAI model ID")
-    llm_timeout_per_provider: int = Field(default=30, ge=1, description="Timeout in seconds per provider attempt")
-    llm_timeout_overall: int = Field(default=60, ge=1, description="Overall timeout in seconds for fallback sequence")
+    llm_timeout_per_provider: int = Field(default=60, ge=1, description="Timeout in seconds per provider attempt")
+    llm_timeout_overall: int = Field(default=120, ge=1, description="Overall timeout in seconds for fallback sequence")
 
     @field_validator("gemini_api_key", "openai_api_key")
     @classmethod

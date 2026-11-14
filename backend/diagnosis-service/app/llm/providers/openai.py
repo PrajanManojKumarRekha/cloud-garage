@@ -19,11 +19,12 @@ logger = logging.getLogger(__name__)
 class OpenAIProvider(LlmClient):
     """OpenAI GPT generative AI client."""
 
-    def __init__(self, api_key: str, model: str) -> None:
+    def __init__(self, api_key: str, model: str, request_timeout: float = 60.0) -> None:
         """Initialize with API key and model ID."""
         self.client = OpenAI(api_key=api_key)
         self.model_id = model
         self.provider_name = "openai"
+        self.request_timeout = request_timeout
 
     async def complete(self, prompt: str) -> str:
         """Send prompt to OpenAI and return generated text."""
@@ -33,7 +34,7 @@ class OpenAIProvider(LlmClient):
                 self.client.chat.completions.create,
                 model=self.model_id,
                 messages=[{"role": "user", "content": prompt}],
-                timeout=30.0,
+                timeout=self.request_timeout,
             )
             return response.choices[0].message.content or ""
         except AuthenticationError as e:

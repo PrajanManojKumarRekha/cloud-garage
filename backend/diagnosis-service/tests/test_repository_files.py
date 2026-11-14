@@ -70,11 +70,12 @@ def test_a_cut_file_is_reported_by_the_prompt_builder():
     assert "<files_not_shown>" in built.text
 
 
-def test_files_over_the_total_budget_are_reported_as_not_included():
+def test_files_over_the_total_budget_are_reported_as_partial_excerpts():
     many = select_files([file(f"src/f{i}.py", "x" * MAX_FILE_CHARS) for i in range(10)], [])
     built = build(project(files=[SourceFile(item["path"], item["content"]) for item in many]))
-    assert built.omitted_paths
-    assert "Not included" in built.text
+    assert built.omitted_paths == ()
+    assert len(built.clipped_paths) == 10
+    assert "Cut off" in built.text
 
 
 @pytest.mark.parametrize("name", [

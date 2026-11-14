@@ -184,9 +184,8 @@ async def test_the_result_says_which_files_the_model_was_not_shown_in_full():
 
     result = await run(client, context=project(files=files))
 
-    assert result.clipped_paths == ("app/long.py",)
-    assert result.omitted_paths
-    assert result.omitted_paths[-1] == f"app/f{last}.py"
+    assert result.clipped_paths == tuple(file.path for file in files)
+    assert result.omitted_paths == ()
 
 
 # --- retrying ------------------------------------------------------------------------------------

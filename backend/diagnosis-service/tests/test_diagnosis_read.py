@@ -112,6 +112,22 @@ def test_get_diagnosis_without_a_job_has_no_job_block(client, app, owner_id, pro
     assert response.json()["job"] is None
 
 
+def test_get_returns_coverage_after_raw_source_has_been_removed(
+    client, app, owner_id, project_id, diagnosis_id, sample_diagnosis,
+):
+    coverage = {"fetchedFiles": 1, "shownFiles": [{"path": "src/orders.py", "excerpt": "source lines 3-8 (partial)"}],
+                "omittedPaths": [], "partialPaths": ["src/orders.py"]}
+    sample_diagnosis.analysis_context = {"files": [], "sourceCoverage": coverage}
+    wire(app, project_id, make_db(sample_diagnosis, job=None))
+
+    response = client.get(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}",
+                          headers={"X-User-Id": owner_id})
+
+    assert response.status_code == 200
+    assert response.json()["source_coverage"] == coverage
+    assert "analysis_context" not in response.json()
+
+
 @pytest.mark.parametrize("job_fields, expected", [
     ({"status": "QUEUED"},
      {"status": "QUEUED", "error_code": None, "error_message": None, "next_retry_at": None}),
