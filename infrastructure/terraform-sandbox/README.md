@@ -30,6 +30,14 @@ firewall rule (`sandbox-block-metadata.service`) drops traffic to `169.254.169.2
 worker itself runs on the VM's own network (`--network host`), which that rule never sees, so it can still sign in.
 The harnesses start on Docker's default bridge and reach the worker's receiver at `host.docker.internal`.
 
+## Testing on a burstable VM
+
+Azure for Students may allow no fixed-performance 4-core size in a region. `allow_burstable_vm = true` lets `vm_size`
+be a B-series size such as `Standard_B4as_v2` so the whole path (queue, blobs, roles, worker, reports) can be verified.
+A burstable VM changes speed as its CPU credits run down, so **benchmark numbers from it are not comparable**: use it to
+test the pipeline, and move to `Standard_D4as_v5` for measurements. Changing `vm_size` replaces the VM; the storage
+account, network and roles stay.
+
 ## Before the first apply
 
 - **Roles.** The role assignments need an Owner (or User Access Administrator). A Contributor can plan but not apply.

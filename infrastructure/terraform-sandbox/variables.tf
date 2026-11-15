@@ -78,15 +78,22 @@ variable "tags" {
   nullable    = false
 }
 
+variable "allow_burstable_vm" {
+  description = "Allow a burstable B-series vm_size. For testing the sandbox pipeline only: B-series CPU credits change speed mid-run, so benchmark numbers from such a VM are not comparable."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "vm_size" {
-  description = "VM size. Use a fixed-performance size such as Standard_D4as_v5: burstable B-series CPU credits change speed mid-run and make measurements incomparable."
+  description = "VM size. Use a fixed-performance size such as Standard_D4as_v5: burstable B-series CPU credits change speed mid-run and make measurements incomparable. A B-series size is accepted only with allow_burstable_vm = true."
   type        = string
   default     = "Standard_D4as_v5"
   nullable    = false
 
   validation {
-    condition     = !can(regex("^Standard_B", var.vm_size))
-    error_message = "Burstable B-series sizes make benchmark numbers incomparable; pick a D-series size."
+    condition     = var.allow_burstable_vm || !can(regex("^Standard_B", var.vm_size))
+    error_message = "Burstable B-series sizes make benchmark numbers incomparable; pick a D-series size, or set allow_burstable_vm = true to test the pipeline only."
   }
 }
 
