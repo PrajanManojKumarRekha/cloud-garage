@@ -1,0 +1,94 @@
+#cloud-config
+# Runs once, on the VM's first boot. Installs Docker, blocks the sandboxes from the Azure metadata address, signs in
+# to the registry as the VM's identity and starts the sandbox worker as a systemd service.
+#
+# The worker runs on the host's own network (--network host) with the Docker socket. That is deliberate:
+#   - the worker has to reach 169.254.169.254 to sign in to storage as its identity, and the rule below blocks
+#     that address from every Docker bridge, which a host-network process never goes through;
+#   - the harnesses (on Docker's default bridge, also blocked) reach the receiver at host.docker.internal.
+# The sandboxes themselves sit on per-sandbox internal networks that have no route out at all; the rule is the
+# backstop for anything that ends up on a bridge.
+package_update: true
+packages:
+  - curl
+  - docker.io
+  - jq
+
+write_files:
+  - path: /etc/sandbox-worker/images.env
+    permissions: "0644"
+    content: |
+      WORKER_IMAGE=${worker_image}
+      HARNESS_IMAGE=${harness_image}
+
+  - path: /usr/local/bin/sandbox-registry-login
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # Signs Docker in to the registry as this VM's identity (no password exists). Called before every pull.
+      set -eu
+      SERVER=${acr_login_server}
+      AAD=$(curl -sf -H Metadata:true "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/&client_id=${client_id}" | jq -r .access_token)
+      REFRESH=$(curl -sf -X POST "https://$SERVER/oauth2/exchange" -d grant_type=access_token -d "service=$SERVER" --data-urlencode "access_token=$AAD" | jq -r .refresh_token)
+      echo "$REFRESH" | docker login "$SERVER" -u 00000000-0000-0000-0000-000000000000 --password-stdin
+
+  - path: /usr/local/bin/sandbox-block-metadata
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # Nothing running in a container on a Docker bridge may reach the machine's identity service.
+      set -eu
+      iptables -C DOCKER-USER -d 169.254.169.254 -j DROP 2>/dev/null || iptables -I DOCKER-USER 1 -d 169.254.169.254 -j DROP
+
+  - path: /etc/systemd/system/sandbox-metadata-block.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Block the Azure metadata address from Docker bridges
+      After=docker.service
+      Requires=docker.service
+      PartOf=docker.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/bin/sandbox-block-metadata
+
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /etc/systemd/system/sandbox-worker.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Sandbox worker
+      After=docker.service sandbox-metadata-block.service network-online.target
+      Requires=docker.service sandbox-metadata-block.service
+      Wants=network-online.target
+
+      [Service]
+      EnvironmentFile=/etc/sandbox-worker/images.env
+      ExecStartPre=/usr/local/bin/sandbox-registry-login
+      ExecStartPre=/usr/bin/docker pull $WORKER_IMAGE
+      ExecStartPre=/usr/bin/docker pull $HARNESS_IMAGE
+      ExecStartPre=-/usr/bin/docker rm -f sandbox-worker
+      ExecStart=/usr/bin/docker run --rm --name sandbox-worker --network host --user 0 \
+        -v /var/run/docker.sock:/var/run/docker.sock \
+        -e SANDBOX_STORAGE_ACCOUNT_URL=${storage_account_url} \
+        -e AZURE_CLIENT_ID=${client_id} \
+        -e SANDBOX_HARNESS_IMAGE=$HARNESS_IMAGE \
+        -e SANDBOX_RESULTS_NETWORK=none \
+        -e SANDBOX_RECEIVER_PORT=${receiver_port} \
+        $WORKER_IMAGE
+      ExecStop=/usr/bin/docker stop sandbox-worker
+      Restart=always
+      RestartSec=10
+
+      [Install]
+      WantedBy=multi-user.target
+
+runcmd:
+  - systemctl daemon-reload
+  - systemctl enable --now docker
+  - systemctl enable --now sandbox-metadata-block.service
+  - systemctl enable --now sandbox-worker.service
