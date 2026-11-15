@@ -786,6 +786,37 @@ describe('PredeploymentDiagnosesPage', () => {
     );
   });
 
+  it('shows every field problem from the backend, not the generic detail, after a 422 response', () => {
+    createDiagnosis.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            statusText: 'Unprocessable Entity',
+            error: {
+              title: 'Unprocessable Content',
+              status: 422,
+              detail: 'The request is invalid.',
+              errors: [
+                { path: 'request_payload.sandbox.port', message: 'port must be between 1 and 65535' },
+                { path: 'request_payload.sandbox.requests[0].path', message: 'path must start with /' },
+              ],
+            },
+          }),
+      ),
+    );
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Review the system.');
+
+    submitDiagnosis(fixture);
+
+    const alertText = fixture.nativeElement.querySelector('[role="alert"]')?.textContent;
+    expect(alertText).toContain('port must be between 1 and 65535');
+    expect(alertText).toContain('path must start with /');
+    expect(alertText).not.toContain('The request is invalid.');
+  });
+
   function showCompletedDashboard(): void {
     listDiagnoses.mockReturnValue(
       of(

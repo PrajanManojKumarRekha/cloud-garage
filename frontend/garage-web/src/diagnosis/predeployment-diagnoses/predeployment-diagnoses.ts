@@ -683,6 +683,15 @@ function shouldPoll(diagnosis: DiagnosisDetail): boolean {
 
 function diagnosisErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof HttpErrorResponse && isRecord(error.error)) {
+    const fieldErrors = error.error['errors'];
+    if (Array.isArray(fieldErrors)) {
+      const messages = fieldErrors
+        .filter(isRecord)
+        .map((fieldError) => fieldError['message'])
+        .filter((message): message is string => typeof message === 'string' && message.trim().length > 0);
+      if (messages.length > 0) return messages.join(' ');
+    }
+
     const detail = error.error['detail'];
     if (typeof detail === 'string' && detail.trim()) return detail;
     const title = error.error['title'];
