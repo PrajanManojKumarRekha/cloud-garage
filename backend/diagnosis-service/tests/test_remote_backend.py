@@ -174,6 +174,83 @@ async def test_timeout_raises_backend_unavailable(op):
         await calls[op]()
 
 
+CHEAP_CALLS = {"finished": lambda b: b.finished("ref"), "stop": lambda b: b.stop("ref"),
+               "remove_image": lambda b: b.remove_image("img:1")}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("op", sorted(CHEAP_CALLS))
+async def test_cheap_commands_are_sent_three_times_before_giving_up(op):
+    memory = silent_transport()
+
+    with pytest.raises(BackendUnavailable, match="did not answer"):
+        await CHEAP_CALLS[op](RemoteBackend(memory))
+
+    assert [c.op for c in memory.commands] == [op] * 3
+    assert len({c.id for c in memory.commands}) == 3  # each try is a new command with its own reply
+
+
+@pytest.mark.asyncio
+async def test_build_and_start_are_sent_only_once(tmp_path):
+    memory = silent_transport()
+    backend = RemoteBackend(memory)
+
+    with pytest.raises(BackendUnavailable):
+        await backend.build(context_folder(tmp_path / "ctx"), "Dockerfile", "img:1")
+    with pytest.raises(BackendUnavailable):
+        await backend.start(execution_spec())
+
+    assert [c.op for c in memory.commands] == ["build", "start"]
+
+
+@pytest.mark.asyncio
+async def test_a_cheap_command_succeeds_on_a_later_try(monkeypatch):
+    monkeypatch.setitem(WAITS, "finished", 0.02)
+    memory = transport()
+    sent = []
+
+    async def worker():  # ignores the first command, answers the second
+        while True:
+            command = await memory.receive()
+            if command is None:
+                await asyncio.sleep(0.001)
+                continue
+            sent.append(command)
+            if len(sent) == 2:
+                await memory.put_reply(Reply(id=command.id, ok=True, value=True))
+
+    task = asyncio.create_task(worker())
+    try:
+        assert await RemoteBackend(memory).finished("ref") is True
+    finally:
+        task.cancel()
+    assert len(sent) == 2
+
+
+@pytest.mark.asyncio
+async def test_an_error_reply_is_not_retried():
+    memory = transport()
+    reply = lambda c: Reply(id=c.id, ok=False, error="BackendUnavailable", message="the Docker engine is down")
+
+    with pytest.raises(BackendUnavailable, match="Docker engine is down"):
+        _, worker = await call_with_worker(memory, reply, RemoteBackend(memory).stop("ref"))
+
+    assert not memory.commands  # nothing was sent a second time
+
+
+@pytest.mark.asyncio
+async def test_each_try_expires_after_its_own_wait():
+    memory = silent_transport()
+    ticks = iter(NOW + timedelta(seconds=120 * n) for n in range(10))  # each try starts 120 s later
+    backend = RemoteBackend(memory, clock=lambda: next(ticks))
+
+    with pytest.raises(BackendUnavailable):
+        await backend.stop("ref")
+
+    assert [c.expires_at for c in memory.commands] == [
+        NOW + timedelta(seconds=120 * n + WAITS["stop"]) for n in range(3)]
+
+
 @pytest.mark.asyncio
 async def test_start_returns_the_worker_ref_and_sends_the_full_spec():
     memory = transport()

@@ -12,6 +12,7 @@ storing a report happens in one place for both backends.
 
 import asyncio
 import io
+import logging
 import os
 import tarfile
 import uuid
@@ -31,9 +32,14 @@ from app.spec.locking import utc_now
 # Seconds to wait for each reply: a build may download base images; a start pulls dependencies and runs the seed
 # and test commands (up to 600 s each).
 WAITS = {"build": 900, "start": 1500, "finished": 120, "stop": 120, "remove_image": 120}
+# Calls that are cheap and safe to repeat are sent again, as a new command, when no reply comes: a worker that
+# was only busy or briefly unreachable then does not cost a finished measurement. build and start are sent once:
+# a slow build would be built twice, and a slow start could start a second sandbox; the job's own retry covers them.
+TRIES = {"finished": 3, "stop": 3, "remove_image": 3}
 MAX_CONTEXT_BYTES = ArchiveLimits().max_extracted_bytes
 CONTEXT_FOLDER = "context"
 RELAY_TIMEOUT_SECONDS = 30.0
+logger = logging.getLogger(__name__)
 
 Relay = Callable[[str, bytes, str], Awaitable[int]]
 
@@ -81,13 +87,18 @@ class RemoteBackend:
 
     async def _call(self, op: str, args: dict) -> object:
         wait = WAITS[op]
-        command = Command(id=uuid.uuid4().hex, op=op, args=args, expires_at=self.clock() + timedelta(seconds=wait))
-        await self.transport.send(command)
-        reply = await self.transport.wait_reply(command.id, wait)
-        if reply is None:
-            raise BackendUnavailable(f"the sandbox worker did not answer {op} within {wait} s")
-        reply.raise_for_error()
-        return reply.value
+        tries = TRIES.get(op, 1)
+        for attempt in range(1, tries + 1):
+            command = Command(id=uuid.uuid4().hex, op=op, args=args,
+                              expires_at=self.clock() + timedelta(seconds=wait))
+            await self.transport.send(command)
+            reply = await self.transport.wait_reply(command.id, wait)
+            if reply is not None:
+                reply.raise_for_error()  # an error the worker reported is final: asking again would repeat it
+                return reply.value
+            logger.warning("No answer to %s within %s s (try %d of %d)", op, wait, attempt, tries)
+        raise BackendUnavailable(f"the sandbox worker did not answer {op} within {wait} s"
+                                 + (f" after {tries} tries" if tries > 1 else ""))
 
     async def build(self, context_dir: Path, dockerfile: str, image: str) -> None:
         data = await asyncio.to_thread(_pack, context_dir)
