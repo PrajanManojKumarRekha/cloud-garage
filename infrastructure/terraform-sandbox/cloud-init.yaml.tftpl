@@ -76,7 +76,7 @@ write_files:
         -v /var/run/docker.sock:/var/run/docker.sock \
         -e SANDBOX_STORAGE_ACCOUNT_URL=${storage_account_url} \
         -e AZURE_CLIENT_ID=${client_id} \
-        -e SANDBOX_HARNESS_IMAGE=$HARNESS_IMAGE \
+        -e SANDBOX_HARNESS_IMAGE=$${HARNESS_IMAGE} \
         -e SANDBOX_RESULTS_NETWORK=none \
         -e SANDBOX_RECEIVER_PORT=${receiver_port} \
         $WORKER_IMAGE
