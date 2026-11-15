@@ -1,8 +1,7 @@
 /**
- * Adapters for external repository hosts (GitHub and Bitbucket), grouped by job: {@code config},
- * {@code providers}, {@code credentials}, {@code files} and {@code models}.
- *
- * <p>Empty in the skeleton. The provider clients and token storage move here from Project Service
- * in SCRUM-138.
+ * Adapters for external repository hosts (GitHub and Bitbucket), grouped by job: {@code config}
+ * (OAuth settings and the shared HTTP client), {@code providers} (one adapter per host and their
+ * lookup), {@code credentials} (token storage and refresh) and {@code models}. File reads move here
+ * under {@code files} in SCRUM-140.
  */
 package com.garage.repositoryintegrationservice.integrations;

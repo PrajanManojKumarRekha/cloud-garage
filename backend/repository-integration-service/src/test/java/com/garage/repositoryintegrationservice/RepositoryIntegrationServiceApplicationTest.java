@@ -1,9 +1,14 @@
 package com.garage.repositoryintegrationservice;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.garage.repositoryintegrationservice.integrations.config.OAuthProviderProperties;
+import com.garage.repositoryintegrationservice.integrations.credentials.CredentialStore;
+import com.garage.repositoryintegrationservice.integrations.credentials.InMemoryCredentialStore;
+import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviders;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,8 +31,32 @@ class RepositoryIntegrationServiceApplicationTest {
 
   @Autowired private MockMvc mvc;
 
+  @Autowired private CredentialStore credentialStore;
+
+  @Autowired private OAuthProviderProperties oauthProperties;
+
+  @Autowired private RepositoryProviders providers;
+
   @Test
   void contextLoads() {}
+
+  @Test
+  void testsUseTheInMemoryCredentialStoreFromTheSharedTestConfig() {
+    assertThat(credentialStore).isInstanceOf(InMemoryCredentialStore.class);
+  }
+
+  @Test
+  void bindsOAuthSettingsForBothProviders() {
+    assertThat(oauthProperties.integrations()).containsOnlyKeys("github", "bitbucket");
+    assertThat(oauthProperties.integrations().get("github").scopes()).isEqualTo("repo");
+    assertThat(oauthProperties.integrations().get("bitbucket").scopes()).isEqualTo("repository");
+  }
+
+  @Test
+  void registersGitHubAndBitbucketProviders() {
+    assertThat(providers.get("github").name()).isEqualTo("github");
+    assertThat(providers.get("bitbucket").name()).isEqualTo("bitbucket");
+  }
 
   @Test
   void livenessProbeReportsUp() throws Exception {
