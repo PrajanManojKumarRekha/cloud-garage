@@ -327,7 +327,10 @@ def test_an_unexpected_project_shape_is_422_and_nothing_is_locked(
     response = _confirm(client, project_id, diagnosis_id, owner_id)
 
     assert response.status_code == 422
-    assert "unexpected form" in response.json()["detail"]
+    body = response.json()
+    assert "unexpected form" in body["detail"]
+    assert body["title"] == "Unprocessable Content"
+    assert body["status"] == 422
     runner.confirm_spec.assert_not_called()
 
 
