@@ -283,6 +283,19 @@ class DockerBackend:
                 except NotFound:
                     pass
 
+    async def stop_all(self) -> None:
+        """Remove every sandbox's containers and network, for example ones left by a worker that crashed."""
+        await asyncio.to_thread(self._stop_all)
+
+    def _stop_all(self) -> None:
+        client = self._docker()
+        containers = client.containers.list(all=True, filters={"label": LABEL})
+        networks = client.networks.list(filters={"label": LABEL})
+        refs = {container.labels.get(LABEL) for container in containers}
+        refs |= {network.attrs.get("Labels", {}).get(LABEL) for network in networks}
+        for ref in sorted(ref for ref in refs if ref):
+            self._stop(ref)
+
     def _stop_quietly(self, ref: str) -> None:
         try:
             self._stop(ref)
