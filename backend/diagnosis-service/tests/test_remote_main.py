@@ -67,3 +67,19 @@ def test_starting_the_worker_quiets_the_azure_sdk_request_log(monkeypatch):
     entrypoint.main()
 
     assert azure.level == logging.WARNING
+
+
+def test_the_results_network_can_be_turned_off_for_a_worker_on_the_host_network():
+    # On the sandbox machine the worker runs on the host's own network, so the harnesses (on Docker's default
+    # bridge) reach its receiver at the host gateway instead of by a container name on a shared network.
+    settings = WorkerSettings.from_env({**ACCOUNT, "SANDBOX_RESULTS_NETWORK": " None "})
+
+    assert settings.results_network is None
+    assert settings.receiver_url == "http://host.docker.internal:8090"
+
+
+def test_an_explicit_receiver_url_wins_when_the_results_network_is_off():
+    settings = WorkerSettings.from_env({**ACCOUNT, "SANDBOX_RESULTS_NETWORK": "none",
+                                        "SANDBOX_RECEIVER_PORT": "9000", "SANDBOX_RECEIVER_URL": "http://gw:9000/"})
+
+    assert (settings.results_network, settings.receiver_url) == (None, "http://gw:9000")

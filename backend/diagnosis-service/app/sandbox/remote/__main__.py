@@ -7,10 +7,13 @@ SANDBOX_STORAGE_ACCOUNT_URL         https://<account>.blob.core.windows.net, sig
 SANDBOX_STORAGE_CONNECTION_STRING   Azurite and local use only (set exactly one of the two)
 SANDBOX_HARNESS_IMAGE               the harness image (default garage/sandbox-harness:dev)
 SANDBOX_RESULTS_NETWORK             the Docker network the harnesses and this worker share (default
-                                    garage-sandbox-results; created when missing)
+                                    garage-sandbox-results; created when missing), or none when the worker runs on
+                                    the host's own network: the harnesses then use Docker's default bridge and reach
+                                    the receiver at host.docker.internal
 SANDBOX_RECEIVER_PORT               where the receiver listens (default 8090)
 SANDBOX_RECEIVER_URL                the receiver as a harness reaches it (default http://sandbox-worker:<port>, so the
-                                    worker runs as a container named sandbox-worker on the results network)
+                                    worker runs as a container named sandbox-worker on the results network, or
+                                    http://host.docker.internal:<port> when the results network is none)
 SANDBOX_MAX_REPORT_BYTES            the largest report a harness may send (default 128 KiB)
 SANDBOX_PIN_CPUS                    auto (default) or off, as DIAGNOSIS_SANDBOX_PIN_CPUS
 """
@@ -49,7 +52,7 @@ class WorkerSettings:
     account_url: str | None
     connection_string: str | None
     harness_image: str
-    results_network: str
+    results_network: str | None
     receiver_port: int
     receiver_url: str
     max_report_bytes: int
@@ -62,15 +65,18 @@ class WorkerSettings:
         if (account_url is None) == (connection_string is None):
             raise ValueError("set exactly one of SANDBOX_STORAGE_ACCOUNT_URL and SANDBOX_STORAGE_CONNECTION_STRING")
         port = _integer(env, "SANDBOX_RECEIVER_PORT", 8090, 1, 65535)
+        network = _setting(env, "SANDBOX_RESULTS_NETWORK") or "garage-sandbox-results"
+        network = None if network.lower() == "none" else network
+        host = "sandbox-worker" if network else "host.docker.internal"
         pin = (_setting(env, "SANDBOX_PIN_CPUS") or "auto").lower()
         if pin not in ("auto", "off"):
             raise ValueError("SANDBOX_PIN_CPUS must be auto or off")
         return cls(
             account_url=account_url, connection_string=connection_string,
             harness_image=_setting(env, "SANDBOX_HARNESS_IMAGE") or "garage/sandbox-harness:dev",
-            results_network=_setting(env, "SANDBOX_RESULTS_NETWORK") or "garage-sandbox-results",
+            results_network=network,
             receiver_port=port,
-            receiver_url=(_setting(env, "SANDBOX_RECEIVER_URL") or f"http://sandbox-worker:{port}").rstrip("/"),
+            receiver_url=(_setting(env, "SANDBOX_RECEIVER_URL") or f"http://{host}:{port}").rstrip("/"),
             max_report_bytes=_integer(env, "SANDBOX_MAX_REPORT_BYTES", MAX_BODY_BYTES, 1024, 1024**3),
             pin_cpus=pin)
 
@@ -91,7 +97,8 @@ async def serve(settings: WorkerSettings) -> None:  # pragma: no cover - covered
         transport = AzureStorageTransport.from_account_url(settings.account_url)
     else:
         transport = AzureStorageTransport.from_connection_string(settings.connection_string)
-    await asyncio.to_thread(_ensure_network, settings.results_network)
+    if settings.results_network:
+        await asyncio.to_thread(_ensure_network, settings.results_network)
     backend = DockerBackend(settings.harness_image, settings.results_network,
                             cpu_sets=AUTO if settings.pin_cpus == "auto" else None)
     worker = SandboxWorker(transport, backend, settings.receiver_url)
