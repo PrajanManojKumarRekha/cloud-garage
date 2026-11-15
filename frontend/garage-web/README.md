@@ -106,6 +106,39 @@ The current create-project store uses Angular signals so the initial structure
 does not depend on a state library. If NgRx is adopted, keep its actions,
 reducers, effects, and selectors inside the owning domain's `store/` folder.
 
+## Styling and theme
+
+Shared design tokens are defined as CSS custom properties in
+`src/app/theme/_tokens.scss`. They cover the dark/lavender color palette,
+Inter UI typography (`--font-size-*`, `--font-weight-*`, and `--line-height-*`),
+spacing (`--space-*`), radii (`--radius-*`), and button dimensions. Global
+defaults, focus and selection colors, and accessibility helpers are in
+`src/styles.scss`.
+
+Opt-in button styles are in `src/app/theme/_buttons.scss`. Add `.btn` with one
+visual variant; size modifiers are optional:
+
+```html
+<a class="btn btn--primary" routerLink="/projects/new">Create project</a>
+<button class="btn btn--secondary" type="button">Cancel</button>
+<button class="btn btn--primary btn--sm" type="button">Add item</button>
+<button class="btn btn--secondary btn--lg" type="button">Continue</button>
+```
+
+Use anchors for navigation and buttons for actions. Native disabled buttons use
+`:disabled`; `.btn[aria-disabled='true']` supplies disabled styling for links,
+but `aria-disabled` alone does not prevent link activation. Keep disabled
+behavior and accessible semantics explicit.
+
+Angular component styles should use the shared custom properties for typography,
+colors, spacing, and radii rather than repeating theme values. Keep selectors
+and layout rules scoped to the component. Page-specific styles are appropriate
+for unique composition or brand treatment (such as the landing hero); use them
+for local variations rather than changing global defaults or duplicating shared
+tokens. Preserve responsive layouts with component-level responsive rules and
+fluid values where needed. Keep keyboard focus visible, respect disabled and
+loading states, and avoid removing reduced-motion support.
+
 ## Auth0 configuration
 
 The app signs users in with an in-app form through `auth0-js` (`src/core/auth/auth-service.ts`),
