@@ -6,6 +6,7 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.config import Settings
@@ -19,6 +20,17 @@ from app.api.routes import router as diagnoses_router
 from app.api.internal import router as internal_router
 
 logger = logging.getLogger(__name__)
+
+
+def _validation_path(loc: tuple) -> str:
+    """FastAPI's error location, e.g. ("body", "runs", 0, "metrics"), as one dotted path string."""
+    parts: list[str] = []
+    for part in loc:
+        if isinstance(part, int):
+            parts[-1] = f"{parts[-1]}[{part}]"
+        else:
+            parts.append(str(part))
+    return ".".join(parts)
 
 
 async def _resume_jobs(application: FastAPI) -> None:
@@ -79,29 +91,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             media_type="application/problem+json"
         )
 
+    @application.exception_handler(RequestValidationError)
+    async def handle_request_validation_error(request, exc):
+        """422 Unprocessable Content for request validation errors, each bad field listed under `errors`."""
+        errors = [
+            {"path": _validation_path(error["loc"]), "message": error["msg"].removeprefix("Value error, ")}
+            for error in exc.errors()
+        ]
+        problem = problems.unprocessable("The request is invalid.")
+        return JSONResponse(
+            status_code=422,
+            content={**problem.to_dict(), "errors": errors},
+            media_type="application/problem+json"
+        )
+
     @application.exception_handler(HTTPException)
     async def handle_http_exception(request, exc):
-        """Pass through FastAPI HTTP exceptions."""
-        if hasattr(exc, "detail") and isinstance(exc.detail, dict):
-            # Structured details (e.g. the scoring endpoint) keep FastAPI's {"detail": {...}} shape
-            # until all error responses are standardized together.
-            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        """RFC 9457 problem details for every HTTPException; a structured {"message", "problems"}
+        detail (e.g. the scoring endpoint) keeps its field-level problems under `errors`."""
+        detail = exc.detail
+        if isinstance(detail, dict):
+            problem = problems.from_status(exc.status_code, detail.get("message", ""))
+            content = problem.to_dict()
+            if "problems" in detail:
+                content["errors"] = detail["problems"]
         else:
-            # Format simple HTTPException messages as problem detail
-            if exc.status_code == 404:
-                problem = problems.not_found(str(exc.detail))
-            elif exc.status_code == 409:
-                problem = problems.conflict(str(exc.detail))
-            elif exc.status_code == 503:
-                problem = problems.service_unavailable(str(exc.detail))
-            else:
-                problem = problems.internal_error(str(exc.detail))
+            problem = problems.from_status(exc.status_code, str(detail))
+            content = problem.to_dict()
 
-            return JSONResponse(
-                status_code=exc.status_code,
-                content=problem.to_dict(),
-                media_type="application/problem+json"
-            )
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=content,
+            media_type="application/problem+json"
+        )
 
     @application.exception_handler(Exception)
     async def handle_unexpected_error(request, exc):

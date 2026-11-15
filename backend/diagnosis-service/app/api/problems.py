@@ -1,7 +1,8 @@
 """RFC 9457 Problem Details for HTTP API error responses."""
 
 from dataclasses import dataclass
-from typing import Optional
+from http import HTTPStatus
+from typing import Optional, Callable
 
 
 @dataclass
@@ -95,5 +96,29 @@ def internal_error(detail: str = "An unexpected error occurred") -> ProblemDetai
         type="https://garage-api.example.com/errors/internal-error",
         title="Internal Server Error",
         status=500,
+        detail=detail,
+    )
+
+
+_BUILDERS: dict[int, Callable[[str], ProblemDetail]] = {
+    400: bad_request,
+    401: unauthorized,
+    404: not_found,
+    409: conflict,
+    422: unprocessable,
+    503: service_unavailable,
+}
+
+
+def from_status(status: int, detail: str) -> ProblemDetail:
+    """The ProblemDetail for any HTTP status code: a specific builder's shape when one exists above,
+    otherwise a generic one titled from the status code itself (e.g. 429 -> "Too Many Requests")."""
+    builder = _BUILDERS.get(status)
+    if builder is not None:
+        return builder(detail)
+    return ProblemDetail(
+        type=f"https://garage-api.example.com/errors/http-{status}",
+        title=HTTPStatus(status).phrase,
+        status=status,
         detail=detail,
     )

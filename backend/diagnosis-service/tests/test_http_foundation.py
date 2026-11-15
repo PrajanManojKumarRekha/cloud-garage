@@ -3,7 +3,7 @@
 import pytest
 import httpx
 from unittest.mock import patch, AsyncMock, MagicMock
-from fastapi import HTTPException
+from fastapi import HTTPException, Query
 from fastapi.testclient import TestClient
 
 from app.api.identity import current_owner
@@ -221,8 +221,8 @@ def test_health_endpoint(client):
     assert response.json() == {"status": "UP"}
 
 
-# Structured error details keep FastAPI's default {"detail": {...}} shape
-def test_dict_error_detail_keeps_the_detail_wrapper(app):
+# Structured error details become a problem body, their field-level problems kept under `errors`
+def test_dict_error_detail_becomes_a_problem_body_with_errors(app):
     @app.get("/_test/structured-error")
     def structured_error():
         raise HTTPException(422, {"message": "bad input", "problems": [{"path": "a", "message": "b"}]})
@@ -230,7 +230,11 @@ def test_dict_error_detail_keeps_the_detail_wrapper(app):
     response = TestClient(app).get("/_test/structured-error")
 
     assert response.status_code == 422
-    assert response.json() == {"detail": {"message": "bad input", "problems": [{"path": "a", "message": "b"}]}}
+    assert response.headers["content-type"].startswith("application/problem+json")
+    body = response.json()
+    assert body["title"] == "Unprocessable Content"
+    assert body["detail"] == "bad input"
+    assert body["errors"] == [{"path": "a", "message": "b"}]
 
 
 def test_string_error_detail_still_uses_the_problem_body(app):
@@ -244,6 +248,34 @@ def test_string_error_detail_still_uses_the_problem_body(app):
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["detail"] == "already running"
     assert response.json()["title"] == "Conflict"
+
+
+def test_a_status_without_a_specific_title_still_gets_the_right_one(app):
+    """Previously fell through to a mislabeled 500 body; any status now gets its own real title."""
+    @app.get("/_test/rate-limited")
+    def rate_limited():
+        raise HTTPException(429, "slow down")
+
+    response = TestClient(app).get("/_test/rate-limited")
+
+    assert response.status_code == 429
+    body = response.json()
+    assert body["status"] == 429
+    assert body["title"] == "Too Many Requests"
+    assert body["detail"] == "slow down"
+
+
+def test_a_request_validation_error_lists_the_bad_field(app):
+    @app.get("/_test/validated")
+    def validated(count: int = Query(..., ge=1)):
+        return {"count": count}
+
+    response = TestClient(app).get("/_test/validated", params={"count": 0})
+
+    assert response.status_code == 422
+    body = response.json()
+    assert body["title"] == "Unprocessable Content"
+    assert body["errors"] == [{"path": "query.count", "message": "Input should be greater than or equal to 1"}]
 
 
 # Project context lookup shares the project lookup's rules

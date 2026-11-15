@@ -179,7 +179,7 @@ def test_any_other_sort_is_422_and_names_the_parameter(client, wired, helper, ow
     response = _list(client, project_id, owner_id, sort=sort)
 
     assert response.status_code == 422
-    assert "sort" in str(response.json()["detail"])
+    assert "sort" in str(response.json()["errors"])
     helper.assert_not_called()
 
 

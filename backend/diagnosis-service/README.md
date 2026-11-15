@@ -288,6 +288,19 @@ All errors follow RFC 9457 Problem Details format with content-type `application
 }
 ```
 
+**Example 422 (request or field validation):** an `errors` list, each entry a `{"path", "message"}`
+naming the field that failed. Covers both request-body/query validation and structured validation
+errors raised by a route (e.g. a bad `request_payload.sandbox`).
+```json
+{
+  "type": "https://garage-api.example.com/errors/unprocessable-content",
+  "title": "Unprocessable Content",
+  "status": 422,
+  "detail": "The request is invalid.",
+  "errors": [{"path": "query.page", "message": "Input should be greater than or equal to 0"}]
+}
+```
+
 **Error responses never expose:**
 - Stack traces
 - Database URLs or connection strings

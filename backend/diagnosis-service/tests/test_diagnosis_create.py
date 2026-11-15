@@ -149,7 +149,7 @@ def test_bad_goal_returns_422_and_creates_nothing(client, wired, db, runner, own
     response = _post(client, project_id, payload, owner_id)
 
     assert response.status_code == 422
-    assert "goal" in str(response.json()["detail"])
+    assert "goal" in str(response.json()["errors"])
     db.add.assert_not_called()
     runner.enqueue.assert_not_called()
 
@@ -214,6 +214,6 @@ def test_an_unusable_sandbox_target_returns_422_and_creates_nothing(client, wire
     response = _post(client, project_id, {"goal": "Make my API faster", "sandbox": sandbox}, owner_id)
 
     assert response.status_code == 422
-    assert f"request_payload.{field}" in str(response.json()["detail"])
+    assert f"request_payload.{field}" in str(response.json()["errors"])
     db.add.assert_not_called()
     runner.enqueue.assert_not_called()
