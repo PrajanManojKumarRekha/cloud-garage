@@ -129,6 +129,8 @@ class RemoteBackend:
                 if status >= 500:
                     await self.transport.put_results(execution_id, body, token)
                     raise BackendUnavailable(f"the results endpoint answered {status}")
+                if status >= 300:  # the endpoint refused the report (a bad token, a closed execution, invalid runs)
+                    logger.warning("The results endpoint answered %d for execution %s", status, execution_id)
                 return True
         return bool(await self._call("finished", {"ref": ref}))
 

@@ -287,6 +287,82 @@ async def test_bad_arguments_become_backend_unavailable(tmp_path):
     assert backend.calls == []
 
 
+# --- delivery: a command is completed only after its reply is stored ---------------------------
+
+@pytest.mark.asyncio
+async def test_a_command_is_completed_after_its_reply_is_stored(tmp_path):
+    memory, backend = MemoryTransport(), FakeBackend()
+    sent = command("stop", {"ref": "garage-1"})
+    await memory.send(sent)
+    order = []
+    put_reply, complete = memory.put_reply, memory.complete
+
+    async def traced_put_reply(reply):
+        order.append("reply")
+        await put_reply(reply)
+
+    async def traced_complete(command_id):
+        order.append("complete")
+        await complete(command_id)
+
+    memory.put_reply, memory.complete = traced_put_reply, traced_complete
+
+    await worker(memory, backend, tmp_path).run_once()
+
+    assert order == ["reply", "complete"]
+    assert memory.inflight == {}
+
+
+@pytest.mark.asyncio
+async def test_an_expired_command_is_completed_too(tmp_path):
+    memory = MemoryTransport()
+    await memory.send(command("stop", {"ref": "garage-1"}, expires_in=-1))
+
+    await worker(memory, FakeBackend(), tmp_path).run_once()
+
+    assert memory.inflight == {}
+
+
+@pytest.mark.asyncio
+async def test_a_command_whose_reply_could_not_be_stored_comes_back(tmp_path):
+    memory, backend = MemoryTransport(), FakeBackend()
+    sent = command("stop", {"ref": "garage-1"})
+    await memory.send(sent)
+
+    async def storage_down(reply):
+        raise ConnectionError("storage unreachable")
+
+    memory.put_reply = storage_down
+    with pytest.raises(ConnectionError):
+        await worker(memory, backend, tmp_path).run_once()
+    assert memory.inflight == {sent.id: sent}  # not completed
+
+    memory.redeliver()
+    assert await memory.receive() == sent
+
+
+@pytest.mark.asyncio
+async def test_a_slow_command_keeps_renewing_its_claim_until_it_is_done(tmp_path):
+    memory = MemoryTransport()
+    release = asyncio.Event()
+
+    class Slow(FakeBackend):
+        async def stop(self, ref: str) -> None:
+            await release.wait()
+
+    sent = command("stop", {"ref": "garage-1"})
+    await memory.send(sent)
+    running = asyncio.create_task(worker(memory, Slow(), tmp_path, renew_seconds=0.01).run_once())
+    await asyncio.sleep(0.1)
+    renewed_while_running = len(memory.renewed)
+    release.set()
+    await running
+    await asyncio.sleep(0.05)
+
+    assert renewed_while_running >= 2 and set(memory.renewed) == {sent.id}
+    assert len(memory.renewed) <= renewed_while_running + 1  # it stops renewing once the command is done
+
+
 # --- run_forever ---------------------------------------------------------------------------------
 
 class Stop(Exception):
@@ -398,7 +474,7 @@ async def chunks(data: bytes):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("streamed", [False, True])
-async def test_receiver_refuses_a_body_over_1_mb(streamed):
+async def test_receiver_refuses_a_body_over_the_limit(streamed):
     memory = MemoryTransport()
     body = b"x" * (MAX_BODY_BYTES + 1)
     async with client(memory) as http:
@@ -406,13 +482,26 @@ async def test_receiver_refuses_a_body_over_1_mb(streamed):
                                    content=chunks(body) if streamed else body,
                                    headers={"Authorization": "Bearer tok"})
 
-    assert MAX_BODY_BYTES == 1024 * 1024
+    assert MAX_BODY_BYTES == 128 * 1024  # about 10 times the largest report the contract allows
     assert response.status_code == 413
     assert memory.results == {}
 
 
 @pytest.mark.asyncio
-async def test_receiver_accepts_a_body_of_exactly_1_mb():
+async def test_the_receivers_size_limit_can_be_set():
+    memory = MemoryTransport()
+    app = create_app(memory, max_body_bytes=100)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=RECEIVER) as http:
+        too_big = await http.post(f"/internal/v1/sandbox-executions/{uuid4()}/results", content=b"x" * 101,
+                                  headers={"Authorization": "Bearer tok"})
+        fits = await http.post(f"/internal/v1/sandbox-executions/{uuid4()}/results", content=b"x" * 100,
+                               headers={"Authorization": "Bearer tok"})
+
+    assert (too_big.status_code, fits.status_code) == (413, 202)
+
+
+@pytest.mark.asyncio
+async def test_receiver_accepts_a_body_of_exactly_the_limit():
     memory = MemoryTransport()
     async with client(memory) as http:
         response = await http.post(f"/internal/v1/sandbox-executions/{uuid4()}/results",

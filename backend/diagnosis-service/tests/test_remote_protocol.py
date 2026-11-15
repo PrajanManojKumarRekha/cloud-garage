@@ -139,3 +139,23 @@ async def test_memory_transport_contexts_are_taken_and_deleted():
     await transport.delete_context("k1")
     with pytest.raises(KeyError):
         await transport.take_context("k1")
+
+
+@pytest.mark.asyncio
+async def test_memory_transport_keeps_a_received_command_until_it_is_completed():
+    transport = MemoryTransport()
+    command = Command(id="c1", op="stop", args={"ref": "r"}, expires_at=datetime(2026, 11, 14, tzinfo=timezone.utc))
+    await transport.send(command)
+
+    assert await transport.receive() == command
+    assert await transport.receive() is None  # in flight: not handed out again while it is being handled
+    assert transport.inflight == {"c1": command}
+
+    transport.redeliver()  # its time to finish ran out (the worker died): it is handed out again
+    assert await transport.receive() == command
+
+    await transport.renew("c1")
+    await transport.complete("c1")
+    assert transport.inflight == {} and transport.renewed == ["c1"]
+    transport.redeliver()
+    assert await transport.receive() is None  # a completed command never comes back

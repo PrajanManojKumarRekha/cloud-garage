@@ -4,7 +4,9 @@ Commands are handled one at a time, in the order they arrive, which keeps one va
 command whose time has passed is dropped without a reply (the diagnosis side stopped waiting for it, so running it
 now, for example after the machine restarts, would only do work nobody reads). A build's folder arrives as a
 .tar.gz with one top folder; it is unpacked with the same checks as a repository archive and deleted afterwards.
-A started harness reports to this worker's receiver instead of the diagnosis service, which it cannot reach.
+A command is completed (removed for good) only after its reply is stored, and its claim is renewed while it is
+handled, so a worker that dies mid-command gets it again when it comes back. A started harness reports to this
+worker's receiver instead of the diagnosis service, which it cannot reach.
 """
 
 import asyncio
@@ -27,6 +29,7 @@ from app.spec.locking import utc_now
 logger = logging.getLogger(__name__)
 
 IDLE_SECONDS = 1.0
+RENEW_SECONDS = 20.0  # well inside the transport's claim time
 UNEXPECTED = "the sandbox worker failed while handling the command"
 RESULTS_PATH = "/internal/v1/sandbox-executions/{execution_id}/results"
 # The diagnosis side refuses folders over MAX_CONTEXT_BYTES before packing; gzip rarely grows data, but tar adds a
@@ -38,13 +41,15 @@ _KNOWN = (BuildFailed, StartFailed, BackendUnavailable)
 class SandboxWorker:
     def __init__(self, transport: SandboxTransport, backend: SandboxBackend, receiver_url: str, *,
                  workdir: Path | None = None, clock: Callable[[], datetime] = utc_now,
-                 idle_sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
+                 idle_sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+                 renew_seconds: float = RENEW_SECONDS) -> None:
         self.transport = transport
         self.backend = backend
         self.receiver_url = receiver_url.rstrip("/")
         self.workdir = workdir
         self.clock = clock
         self.idle_sleep = idle_sleep
+        self.renew_seconds = renew_seconds
 
     async def run_forever(self) -> None:
         """Remove sandboxes left from an earlier run, then handle commands until cancelled."""
@@ -68,9 +73,23 @@ class SandboxWorker:
         if command.expires_at <= self.clock():
             logger.warning("Dropped the %s command %s: it expired at %s", command.op, command.id,
                            command.expires_at.isoformat())
-            return True
-        await self.transport.put_reply(await self._answer(command))
+        else:
+            keep_alive = asyncio.create_task(self._renew_while_handled(command.id))
+            try:
+                reply = await self._answer(command)
+            finally:
+                keep_alive.cancel()
+            await self.transport.put_reply(reply)
+        await self.transport.complete(command.id)
         return True
+
+    async def _renew_while_handled(self, command_id: str) -> None:
+        while True:
+            await asyncio.sleep(self.renew_seconds)
+            try:
+                await self.transport.renew(command_id)
+            except Exception:  # a missed renewal only risks a repeat; the command itself carries on
+                logger.warning("The claim on command %s could not be renewed", command_id)
 
     async def _answer(self, command: Command) -> Reply:
         try:
