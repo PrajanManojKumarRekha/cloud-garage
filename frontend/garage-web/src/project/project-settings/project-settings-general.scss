@@ -18,8 +18,8 @@ h1 {
 
 .settings-header p {
   color: var(--color-text-muted);
-  font-size: 0.88rem;
-  line-height: 1.5;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
   margin: 0.45rem 0 0;
 }
 
@@ -42,6 +42,8 @@ h2 {
 
 .panel-header p {
   color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
   margin: 0;
 }
 
@@ -82,7 +84,7 @@ h2 {
 
 .identity-help {
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-sm);
   margin: 0.3rem 0 0;
 }
 
