@@ -59,33 +59,7 @@ select:focus {
   padding: 1rem 1.5rem;
   border-top: 1px solid var(--form-border);
 }
-button,
-.cancel {
-  border: 1px solid var(--form-border);
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.875rem;
-  font: inherit;
-  font-weight: 400;
-  text-align: center;
-  text-decoration: none;
-}
-.cancel {
-  color: var(--color-text);
-  background: var(--color-surface);
-}
-.cancel:hover {
-  background: var(--color-background);
-}
-button {
-  background: #725393;
-  border-color: #8b6bac;
-  color: #ffffff;
-}
-button:hover:not(:disabled) {
-  background: #8060a0;
-}
-button:disabled {
-  opacity: 0.6;
+.form-actions .btn:disabled {
   cursor: wait;
 }
 @media (max-width: 640px) {

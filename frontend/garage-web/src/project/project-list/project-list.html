@@ -4,7 +4,7 @@
 />
 
 <div class="header-actions">
-  <a class="btn-primary" routerLink="/projects/new">+ Create New Project</a>
+  <a class="btn btn--primary" routerLink="/projects/new">+ Create New Project</a>
 </div>
 
 <section aria-label="Project list" [attr.aria-busy]="status() === 'loading'">
@@ -34,10 +34,10 @@
       <div class="empty-state">
         @if (page.page === 0) {
           <p>No projects registered yet.</p>
-          <a class="btn-primary" routerLink="/projects/new">Add Your First Project</a>
+          <a class="btn btn--primary" routerLink="/projects/new">Add Your First Project</a>
         } @else {
           <p>No projects on this page.</p>
-          <button class="btn-primary" type="button" (click)="loadPage(0)">
+          <button class="btn btn--secondary" type="button" (click)="loadPage(0)">
             Back to first page
           </button>
         }
@@ -70,7 +70,7 @@
         <nav class="pagination" aria-label="Project pages">
           <button
             type="button"
-            class="btn-primary"
+            class="btn btn--secondary"
             [disabled]="page.page === 0"
             (click)="loadPage(page.page - 1)"
           >
@@ -79,7 +79,7 @@
           <span>Page {{ page.page + 1 }} of {{ page.totalPages }}</span>
           <button
             type="button"
-            class="btn-primary"
+            class="btn btn--secondary"
             [disabled]="page.last"
             (click)="loadPage(page.page + 1)"
           >

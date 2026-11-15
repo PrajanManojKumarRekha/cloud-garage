@@ -99,9 +99,9 @@
 
   <div class="form-actions">
     @if (showCancel() && variant() !== 'settings') {
-      <a [routerLink]="cancelLink()" class="cancel">Cancel</a>
+      <a [routerLink]="cancelLink()" class="cancel btn btn--secondary">Cancel</a>
     }
-    <button type="submit" [disabled]="saveDisabled()">
+    <button class="btn btn--primary" type="submit" [disabled]="saveDisabled()">
       {{ submitting() ? submittingLabel() : submitLabel() }}
     </button>
   </div>
