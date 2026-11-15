@@ -37,3 +37,17 @@ management:
           include: livenessState
         readiness:
           include: readinessState,db
+
+garage:
+  integrations:
+    github:
+      client-id: ${GITHUB_OAUTH_CLIENT_ID:}
+      client-secret: ${GITHUB_OAUTH_CLIENT_SECRET:}
+      redirect-uri: ${GITHUB_OAUTH_REDIRECT_URI:http://localhost:4200/integrations/callback/github}
+      scopes: repo
+    bitbucket:
+      client-id: ${BITBUCKET_OAUTH_CLIENT_ID:}
+      client-secret: ${BITBUCKET_OAUTH_CLIENT_SECRET:}
+      # Not sent to Bitbucket: it uses the callback URL set on the OAuth consumer itself.
+      redirect-uri: ${BITBUCKET_OAUTH_REDIRECT_URI:http://localhost:4200/integrations/callback/bitbucket}
+      scopes: repository
