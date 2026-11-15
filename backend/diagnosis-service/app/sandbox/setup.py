@@ -6,7 +6,7 @@ DIAGNOSIS_SANDBOX_HARNESS_IMAGE     the harness image (default garage/sandbox-ha
 DIAGNOSIS_SANDBOX_RESULTS_URL       this service as the sandboxes reach it (default http://diagnosis-service:8080)
 DIAGNOSIS_SANDBOX_RESULTS_NETWORK   the Docker network this service is on; unset when it runs outside Docker
 DIAGNOSIS_SANDBOX_WORKDIR           where repositories are unpacked (default: the system's temporary folder)
-DIAGNOSIS_SANDBOX_PIN_CPUS          auto (default: dedicated cores when the engine has 6 or more) or off
+DIAGNOSIS_SANDBOX_PIN_CPUS          auto (default: dedicated cores when the engine has 6 or more, or exactly 4) or off
 For remote, exactly one of these (the worker has its own harness image, network and core pinning):
 DIAGNOSIS_SANDBOX_STORAGE_ACCOUNT_URL         https://<account>.blob.core.windows.net, as this app's Azure identity
 DIAGNOSIS_SANDBOX_STORAGE_CONNECTION_STRING   Azurite and local use only; real accounts have their keys switched off

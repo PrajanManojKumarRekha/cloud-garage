@@ -12,9 +12,11 @@ The user's code (seed, tests, service) runs with every Linux capability dropped,
 CPU, memory and process limits. The results credential is passed only in the harness's environment.
 
 Measured containers (the service, its dependencies and the harness) get dedicated CPU cores (`cpu_sets`) rather
-than a CPU quota when the engine has enough cores: a quota pauses a container whenever it uses up its share of a
-100 ms period, which adds tens of milliseconds to the slowest requests and made identical code measure 30% apart.
-With pinned cores identical code measured within 7% (see the README). Cores 0-1 are left to the engine.
+than a CPU quota when the engine has a layout for its cores (6 or more, or exactly 4): a quota pauses a container
+whenever it uses up its share of a 100 ms period, which adds tens of milliseconds to the slowest requests and made
+identical code measure 30% apart. With pinned cores identical code measured within 7% (see the README). Cores 0-1
+are left to the engine, or core 0 alone on a 4-core engine (the sandbox VM), where the dependencies get core 1, the
+service core 2 and the harness core 3.
 
 Docker access is root-equivalent on the host: give this service the Docker socket only on a development machine.
 """
@@ -67,9 +69,12 @@ class CpuSets:
     dependencies: str
 
 
-AUTO = "auto"  # pin when the engine has at least MIN_CPUS_TO_PIN cores, else use quotas
+AUTO = "auto"  # pin when the engine has a layout for its core count, else use quotas
 PINNED = CpuSets(app="2", harness="3-4", dependencies="5")
 MIN_CPUS_TO_PIN = 6
+# The sandbox VM has exactly 4 cores: core 0 stays with the engine and the sandbox worker, one core each for the rest.
+PINNED_FOUR_CORES = CpuSets(app="2", harness="3", dependencies="1")
+FOUR_CORES = 4
 
 
 def _limits(base: dict, cpuset: str | None) -> dict:
@@ -102,10 +107,14 @@ class DockerBackend:
     def _pinned(self, client) -> CpuSets | None:
         if self.cpu_sets == AUTO:
             cores = int(client.info().get("NCPU", 0))
-            self.cpu_sets = PINNED if cores >= MIN_CPUS_TO_PIN else None
-            if self.cpu_sets is None:
-                logger.warning("The Docker engine has %d cores; sandboxes use CPU quotas, which measure less evenly",
-                               cores)
+            if cores >= MIN_CPUS_TO_PIN:
+                self.cpu_sets = PINNED
+            elif cores == FOUR_CORES:
+                self.cpu_sets = PINNED_FOUR_CORES
+            else:
+                self.cpu_sets = None
+                logger.warning("The Docker engine has %d cores and there is no core layout for that many; sandboxes "
+                               "use CPU quotas, which measure less evenly", cores)
         return self.cpu_sets
 
     def _docker(self):

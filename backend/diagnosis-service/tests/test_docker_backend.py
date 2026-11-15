@@ -392,15 +392,35 @@ async def test_measured_containers_get_dedicated_cores_instead_of_a_cpu_quota():
         "cpuset_cpus": "2", "nano_cpus": None, "mem": "2g"}
 
 
-@pytest.mark.parametrize("cpus, expected", [(10, "2"), (6, "2"), (5, None)])
+@pytest.mark.parametrize("cpus, expected", [(10, "2"), (6, "2"), (5, None), (4, "2"), (3, None)])
 @pytest.mark.asyncio
-async def test_auto_pins_cores_only_when_the_engine_has_enough(cpus, expected):
+async def test_auto_pins_cores_only_for_the_engine_sizes_it_has_a_layout_for(cpus, expected):
     client = Client(cpus=cpus)
 
     await backend(client, cpu_sets=AUTO).start(spec())
 
     assert limits(client, "app")["cpuset_cpus"] == expected
     assert (limits(client, "app")["nano_cpus"] is None) == (expected is not None)
+
+
+@pytest.mark.asyncio
+async def test_a_four_core_engine_gives_core_zero_to_the_engine_and_one_core_to_each_measured_role():
+    client = Client(cpus=4)
+
+    await backend(client, cpu_sets=AUTO).start(spec())
+
+    assert limits(client, "db")["cpuset_cpus"] == "1"
+    assert limits(client, "app")["cpuset_cpus"] == "2"
+    assert limits(client, "harness")["cpuset_cpus"] == "3"
+
+
+@pytest.mark.asyncio
+async def test_a_larger_engine_keeps_the_wider_layout():
+    client = Client(cpus=8)
+
+    await backend(client, cpu_sets=AUTO).start(spec())
+
+    assert [limits(client, role)["cpuset_cpus"] for role in ("db", "app", "harness")] == ["5", "2", "3-4"]
 
 
 @pytest.mark.asyncio

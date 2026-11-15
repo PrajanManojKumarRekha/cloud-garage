@@ -1136,7 +1136,7 @@ interfaces. Real benchmarking is off unless `DIAGNOSIS_SANDBOX_BACKEND` turns it
 | `DIAGNOSIS_SANDBOX_RESULTS_URL` | `http://diagnosis-service:8080` | this service as the sandboxes reach it |
 | `DIAGNOSIS_SANDBOX_RESULTS_NETWORK` | unset | the Docker network this service is on; unset when it runs outside Docker |
 | `DIAGNOSIS_SANDBOX_WORKDIR` | system temp folder | where repositories are unpacked |
-| `DIAGNOSIS_SANDBOX_PIN_CPUS` | `auto` | `auto`: dedicated cores when the engine has 6 or more; `off`: CPU quotas |
+| `DIAGNOSIS_SANDBOX_PIN_CPUS` | `auto` | `auto`: dedicated cores when the engine has 6 or more, or exactly 4 (the sandbox VM); `off`: CPU quotas |
 
 **Docker backend (`app/sandbox/docker_backend.py`).** Each sandbox gets its own internal Docker network: the
 service, its dependencies and its seed and test commands reach each other by name (`app`, `db`, ...) but not the
