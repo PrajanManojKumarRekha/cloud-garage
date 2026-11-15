@@ -31,7 +31,7 @@ resource "time_sleep" "diagnosis_secrets_rbac" {
   depends_on = [azurerm_role_assignment.apps_diagnosis_secret_reader]
 }
 
-# project-service saves, reads, deletes, recovers, and purges repository tokens, so it needs
+# repository-integration-service saves, reads, deletes, recovers, and purges repository tokens, so it needs
 # Secrets Officer. Scoped to the credentials vault only, never the platform vault.
 resource "azurerm_role_assignment" "apps_repo_credentials_officer" {
   principal_id         = data.azurerm_user_assigned_identity.apps.principal_id

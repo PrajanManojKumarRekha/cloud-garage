@@ -275,6 +275,49 @@ Account-deletion outbox publishing remains disabled in cloud. Account-deletion r
 database jobs and outbox events, but no message publisher is deployed to process them; do not
 consider that workflow operational as part of this deployment.
 
+### Repository Integration Service
+
+The Repository Integration Service is internal-only (no public gateway route) and uses the same
+Postgres database as Project Service and User Service. It has its own `repository_integration` schema,
+which is created automatically by Flyway on startup.
+
+When deploying a new Repository Integration Service version, include its `repository_integration_service_image_tag`
+in the Terraform plan command:
+
+```powershell
+$sha = git rev-parse --short HEAD
+$repositoryIntegrationTag = "${sha}-amd64"
+terraform plan '-var-file=environments/dev.tfvars' "-var=repository_integration_service_image_tag=$repositoryIntegrationTag" '-out=cloud-dev.tfplan'
+```
+
+Verify the deployment plan includes only the `repository-integration-service` Container App changes,
+the expected image tag, and the shared `db-password` secret reference. Then apply:
+
+```powershell
+terraform apply 'cloud-dev.tfplan'
+terraform output repository_integration_service_internal_fqdn
+```
+
+Verify health and readiness (internal-only, not directly reachable from your machine):
+
+```powershell
+az containerapp logs show -n repository-integration-service -g garage-dev-rg --follow
+```
+
+Confirm the Container App revision's startup, liveness, and readiness probes are passing in the
+Azure portal. In the logs, verify Flyway created the `repository_integration` schema and applied
+its migrations successfully.
+
+**Deferred acceptance criteria:** The OAuth secret wiring for GitHub and Bitbucket
+(`github-oauth-client-id`, `github-oauth-client-secret`, `bitbucket-oauth-client-id`,
+`bitbucket-oauth-client-secret`) was removed from `repository_integration_service.tf` in
+commit 2a6515b because those secrets do not yet exist in `garage-dev-rc-jawa` and the app
+code does not read them. When SCRUM-138–141 (OAuth provider implementation) is picked up,
+re-add the secret definitions and environment variables using the pattern in commit 5cd61c5
+as a reference (the removed block in that commit shows the exact configuration). Verification
+of successful GitHub and Bitbucket repository integration is deferred until that code and
+configuration are deployed.
+
 ### Diagnosis Service
 
 For Diagnosis Service, the gateway's existing health route rewrites to `/health`:
