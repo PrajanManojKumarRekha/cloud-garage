@@ -265,6 +265,50 @@ def test_a_status_without_a_specific_title_still_gets_the_right_one(app):
     assert body["detail"] == "slow down"
 
 
+def test_an_http_exception_keeps_its_headers(app):
+    @app.get("/_test/rate-limited-with-header")
+    def rate_limited_with_header():
+        raise HTTPException(429, "slow down", headers={"Retry-After": "30"})
+
+    response = TestClient(app).get("/_test/rate-limited-with-header")
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "30"
+
+
+def test_an_unmatched_route_still_uses_the_problem_body(client):
+    """Starlette's router raises its own HTTPException for this, not fastapi's; both must be caught."""
+    response = client.get("/_test/no-such-route")
+
+    assert response.status_code == 404
+    assert response.headers["content-type"].startswith("application/problem+json")
+    body = response.json()
+    assert body["title"] == "Not Found"
+    assert body["status"] == 404
+
+
+def test_a_wrong_method_still_uses_the_problem_body(client):
+    response = client.delete("/health")
+
+    assert response.status_code == 405
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["title"] == "Method Not Allowed"
+
+
+def test_a_misconfiguration_is_a_500_not_a_400(app):
+    """A RuntimeError (e.g. a missing DB config) is our fault, not the client's; must not be a 400."""
+    @app.get("/_test/misconfigured")
+    def misconfigured():
+        raise RuntimeError("DIAGNOSIS_DATABASE_URL is required for database operations")
+
+    response = TestClient(app, raise_server_exceptions=False).get("/_test/misconfigured")
+
+    assert response.status_code == 500
+    body = response.json()
+    assert body["title"] == "Internal Server Error"
+    assert "DATABASE_URL" not in body["detail"]
+
+
 def test_a_request_validation_error_lists_the_bad_field(app):
     @app.get("/_test/validated")
     def validated(count: int = Query(..., ge=1)):

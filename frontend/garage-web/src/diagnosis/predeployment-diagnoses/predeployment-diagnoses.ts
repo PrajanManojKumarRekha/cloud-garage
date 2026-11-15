@@ -687,8 +687,13 @@ function diagnosisErrorMessage(error: unknown, fallback: string): string {
     if (Array.isArray(fieldErrors)) {
       const messages = fieldErrors
         .filter(isRecord)
-        .map((fieldError) => fieldError['message'])
-        .filter((message): message is string => typeof message === 'string' && message.trim().length > 0);
+        .map((fieldError) => {
+          const message = fieldError['message'];
+          if (typeof message !== 'string' || !message.trim()) return null;
+          const path = fieldError['path'];
+          return typeof path === 'string' && path.trim() ? `${path}: ${message}` : message;
+        })
+        .filter((message): message is string => message !== null);
       if (messages.length > 0) return messages.join(' ');
     }
 

@@ -5,9 +5,10 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 from app.config import Settings
 from app.health import router as health_router
@@ -105,6 +106,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             media_type="application/problem+json"
         )
 
+    # Registered on Starlette's own HTTPException, not fastapi.HTTPException: Starlette's router
+    # raises the former directly for an unmatched route (404) or wrong method (405), and Starlette
+    # looks up handlers by walking the raised exception's own MRO, which only reaches a *base* class.
     @application.exception_handler(HTTPException)
     async def handle_http_exception(request, exc):
         """RFC 9457 problem details for every HTTPException; a structured {"message", "problems"}
@@ -122,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             status_code=exc.status_code,
             content=content,
+            headers=exc.headers,
             media_type="application/problem+json"
         )
 

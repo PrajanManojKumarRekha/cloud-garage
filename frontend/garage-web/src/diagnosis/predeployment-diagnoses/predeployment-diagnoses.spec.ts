@@ -817,6 +817,32 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(alertText).not.toContain('The request is invalid.');
   });
 
+  it('prefixes a field problem with its path when the message does not already name the field', () => {
+    createDiagnosis.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            statusText: 'Unprocessable Entity',
+            error: {
+              title: 'Unprocessable Content',
+              status: 422,
+              detail: 'The request is invalid.',
+              errors: [{ path: 'query.page', message: 'Input should be greater than or equal to 0' }],
+            },
+          }),
+      ),
+    );
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Review the system.');
+
+    submitDiagnosis(fixture);
+
+    const alertText = fixture.nativeElement.querySelector('[role="alert"]')?.textContent;
+    expect(alertText).toContain('query.page: Input should be greater than or equal to 0');
+  });
+
   function showCompletedDashboard(): void {
     listDiagnoses.mockReturnValue(
       of(
