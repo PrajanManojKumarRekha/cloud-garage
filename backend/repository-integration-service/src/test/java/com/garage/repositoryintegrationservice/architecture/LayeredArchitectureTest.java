@@ -44,6 +44,19 @@ class LayeredArchitectureTest {
           .because("integrations are called by feature services, not HTTP adapters")
           .allowEmptyShould(true);
 
+  // Controllers reach providers and credentials only through a feature service, so tokens and
+  // provider HTTP calls never sit in the HTTP layer.
+  @ArchTest
+  static final ArchRule CONTROLLERS_MUST_NOT_ACCESS_INTEGRATIONS =
+      noClasses()
+          .that()
+          .resideInAPackage("..api.controllers..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(ROOT + "..integrations..")
+          .because("controllers delegate to feature services, which own provider and token access")
+          .allowEmptyShould(true);
+
   // No allowEmptyShould: the domain package exists, so an empty match means the rule is broken.
   // The targets are anchored to this service so library packages such as org.assertj.core.api or
   // org.springframework.data.repository, used by tests in the domain package, do not match.
