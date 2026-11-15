@@ -26,9 +26,10 @@
 }
 
 .project-header h1 {
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-size: clamp(var(--font-size-2xl), 3vw, var(--font-size-3xl));
+  font-weight: var(--font-weight-semibold);
   letter-spacing: -0.03em;
-  line-height: 1.1;
+  line-height: var(--line-height-tight);
   margin: 0;
   overflow-wrap: anywhere;
   text-align: left;
@@ -36,7 +37,8 @@
 
 .project-header .description {
   color: var(--color-text-muted);
-  line-height: 1.6;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
   margin: 0;
   text-align: left;
   white-space: pre-wrap;
@@ -67,7 +69,8 @@
 
 .panel-note {
   color: var(--color-text-muted);
-  line-height: 1.6;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
   margin: 0;
 }
 

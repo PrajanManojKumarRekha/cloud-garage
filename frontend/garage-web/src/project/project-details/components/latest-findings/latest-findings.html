@@ -12,7 +12,11 @@
         <p>From the latest completed diagnosis</p>
       </div>
     </div>
-    <a class="view-all" [routerLink]="['/projects', projectId(), 'diagnoses']">View all</a>
+    <a
+      class="btn btn--secondary btn--sm view-all"
+      [routerLink]="['/projects', projectId(), 'diagnoses']"
+      >View all</a
+    >
   </div>
 
   @switch (status()) {

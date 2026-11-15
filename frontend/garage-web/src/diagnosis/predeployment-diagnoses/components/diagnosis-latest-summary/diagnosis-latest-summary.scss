@@ -20,7 +20,8 @@
 
 .eyebrow {
   color: var(--color-text-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
   letter-spacing: 0.06em;
   margin: 0 0 0.3rem;
   text-transform: uppercase;
@@ -42,7 +43,8 @@ h2 {
   background: var(--color-primary-soft);
   border-radius: 999px;
   color: var(--color-primary-strong);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
   padding: 0.2rem 0.45rem;
 }
 
@@ -65,7 +67,7 @@ h2 {
 .metrics span,
 time {
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
 }
 
 time {

@@ -39,10 +39,9 @@
 }
 
 .muted,
-.run-summary,
-.list-summary {
+.run-summary {
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--font-size-sm);
 }
 
 .run-summary {
@@ -51,8 +50,8 @@
 
 .status-badge {
   justify-self: start;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
   padding: 0.25rem 0.6rem;
   border-radius: 9999px;
   background: var(--color-primary-soft);
@@ -85,6 +84,9 @@
 }
 
 .list-summary {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
   margin-bottom: 1rem;
 }
 

@@ -14,9 +14,11 @@
         <p>Browse database tables</p>
       </div>
     </div>
-    <button class="view-all" type="button">View all</button>
+    <button class="btn btn--secondary btn--sm view-all" type="button">View all</button>
     @if (!addingTable()) {
-      <button class="add-button" type="button" (click)="showAddForm()">Add table</button>
+      <button class="btn btn--primary btn--sm add-button" type="button" (click)="showAddForm()">
+        Add table
+      </button>
     }
   </div>
 
