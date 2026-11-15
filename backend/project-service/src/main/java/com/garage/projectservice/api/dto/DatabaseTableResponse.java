@@ -24,8 +24,22 @@ public record DatabaseTableResponse(
         table.getTableName(),
         table.getSchemaName(),
         table.getDescription(),
-        List.of(),
-        List.of(),
+        table.getColumns().stream()
+            .map(
+                column ->
+                    new DatabaseColumnResponse(
+                        column.name(), column.dataType(), column.nullable(), column.primaryKey()))
+            .toList(),
+        table.getForeignKeys().stream()
+            .map(
+                key ->
+                    new DatabaseForeignKeyResponse(
+                        key.name(),
+                        key.columns(),
+                        key.referencedSchema(),
+                        key.referencedTable(),
+                        key.referencedColumns()))
+            .toList(),
         List.of(),
         table.getCreatedAt(),
         table.getUpdatedAt());

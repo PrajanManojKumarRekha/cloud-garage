@@ -128,6 +128,8 @@ export class ProjectDetailsEffects {
             tableName: draft.tableName,
             schemaName: draft.schemaName,
             description: draft.description,
+            columns: draft.columns ?? [],
+            foreignKeys: draft.foreignKeys ?? [],
           })
           .pipe(
             map((table) => actions.databaseTableAddSucceeded({ projectId, table })),
