@@ -11,7 +11,7 @@
 - Transcript coverage note: This report reproduces the SCRUM-130 styling-audit and implementation exchanges directly available in this chat. The student also supplied a summary of earlier design discussions and test results. Those details are labeled as user-provided context, not independently witnessed conversation or tool output.
 
 ## 1. Executive Summary
-The student used this chat to audit and implement a compact Angular frontend styling foundation for SCRUM-130, including shared CSS custom-property tokens, opt-in button classes, typography, representative migrations, and README documentation. The student repeatedly constrained scope to preserve existing behavior and landing-page identity while reserving page-layout redesigns for later tickets. In follow-up requests, the student corrected pagination button hierarchy, asked to restore responsive project-title sizing, and asked for conflicts with existing selectors to be checked narrowly. The student-provided context additionally reports a Project Form test failure after removal of `.cancel`, its restoration, and subsequent passing tests; those events are not independently captured in the implementation transcript.
+The student used this chat to audit and implement a compact Angular frontend styling foundation for SCRUM-130, including shared CSS custom-property tokens, opt-in button classes, typography, representative migrations, and README documentation. The student repeatedly constrained scope to preserve existing behavior and landing-page identity while reserving page-layout redesigns for later tickets. In follow-up requests, the student corrected pagination button hierarchy, asked to restore responsive project-title sizing, and asked for conflicts with existing selectors to be checked narrowly. The student-provided context reports a Project Form test failure after removal of `.cancel`, plus a first Bitbucket lint failure for Prettier formatting; both fixes and passing outcomes are user-reported rather than captured tool output.
 
 The report request also identifies CSS custom properties versus Sass variables, shared CSS classes versus Angular button components/mixins, and Project Details panel density as decisions discussed outside this directly available exchange. The implemented code uses CSS custom properties and opt-in `.btn` classes; the requests preserve the landing page’s local visual treatment and defer page-layout redesigns to SCRUM-131. Since the referenced ChatGPT discussions are unavailable verbatim, their rationale is not reconstructed or presented as transcript evidence.
 
@@ -211,8 +211,29 @@ IMPORTANT EVIDENCE RULES:
 
 Modify only these two Markdown report files. Do not modify code, README, or other docs. No subagents, Git operations, builds, tests, lint, or formatting commands. Summarize the created files and evidence limitations.
 
+### STUDENT
+SCRUM-130 final AI report update.
+
+Update ONLY these two existing files:
+- docs/ai-dev-reports/curiosity-report-Ghimire-SCRUM-130-2026-11-15.md
+- docs/ai-dev-reports/curiosity-grade-Ghimire-SCRUM-130-2026-11-15.md
+
+Read both existing reports and the curiosity-report and curiosity-grade instructions first. Preserve the current format, genuine transcript evidence, rubric, and CSV structure.
+
+New verified user-reported developments:
+1. The first Bitbucket frontend CI lint stage failed Prettier checking for database-tables.html and project-components.html.
+2. The student inspected the exact Prettier diff; it only condensed the opening tags of the Add Table and Add Component buttons. No bindings or behavior changed.
+3. The student ran Prettier locally, confirmed both files passed --check, verified git diff --check, and committed the formatting-only fix as a2a73c2, 'SCRUM-130 Fix frontend HTML formatting for CI'.
+4. The formatting fix was pushed to the SCRUM-130 feature branch.
+5. The student subsequently confirmed all Bitbucket pipeline checks passed.
+
+Add these events to the report's factual timeline/evidence appendix and, where relevant, its error-episode index. Distinguish user-reported CI outcomes from tool output directly available to you. Do not invent ChatGPT transcript quotes or treat this update request as evidence of deeper debugging behavior. Reassess the curiosity grade only if supported by authentic interaction evidence; otherwise retain its existing scores and explain limitations. Keep the CSV row consistent with the narrative.
+
+Do not modify code, README, or other files. Do not run tests, formatting, Git, builds, or subagents. Report exact changes.
+
 ## 3. Error & Unexpected-Behavior Episodes (factual index, NOT graded)
-- Episode 1: The student-provided SCRUM-130 context reports that a Project Form test failed after removal of `.cancel`, after which the class was restored and tests passed. This is not independently captured in the implementation transcript — see the final student message in Transcript.
+- Episode 1: The student-provided SCRUM-130 context reports that a Project Form test failed after removal of `.cancel`, after which the class was restored and tests passed. This is not independently captured in the implementation transcript — see Transcript turn 8.
+- Episode 2: The student reports that the first Bitbucket frontend CI lint stage failed Prettier checking for `database-tables.html` and `project-components.html`; the inspected diff was formatting-only and the student reports fixing it locally — see Transcript turn 9. No CI or local command output is captured in this chat.
 
 ## 4. Evidence Appendix (best-effort)
 
@@ -224,3 +245,7 @@ Modify only these two Markdown report files. Do not modify code, README, or othe
 | 4 | Updated representative metadata/supporting typography and frontend README | Applied existing tokens in selected SCSS and documented implemented conventions. |
 | 5 | Student-reported verification (not captured as tool output in this chat) | The student reports 361/361 Angular tests passing and a successful production build with three budget warnings. The student also reports the `.cancel` test failure and restoration; these results are not independently verified here. |
 | 6 | Loaded curiosity-report and curiosity-grade skills; inspected prior SCRUM-122/123 reports and grading guidance | Used prior report structure and rubric conventions for these requested files. |
+| 7 | Student-reported first Bitbucket frontend CI lint run | Prettier checking failed for `database-tables.html` and `project-components.html`. The student reports inspecting the diff and finding only condensed opening tags for the Add Table and Add Component buttons, with no binding or behavior changes. No CI log is captured here. |
+| 8 | Student-reported local formatting verification | The student reports running Prettier, confirming both files passed `--check`, and verifying `git diff --check`; no command output is captured here. |
+| 9 | Student-reported commit and push | The student reports commit `a2a73c2` (`SCRUM-130 Fix frontend HTML formatting for CI`) containing the formatting-only fix and that it was pushed to the SCRUM-130 feature branch. No Git operation was performed or independently verified in this chat. |
+| 10 | Student-reported final Bitbucket pipeline status | The student reports all pipeline checks passed after the formatting fix. This status is not captured as CI output in this chat. |
