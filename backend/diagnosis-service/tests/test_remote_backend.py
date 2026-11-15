@@ -305,6 +305,30 @@ async def test_finished_asks_the_worker_when_no_report_is_stored(value):
 
 
 @pytest.mark.asyncio
+async def test_finished_relays_a_report_stored_while_the_worker_was_asked():
+    """The harness reports and exits during the round trip: the worker says finished, and the report is in storage.
+
+    Without collecting it then, the runner rereads the database, finds no report and records the sandbox as
+    stopped without reporting, while the report sits in storage (seen on the real queue, whose round trip is seconds).
+    """
+    memory = transport()
+    relay = Relay()
+    backend = RemoteBackend(memory, relay=relay)
+    spec = execution_spec()
+    await call_with_worker(memory, ok("garage-abc"), backend.start(spec))
+
+    def harness_reports_then_exits(command):
+        memory.results[str(spec.execution_id)] = (b'{"runs": []}', "tok")
+        return Reply(id=command.id, ok=True, value=True)
+
+    result, _ = await call_with_worker(memory, harness_reports_then_exits, backend.finished("garage-abc"))
+
+    assert result is True
+    assert relay.calls == [(RESULTS_URL, b'{"runs": []}', "tok")]
+    assert str(spec.execution_id) not in memory.results
+
+
+@pytest.mark.asyncio
 async def test_relay_server_error_is_backend_unavailable_and_keeps_the_report():
     memory = transport()
     backend = RemoteBackend(memory, relay=Relay(status=503))

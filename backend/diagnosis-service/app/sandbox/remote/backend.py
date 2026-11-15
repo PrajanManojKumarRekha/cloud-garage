@@ -114,25 +114,37 @@ class RemoteBackend:
         self._executions[ref] = (str(spec.execution_id), spec.results_url)
         return ref
 
-    async def finished(self, ref: str) -> bool:
+    async def _relay_stored(self, ref: str) -> bool:
+        """Hand a report the worker kept for `ref` to the results endpoint; False when none is stored yet."""
         execution = self._executions.get(ref)
-        if execution is not None:
-            execution_id, results_url = execution
-            stored = await self.transport.take_results(execution_id)
-            if stored is not None:
-                body, token = stored
-                try:
-                    status = await self.relay(results_url, body, token)
-                except BackendUnavailable:
-                    await self.transport.put_results(execution_id, body, token)
-                    raise
-                if status >= 500:
-                    await self.transport.put_results(execution_id, body, token)
-                    raise BackendUnavailable(f"the results endpoint answered {status}")
-                if status >= 300:  # the endpoint refused the report (a bad token, a closed execution, invalid runs)
-                    logger.warning("The results endpoint answered %d for execution %s", status, execution_id)
-                return True
-        return bool(await self._call("finished", {"ref": ref}))
+        if execution is None:
+            return False
+        execution_id, results_url = execution
+        stored = await self.transport.take_results(execution_id)
+        if stored is None:
+            return False
+        body, token = stored
+        try:
+            status = await self.relay(results_url, body, token)
+        except BackendUnavailable:
+            await self.transport.put_results(execution_id, body, token)
+            raise
+        if status >= 500:
+            await self.transport.put_results(execution_id, body, token)
+            raise BackendUnavailable(f"the results endpoint answered {status}")
+        if status >= 300:  # the endpoint refused the report (a bad token, a closed execution, invalid runs)
+            logger.warning("The results endpoint answered %d for execution %s", status, execution_id)
+        return True
+
+    async def finished(self, ref: str) -> bool:
+        if await self._relay_stored(ref):
+            return True
+        done = bool(await self._call("finished", {"ref": ref}))
+        if done:
+            # The harness may have reported and exited while the worker was asked (a round trip of seconds):
+            # collect that report now, or the runner sees a stopped sandbox with no report.
+            await self._relay_stored(ref)
+        return done
 
     async def stop(self, ref: str) -> None:
         await self._call("stop", {"ref": ref})
