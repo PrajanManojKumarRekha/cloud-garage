@@ -40,6 +40,7 @@ markers = [
     "storage: PostgreSQL integration tests requiring DIAGNOSIS_TEST_DATABASE_URL",
     "docker: tests against a real Docker engine, run only with SANDBOX_TEST_DOCKER=1",
     "azurite: tests against the Azure Storage emulator, run only with SANDBOX_TEST_AZURITE set to its connection string",
+    "azure: tests against the real sandbox worker in Azure, run only with SANDBOX_TEST_AZURE_ACCOUNT_URL set",
 ]
 
 [tool.setuptools.packages.find]
