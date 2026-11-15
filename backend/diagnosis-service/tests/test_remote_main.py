@@ -1,5 +1,7 @@
 """The worker's settings (SANDBOX_*), read once at start-up and refused by name when wrong."""
 
+import logging
+
 import pytest
 
 from app.sandbox.remote.__main__ import WorkerSettings
@@ -48,3 +50,20 @@ def test_exactly_one_storage_setting_is_needed(storage):
 def test_a_bad_value_is_refused_by_name(name, value):
     with pytest.raises(ValueError, match=name):
         WorkerSettings.from_env({**ACCOUNT, name: value})
+
+
+def test_starting_the_worker_quiets_the_azure_sdk_request_log(monkeypatch):
+    # The SDK logs every request at INFO, and the worker polls the queue about once a second.
+    from app.sandbox.remote import __main__ as entrypoint
+
+    async def no_serve(settings):
+        return None
+
+    azure = logging.getLogger("azure")
+    monkeypatch.setattr(azure, "level", logging.NOTSET)
+    monkeypatch.setenv("SANDBOX_STORAGE_CONNECTION_STRING", "UseDevelopmentStorage=true")
+    monkeypatch.setattr(entrypoint, "serve", no_serve)
+
+    entrypoint.main()
+
+    assert azure.level == logging.WARNING

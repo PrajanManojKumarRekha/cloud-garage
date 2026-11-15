@@ -107,6 +107,8 @@ async def serve(settings: WorkerSettings) -> None:  # pragma: no cover - covered
 
 def main() -> None:  # pragma: no cover
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # The Azure SDK logs every request, headers included, at INFO, and the worker polls the queue every second.
+    logging.getLogger("azure").setLevel(logging.WARNING)
     asyncio.run(serve(WorkerSettings.from_env()))
 
 
