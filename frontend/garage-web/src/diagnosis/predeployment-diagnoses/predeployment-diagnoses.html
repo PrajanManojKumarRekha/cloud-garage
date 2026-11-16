@@ -266,6 +266,7 @@
   <dialog
     #diagnosisDialog
     class="diagnosis-dialog"
+    [class.benchmark-enabled]="benchmarkForm()?.enabled()"
     aria-labelledby="diagnosis-dialog-heading"
     (cancel)="closeDiagnosisDialog()"
     (close)="closeDiagnosisDialog()"
@@ -287,19 +288,16 @@
       <label for="diagnosis-goal">Diagnosis goal</label>
       <textarea
         id="diagnosis-goal"
-        rows="5"
+        rows="3"
         maxlength="2000"
-        placeholder="Identify likely performance bottlenecks and reliability risks before deployment."
+        placeholder="What would you like to improve?"
         [value]="goal()"
         [attr.aria-invalid]="(goalTouched() && !goalValid()) || !!errorMessage()"
-        aria-describedby="diagnosis-goal-help diagnosis-goal-count"
+        aria-describedby="diagnosis-goal-count"
         [disabled]="submitting()"
         (input)="updateGoal($event)"
         (blur)="goalTouched.set(true)"
       ></textarea>
-      <p id="diagnosis-goal-help" class="field-help">
-        Tell Garage what you want this diagnosis to focus on.
-      </p>
       <p id="diagnosis-goal-count" class="character-count" aria-live="polite">
         {{ goal().length }} / {{ maxGoalLength }}
       </p>
@@ -310,6 +308,12 @@
       @if (errorMessage(); as message) {
         <p class="form-error" role="alert">{{ message }}</p>
       }
+
+      <app-benchmark-target-form
+        [repositories]="benchmarkProject()?.repositories ?? []"
+        [components]="benchmarkProject()?.components ?? []"
+        [disabled]="submitting()"
+      />
 
       <div class="dialog-actions">
         <button

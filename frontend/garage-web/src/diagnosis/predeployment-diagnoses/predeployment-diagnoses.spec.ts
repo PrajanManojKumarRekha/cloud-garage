@@ -175,6 +175,94 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(fixture.componentInstance.createdDiagnosis()).toBe(createdDiagnosis);
   });
 
+  it('submits configured benchmark settings with the goal', () => {
+    const details = loadedProjectDetails(projectId);
+    const repositoryId = '00000000-0000-4000-8000-000000000001';
+    const componentId = '11111111-1111-4111-8111-111111111111';
+    TestBed.inject(MockStore).setState({
+      projectDetails: {
+        ...initialProjectDetailsState,
+        projectId,
+        status: 'success',
+        details: {
+          ...details,
+          repositories: [{ id: repositoryId, name: 'Garage', defaultBranch: 'main' }],
+          components: [
+            {
+              id: componentId,
+              name: 'slow-orders-api',
+              repositoryId,
+              sourcePath: 'samples/slow-orders-api',
+            },
+          ],
+        },
+      },
+    });
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find slow orders');
+    const edit = (id: string, value: string, type = 'input') => {
+      const element = fixture.nativeElement.querySelector('#' + id) as HTMLInputElement;
+      element.value = value;
+      element.dispatchEvent(new Event(type, { bubbles: true }));
+      fixture.detectChanges();
+    };
+    fixture.nativeElement.querySelector('input[type=checkbox]').click();
+    fixture.detectChanges();
+    submitDiagnosis(fixture);
+    expect(createDiagnosis).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Select a repository linked to this project',
+    );
+    edit('benchmark-repository', repositoryId, 'change');
+    edit('benchmark-component', componentId, 'change');
+    edit('benchmark-port', '8000');
+    edit('benchmark-healthPath', '/health');
+    edit('benchmark-testCommand', 'python\n-m\nunittest\n-q');
+    edit('benchmark-request-0-path', '/customers/17/orders');
+    submitDiagnosis(fixture);
+    expect(createDiagnosis).toHaveBeenCalledWith(projectId, 'Find slow orders', {
+      componentId,
+      repositoryId,
+      ref: 'main',
+      contextPath: 'samples/slow-orders-api',
+      dockerfile: 'Dockerfile',
+      port: 8000,
+      healthPath: '/health',
+      testCommand: ['python', '-m', 'unittest', '-q'],
+      requests: [{ method: 'GET', path: '/customers/17/orders', expectStatus: 200, weight: 1 }],
+    });
+  });
+
+  it('sends only the goal after benchmarking is turned off', () => {
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find slow orders');
+    const toggle = fixture.nativeElement.querySelector('input[type=checkbox]') as HTMLInputElement;
+    toggle.click();
+    fixture.detectChanges();
+    submitDiagnosis(fixture);
+    expect(createDiagnosis).not.toHaveBeenCalled();
+    toggle.click();
+    fixture.detectChanges();
+    submitDiagnosis(fixture);
+    expect(createDiagnosis).toHaveBeenCalledWith(projectId, 'Find slow orders');
+  });
+
+  it('closes and clears the benchmark form when switching projects', () => {
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('input[type=checkbox]').click();
+    fixture.detectChanges();
+    routeParams.next(convertToParamMap({ projectId: 'another-project' }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.benchmarkForm()?.enabled()).toBe(false);
+    expect(fixture.componentInstance.benchmarkProject()).toBeNull();
+  });
+
   it('starts project-scoped polling after create and pauses when a draft appears', async () => {
     vi.useFakeTimers();
     const draft = { name: 'Checkout performance', metrics: ['latencyP95'] };

@@ -207,5 +207,30 @@ benchmark target matching `contracts/sandbox-target.schema.json`. When supplied,
 the API client sends it as `request_payload.sandbox` alongside `goal`. When omitted,
 the request contains only the goal. The backend validates target values.
 Commands such as `testCommand` are argument arrays; ordinary settings must not
-contain credentials. This data-access support does not yet add a configuration
-form or set benchmark duration, user count, warmup, or run count.
+contain credentials. The form described below supplies this optional target.
+Benchmark duration, user count, warmup, and run count are handled separately.
+
+### Configure a benchmark in Run diagnosis
+
+Enable **Benchmark this service**, select a linked repository, and optionally
+select a saved component. The component list is filtered by repository; selecting
+one attaches its component ID and suggests its source folder as the Docker build
+folder. Check that suggestion: Docker build folders can differ from source folders.
+Manual setup is available without a component ID.
+
+Enter the container port, readiness health path, and correctness-test arguments
+(one per line, without shell parsing). Tests must be available inside the built
+image and exit with code 0 to pass. Add 1–5 workload requests with method, path,
+expected status, traffic weight, and optional JSON body. No credential fields are
+provided; use test data and do not include credentials in these values.
+
+For the Garage monorepo sample, use component `slow-orders-api`, build folder
+`samples/slow-orders-api`, Dockerfile `Dockerfile`, port `8000`, health `/health`,
+and test arguments `python`, `-m`, `unittest`, `-q` on separate lines. Add GET paths
+`/customers/17/orders`, `/customers/423/orders`, `/customers/999/orders`, all expecting
+200, with weights 3, 2, 1. For a standalone sample repository use build folder `.`.
+The repository must already be linked; this form does not link repositories.
+
+Turning benchmarking off omits the target. Switching projects closes and clears
+the form. This form does not yet enforce the agreed fixed benchmark timings;
+those are a separate backend checkpoint.

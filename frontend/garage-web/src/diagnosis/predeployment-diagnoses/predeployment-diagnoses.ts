@@ -1,3 +1,5 @@
+import { BenchmarkTargetForm } from './components/benchmark-target-form/benchmark-target-form';
+import { projectDetailsFeature } from '../../project/store/project-details/project-details.reducer';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -82,6 +84,7 @@ interface VariantMetricView {
 @Component({
   selector: 'app-predeployment-diagnoses-page',
   imports: [
+    BenchmarkTargetForm,
     DiagnosisToolbar,
     DiagnosisLatestSummary,
     DiagnosisSummary,
@@ -102,6 +105,13 @@ export class PredeploymentDiagnosesPage implements OnInit {
   private readonly diagnosisService = inject(DiagnosisService);
   private readonly diagnosisDialog = viewChild<ElementRef<HTMLDialogElement>>('diagnosisDialog');
   private readonly projectComponents = this.store.selectSignal(selectProjectComponents);
+
+  readonly benchmarkForm = viewChild(BenchmarkTargetForm);
+  private readonly projectDetails = this.store.selectSignal(projectDetailsFeature.selectDetails);
+  readonly benchmarkProject = computed(() => {
+    const details = this.projectDetails();
+    return details?.project.id === this.projectId() ? details : null;
+  });
 
   readonly maxGoalLength = 2000;
   readonly search = signal('');
@@ -209,6 +219,7 @@ export class PredeploymentDiagnosesPage implements OnInit {
         const previousProjectId = this.projectId();
         this.projectId.set(projectId);
         if (previousProjectId && previousProjectId !== projectId) {
+          this.closeDiagnosisDialog();
           this.clearSelectedDiagnosis();
         }
         if (projectId) {
@@ -260,6 +271,9 @@ export class PredeploymentDiagnosesPage implements OnInit {
     this.goalTouched.set(true);
 
     if (!this.goalValid() || this.submitting()) return;
+    const benchmark = this.benchmarkForm();
+    if (benchmark && !benchmark.check()) return;
+    const sandbox = benchmark?.target();
 
     const projectId = this.projectId();
     if (!projectId) {
@@ -270,24 +284,24 @@ export class PredeploymentDiagnosesPage implements OnInit {
     this.errorMessage.set(null);
     this.diagnosisSelectionError.set(null);
     this.submitting.set(true);
-    this.diagnosisService
-      .createProjectDiagnosis(projectId, this.goal())
-      .pipe(finalize(() => this.submitting.set(false)))
-      .subscribe({
-        next: (diagnosis) => {
-          this.createdDiagnosis.set(diagnosis);
-          this.closeDiagnosisDialog();
-          const detail = diagnosisDetailFromResponse(diagnosis);
-          if (detail) {
-            this.selectDiagnosis(detail, detail.request_payload?.goal ?? this.goal());
-          } else {
-            this.diagnosisSelectionError.set(
-              'The diagnosis was created, but its ID and status were not returned.',
-            );
-          }
-        },
-        error: (error: unknown) => this.errorMessage.set(this.createErrorMessage(error)),
-      });
+    const request = sandbox
+      ? this.diagnosisService.createProjectDiagnosis(projectId, this.goal(), sandbox)
+      : this.diagnosisService.createProjectDiagnosis(projectId, this.goal());
+    request.pipe(finalize(() => this.submitting.set(false))).subscribe({
+      next: (diagnosis) => {
+        this.createdDiagnosis.set(diagnosis);
+        this.closeDiagnosisDialog();
+        const detail = diagnosisDetailFromResponse(diagnosis);
+        if (detail) {
+          this.selectDiagnosis(detail, detail.request_payload?.goal ?? this.goal());
+        } else {
+          this.diagnosisSelectionError.set(
+            'The diagnosis was created, but its ID and status were not returned.',
+          );
+        }
+      },
+      error: (error: unknown) => this.errorMessage.set(this.createErrorMessage(error)),
+    });
   }
 
   setBottleneckFilter(type: string): void {
