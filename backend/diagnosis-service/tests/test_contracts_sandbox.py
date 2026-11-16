@@ -46,6 +46,16 @@ def test_a_runnable_service_description_is_valid(target):
     TARGET.validate(target)
 
 
+def test_a_target_can_identify_its_component():
+    TARGET.validate(dict(MINIMAL_TARGET, componentId="11111111-1111-4111-8111-111111111111"))
+
+
+@pytest.mark.parametrize("value", ["not-a-uuid", "", None, 123])
+def test_component_id_must_be_a_uuid(value):
+    with pytest.raises(ValidationError):
+        TARGET.validate(dict(MINIMAL_TARGET, componentId=value))
+
+
 def request(n: int) -> dict:
     return {"method": "GET", "path": f"/r{n}", "expectStatus": 200}
 

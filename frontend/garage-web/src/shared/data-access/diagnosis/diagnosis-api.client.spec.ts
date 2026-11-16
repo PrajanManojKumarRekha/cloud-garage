@@ -54,7 +54,16 @@ describe('DiagnosisApiClient', () => {
   const diagnosis: DiagnosisDetail = {
     id: '5b1e7a52-9a41-4f7b-9f0e-2d3c4b5a6f70',
     status: 'SPEC_DRAFT',
-    request_payload: { goal: 'Find reliability risks' },
+    request_payload: {
+      goal: 'Find reliability risks',
+      sandbox: {
+        componentId: '11111111-1111-4111-8111-111111111111',
+        repositoryId: '00000000-0000-4000-8000-000000000001',
+        port: 8000,
+        healthPath: '/health',
+        requests: [{ method: 'GET', path: '/customers/17/orders', expectStatus: 200 }],
+      },
+    },
     draft_spec_payload: null,
   };
   const result: DiagnosisResult = {
@@ -121,6 +130,7 @@ describe('DiagnosisApiClient', () => {
   it('sends the configured sandbox target unchanged with the goal', async () => {
     const sandbox: SandboxTarget = {
       repositoryId: '00000000-0000-4000-8000-000000000001',
+      componentId: '11111111-1111-4111-8111-111111111111',
       ref: 'main',
       contextPath: 'samples/slow-orders-api',
       dockerfile: 'Dockerfile',

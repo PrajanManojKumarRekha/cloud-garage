@@ -13,6 +13,12 @@
       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
       "description": "A repository linked to the user's project in Project Service."
     },
+    "componentId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "Optional component in this project linked to repositoryId. Preserved for history, not proof of successful measurement."
+    },
     "ref": {
       "type": "string",
       "pattern": "^(?!-)[A-Za-z0-9._/-]{1,255}$",

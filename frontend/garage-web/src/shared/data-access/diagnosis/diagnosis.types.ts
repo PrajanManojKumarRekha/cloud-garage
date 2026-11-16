@@ -33,6 +33,7 @@ export interface DiagnosisPage {
 
 /** Matches contracts/sandbox-target.schema.json; the backend validates values. */
 export interface SandboxTarget {
+  componentId?: string;
   repositoryId: string;
   ref?: string;
   contextPath?: string;
@@ -72,7 +73,7 @@ export interface CreateDiagnosisRequest {
 export interface DiagnosisDetail {
   id: string;
   status: DiagnosisStatus;
-  request_payload?: { goal?: string };
+  request_payload?: { goal?: string; sandbox?: SandboxTarget };
   draft_spec_payload?: unknown | null;
   job?: DiagnosisJob;
   recommendations?: DiagnosisRecommendation[];

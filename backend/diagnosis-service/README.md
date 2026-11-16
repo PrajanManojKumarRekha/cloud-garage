@@ -1691,3 +1691,14 @@ otherwise the result is "not measured". Downloading a project's repository needs
 endpoint, which does not exist yet. The stateless `POST /scoring/score` (SCRUM-101) remains for scoring supplied
 runs; requesting `/` returns 404. The service runs in Docker Compose behind the gateway; it is not deployed to
 Azure yet, and Azure sandboxes are not built.
+
+### Benchmark component identity (SCRUM-148)
+
+Sandbox targets accept optional UUID `componentId`. Before saving a diagnosis,
+the API checks the ownership-scoped Project Service context: the component must
+belong to the project and reference the target's repository. Mismatches return
+422, unavailable component information 503, and a missing project 404. Nothing
+is created or queued on those failures. Legacy targets without the ID are unchanged.
+The full target is stored in the existing request JSON and returned by diagnosis
+detail; no migration is needed. The runner still uses repository/build settings.
+The ID supports future history/report labels, not proof of successful measurement.
