@@ -13,6 +13,7 @@ import {
   DiagnosisPage,
   DiagnosisResult,
   DiagnosisStatus,
+  SandboxTarget,
 } from './diagnosis.types';
 
 @Injectable({ providedIn: 'root' })
@@ -27,8 +28,13 @@ export class DiagnosisApiClient {
       .pipe(map(toDiagnosisPage));
   }
 
-  createProjectDiagnosis(projectId: string, goal: string): Observable<unknown> {
+  createProjectDiagnosis(
+    projectId: string,
+    goal: string,
+    sandbox?: SandboxTarget,
+  ): Observable<unknown> {
     const body: CreateDiagnosisRequest = { request_payload: { goal } };
+    if (sandbox !== undefined) body.request_payload.sandbox = sandbox;
     return this.http.post<unknown>(
       `/api/v1/projects/${encodeURIComponent(projectId)}/diagnoses`,
       body,

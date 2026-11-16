@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { httpFailureInterceptor } from '../../../core/http/http-failure.interceptor';
 
 import { DiagnosisApiClient } from './diagnosis-api.client';
-import { DiagnosisDetail, DiagnosisPage, DiagnosisResult } from './diagnosis.types';
+import { DiagnosisDetail, DiagnosisPage, DiagnosisResult, SandboxTarget } from './diagnosis.types';
 
 describe('DiagnosisApiClient', () => {
   const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
@@ -114,6 +114,31 @@ describe('DiagnosisApiClient', () => {
 
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ request_payload: { goal } });
+    request.flush({});
+    await expect(result).resolves.toEqual({});
+  });
+
+  it('sends the configured sandbox target unchanged with the goal', async () => {
+    const sandbox: SandboxTarget = {
+      repositoryId: '00000000-0000-4000-8000-000000000001',
+      ref: 'main',
+      contextPath: 'samples/slow-orders-api',
+      dockerfile: 'Dockerfile',
+      port: 8000,
+      healthPath: '/health',
+      testCommand: ['python', '-m', 'unittest', '-q'],
+      requests: [
+        { method: 'GET', path: '/customers/17/orders', weight: 3, expectStatus: 200 },
+        { method: 'GET', path: '/customers/423/orders', weight: 2, expectStatus: 200 },
+        { method: 'GET', path: '/customers/999/orders', weight: 1, expectStatus: 200 },
+      ],
+    };
+    const goal = 'Reduce order lookup latency.';
+    const result = firstValueFrom(client.createProjectDiagnosis(projectId, goal, sandbox));
+    const request = http.expectOne(`/api/v1/projects/${projectId}/diagnoses`);
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ request_payload: { goal, sandbox } });
     request.flush({});
     await expect(result).resolves.toEqual({});
   });

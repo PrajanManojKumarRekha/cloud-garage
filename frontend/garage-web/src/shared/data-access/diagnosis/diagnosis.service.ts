@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { DiagnosisApiClient } from './diagnosis-api.client';
-import { DiagnosisDetail, DiagnosisPage, DiagnosisResult } from './diagnosis.types';
+import { DiagnosisDetail, DiagnosisPage, DiagnosisResult, SandboxTarget } from './diagnosis.types';
 
 @Injectable({ providedIn: 'root' })
 export class DiagnosisService {
@@ -12,8 +12,14 @@ export class DiagnosisService {
     return this.api.listProjectDiagnoses(projectId, page);
   }
 
-  createProjectDiagnosis(projectId: string, goal: string): Observable<unknown> {
-    return this.api.createProjectDiagnosis(projectId, goal);
+  createProjectDiagnosis(
+    projectId: string,
+    goal: string,
+    sandbox?: SandboxTarget,
+  ): Observable<unknown> {
+    return sandbox === undefined
+      ? this.api.createProjectDiagnosis(projectId, goal)
+      : this.api.createProjectDiagnosis(projectId, goal, sandbox);
   }
 
   getProjectDiagnosis(projectId: string, diagnosisId: string): Observable<DiagnosisDetail> {

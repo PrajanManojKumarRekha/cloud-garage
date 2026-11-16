@@ -3,7 +3,7 @@ import { firstValueFrom, of } from 'rxjs';
 
 import { DiagnosisApiClient } from './diagnosis-api.client';
 import { DiagnosisService } from './diagnosis.service';
-import { DiagnosisPage } from './diagnosis.types';
+import { DiagnosisPage, SandboxTarget } from './diagnosis.types';
 
 describe('DiagnosisService', () => {
   const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
@@ -46,6 +46,19 @@ describe('DiagnosisService', () => {
       firstValueFrom(service.createProjectDiagnosis(projectId, 'Find reliability risks')),
     ).resolves.toEqual({});
     expect(api.createProjectDiagnosis).toHaveBeenCalledWith(projectId, 'Find reliability risks');
+  });
+
+  it('passes an optional sandbox target to the API client', async () => {
+    const sandbox: SandboxTarget = {
+      repositoryId: '00000000-0000-4000-8000-000000000001',
+      port: 8000,
+      healthPath: '/health',
+      requests: [{ method: 'GET', path: '/customers/17/orders', expectStatus: 200 }],
+    };
+    await expect(
+      firstValueFrom(service.createProjectDiagnosis(projectId, 'Find slow orders', sandbox)),
+    ).resolves.toEqual({});
+    expect(api.createProjectDiagnosis).toHaveBeenCalledWith(projectId, 'Find slow orders', sandbox);
   });
 
   it('gets diagnosis detail through the API client for the selected project', async () => {

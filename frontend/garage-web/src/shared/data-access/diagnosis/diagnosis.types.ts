@@ -31,9 +31,41 @@ export interface DiagnosisPage {
   last: boolean;
 }
 
+/** Matches contracts/sandbox-target.schema.json; the backend validates values. */
+export interface SandboxTarget {
+  repositoryId: string;
+  ref?: string;
+  contextPath?: string;
+  dockerfile?: string;
+  port: number;
+  healthPath: string;
+  requests: SandboxWorkloadRequest[];
+  /** Commands are argument lists, never shell scripts. */
+  testCommand?: string[];
+  seedCommand?: string[];
+  /** Plain settings only; never credentials. */
+  env?: Record<string, string>;
+  dependencies?: {
+    name: string;
+    image: string;
+    env?: Record<string, string>;
+    port?: number;
+  }[];
+}
+
+export interface SandboxWorkloadRequest {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  path: string;
+  expectStatus: number;
+  weight?: number;
+  body?: unknown;
+  headers?: Record<string, string>;
+}
+
 export interface CreateDiagnosisRequest {
   request_payload: {
     goal: string;
+    sandbox?: SandboxTarget;
   };
 }
 

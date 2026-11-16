@@ -199,3 +199,13 @@ in others. Use the custom domain as `auth0.domain`.
 Development and production both send requests to `/api/**`. The Auth0 HTTP interceptor
 attaches the bearer token, and the API gateway validates it, resolves the user, and
 injects `X-User-Id`. The frontend does not set that header.
+
+### Optional benchmark target
+
+`DiagnosisService.createProjectDiagnosis(projectId, goal, sandbox?)` accepts a
+benchmark target matching `contracts/sandbox-target.schema.json`. When supplied,
+the API client sends it as `request_payload.sandbox` alongside `goal`. When omitted,
+the request contains only the goal. The backend validates target values.
+Commands such as `testCommand` are argument arrays; ordinary settings must not
+contain credentials. This data-access support does not yet add a configuration
+form or set benchmark duration, user count, warmup, or run count.
