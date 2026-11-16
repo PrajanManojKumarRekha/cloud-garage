@@ -65,6 +65,9 @@ class ActuatorSecurityConfigTest {
 
   @Configuration
   @Import(ActuatorSecurityConfig.class)
-  @EnableConfigurationProperties(ActuatorExposureProperties.class)
+  @EnableConfigurationProperties({
+    ActuatorExposureProperties.class,
+    InternalAccessProperties.class
+  })
   static class BaseTestConfig {}
 }

@@ -28,6 +28,27 @@ output "user_service_internal_fqdn" {
   value       = azurerm_container_app.user_service.ingress[0].fqdn
 }
 
+output "monitor_workspace_id" {
+  description = "Resource ID of the cloud-dev Azure Monitor workspace (Managed Prometheus)."
+  value       = azurerm_monitor_workspace.cloud_dev.id
+}
+
+output "monitor_workspace_query_endpoint" {
+  description = "PromQL query endpoint for the cloud-dev Azure Monitor workspace."
+  value       = azurerm_monitor_workspace.cloud_dev.query_endpoint
+}
+
+output "prometheus_remote_write_url" {
+  description = "Remote-write URL for self-managed Prometheus (sensitive: do not log in CI)."
+  value       = local.prometheus_remote_write_url
+  sensitive   = true
+}
+
+output "metrics_scraper_internal_fqdn" {
+  description = "Internal-only FQDN of the Prometheus metrics scraper."
+  value       = azurerm_container_app.metrics_scraper.ingress[0].fqdn
+}
+
 output "repository_integration_service_internal_fqdn" {
   description = "Internal-only FQDN of repository-integration-service. Not reachable from outside the environment."
   value       = azurerm_container_app.repository_integration_service.ingress[0].fqdn

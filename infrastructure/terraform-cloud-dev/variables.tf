@@ -180,6 +180,27 @@ variable "user_service_image_tag" {
   }
 }
 
+variable "metrics_scraper_identity_name" {
+  description = "User-assigned identity for the cloud-dev Prometheus metrics scraper (remote write)."
+  type        = string
+  default     = "garage-dev-metrics-scraper"
+  nullable    = false
+}
+
+variable "monitor_workspace_name" {
+  description = "Azure Monitor workspace name for Managed Prometheus metrics."
+  type        = string
+  default     = "garage-cloud-dev-amw"
+  nullable    = false
+}
+
+variable "prometheus_image" {
+  description = "Prometheus image for the in-environment metrics scraper (>= 2.45 for Azure AD remote_write)."
+  type        = string
+  default     = "docker.io/prom/prometheus:v3.1.0"
+  nullable    = false
+}
+
 variable "repository_integration_service_image_tag" {
   description = "repository-integration-service image tag in ACR. Use the git short SHA of the commit that was built."
   type        = string
