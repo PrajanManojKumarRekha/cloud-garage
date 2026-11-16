@@ -3,12 +3,12 @@
 }
 
 .dashboard-top {
-  align-items: stretch;
+  align-items: start;
   display: grid;
   gap: 1.25rem;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-  margin-bottom: 1.25rem;
-  height: 500px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: var(--space-8);
+  height: auto;
 }
 
 .project-info {
@@ -75,10 +75,14 @@
 }
 
 .architecture-panel {
+  aspect-ratio: 1;
   display: flex;
   flex-direction: column;
   min-height: 18rem;
+  justify-self: end;
+  max-width: 40rem;
   min-width: 0;
+  width: 100%;
 }
 
 .dashboard-sections {
@@ -118,16 +122,6 @@
   line-height: 1.6;
 }
 
-.action {
-  background: var(--color-primary);
-  border-radius: 0.5rem;
-  color: var(--color-background);
-  display: inline-block;
-  font-weight: 600;
-  padding: 0.75rem 1rem;
-  text-decoration: none;
-}
-
 a:focus-visible {
   outline: 2px solid var(--color-primary-strong);
   outline-offset: 4px;
@@ -152,6 +146,12 @@ a:focus-visible {
   .dashboard-top,
   .dashboard-sections {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .architecture-panel {
+    aspect-ratio: auto;
+    justify-self: stretch;
+    max-width: none;
   }
 
   .panel {
