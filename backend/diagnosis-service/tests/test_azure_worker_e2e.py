@@ -9,8 +9,8 @@ Two tests:
 - scripted model (the same replies as test_real_benchmark_e2e, one real fix): checks the index fix wins.
 - real model (Gemini, then OpenAI, as in production): the model reads the sample's files and proposes its own
   changes, so nothing about the winner is asserted; it checks the diagnosis completes, every variant is measured
-  or says why not, and prints the comparison. Needs SANDBOX_TEST_REAL_LLM=1, DIAGNOSIS_GEMINI_API_KEY and
-  DIAGNOSIS_OPENAI_API_KEY, and costs a few model calls.
+  or says why not, and prints the comparison. Needs SANDBOX_TEST_REAL_LLM=1 and SANDBOX_TEST_GEMINI_API_KEY
+  and/or SANDBOX_TEST_OPENAI_API_KEY (not the DIAGNOSIS_* names, which conftest clears); costs a few model calls.
 
 azure + storage markers: needs SANDBOX_TEST_AZURE_ACCOUNT_URL (the sandbox storage account, e.g.
 https://garagesandboxjawa.blob.core.windows.net), DIAGNOSIS_TEST_DATABASE_URL, `az login` as a caller with the
@@ -33,10 +33,15 @@ from app.api import dependencies
 from app.api.dependencies import get_db, get_job_runner, get_project_service
 from app.config import Settings
 from app.jobs import InProcessJobRunner
-from app.llm.factory import create_llm_client
+from app.llm.client import LlmClient
+from app.llm.fallback import FallbackLlmClient
+from app.llm.providers.gemini import GeminiProvider
+from app.llm.providers.openai import OpenAIProvider
 from app.sandbox.remote.backend import RemoteBackend
 from app.sandbox.remote.transport import AzureStorageTransport
 from app.sandbox.runner import SandboxBenchmarkRunner
+from app.spec import validate_spec
+from app.spec.extraction import extract_reply
 from app.storage.database import create_session_factory
 from test_real_benchmark_e2e import (  # noqa: F401
     BASE, OWNER, PROJECT, TARGET, Model, Source, check_the_index_fix_is_measured, project_service, wait_for,
@@ -92,6 +97,30 @@ def service_on_azure(database, monkeypatch, model):  # noqa: F811
             connection.execute(text("DELETE FROM diagnoses WHERE project_id = :project"), {"project": PROJECT})
 
 
+class Recording(LlmClient):
+    """Keeps every reply, so a rejected spec or recommendation can be shown when the job fails."""
+
+    def __init__(self, inner: LlmClient) -> None:
+        self.inner = inner
+        self.replies: list[str] = []
+
+    async def complete(self, prompt: str) -> str:
+        reply = await self.inner.complete(prompt)
+        self.replies.append(reply)
+        return reply
+
+    def explain(self) -> str:
+        lines = []
+        for number, reply in enumerate(self.replies, 1):
+            extracted = extract_reply(reply)
+            problems = getattr(extracted, "problems", None)
+            if problems is None and getattr(extracted, "spec", None) is not None:
+                problems = validate_spec(extracted.spec)
+            found = "; ".join(f"{p.path}: {p.message}" for p in problems or []) or "no spec problems"
+            lines.append(f"reply {number} (checked as a spec: {found}):\n{reply[:1500]}")
+        return "\n\n".join(lines)
+
+
 @pytest.fixture
 def azure_server(database, monkeypatch):  # noqa: F811
     with service_on_azure(database, monkeypatch, Model()) as server:
@@ -102,9 +131,27 @@ def azure_server(database, monkeypatch):  # noqa: F811
 def azure_server_real_model(database, monkeypatch):  # noqa: F811
     if os.environ.get("SANDBOX_TEST_REAL_LLM") != "1":
         pytest.skip("Set SANDBOX_TEST_REAL_LLM=1 (and the DIAGNOSIS_*_API_KEY variables) to call the real model")
-    model = create_llm_client(Settings(**TEST_SETTINGS))  # the API keys come from DIAGNOSIS_* variables
-    with service_on_azure(database, monkeypatch, model) as server:
-        yield server
+    # conftest clears every DIAGNOSIS_* variable and swaps the factory's providers for stand-ins, so the real keys
+    # come from SANDBOX_TEST_* names it leaves alone, and the providers are built here, not through the factory.
+    gemini, openai = os.environ.get("SANDBOX_TEST_GEMINI_API_KEY"), os.environ.get("SANDBOX_TEST_OPENAI_API_KEY")
+    settings = Settings(**TEST_SETTINGS, gemini_api_key="unused", openai_api_key="unused")  # model names, timeouts
+    providers = []
+    if gemini:
+        providers.append(GeminiProvider(api_key=gemini, model=settings.gemini_model))
+    if openai:
+        providers.append(OpenAIProvider(api_key=openai, model=settings.openai_model,
+                                        request_timeout=settings.llm_timeout_per_provider))
+    if not providers:
+        pytest.skip("Set SANDBOX_TEST_GEMINI_API_KEY and/or SANDBOX_TEST_OPENAI_API_KEY")
+    if len(providers) == 2:  # production's order: Gemini, then OpenAI
+        model = FallbackLlmClient(primary=providers[0], secondary=providers[1],
+                                  timeout_per_provider=settings.llm_timeout_per_provider,
+                                  timeout_overall=settings.llm_timeout_overall)
+    else:  # one provider alone: a bad key for the other would stop the fallback client, not fall back
+        model = providers[0]
+    recording = Recording(model)
+    with service_on_azure(database, monkeypatch, recording) as (client, sessions):
+        yield client, sessions, recording
 
 
 def test_the_index_fix_is_measured_on_the_azure_worker(azure_server):
@@ -117,15 +164,17 @@ def _metric(summary: dict, name: str) -> str:
 
 
 def test_the_real_model_s_changes_are_measured_on_the_azure_worker(azure_server_real_model):
-    client, sessions = azure_server_real_model
+    client, sessions, recording = azure_server_real_model
     created = client.post(BASE, json={"request_payload": {"goal": "Make customer order lookups fast",
                                                         "sandbox": TARGET}})
     assert created.status_code == 201, created.text
     diagnosis_id = created.json()["id"]
-    wait_for(client, diagnosis_id, lambda d: d["draft_spec_payload"] is not None, 300)
+    drafted = wait_for(client, diagnosis_id,
+                       lambda d: d["draft_spec_payload"] is not None or d["status"] == "FAILED", 300)
+    assert drafted["status"] != "FAILED", f"{drafted['job']}\n\nthe model's replies:\n{recording.explain()}"
     assert client.post(f"{BASE}/{diagnosis_id}/confirm-spec").status_code == 200
     finished = wait_for(client, diagnosis_id, lambda d: d["status"] in ("COMPLETED", "FAILED"), 1800)
-    assert finished["status"] == "COMPLETED", finished["job"]
+    assert finished["status"] == "COMPLETED", f"{finished['job']}\n\nthe model's replies:\n{recording.explain()}"
     result = client.get(f"{BASE}/{diagnosis_id}/result").json()
 
     with sessions() as session:
