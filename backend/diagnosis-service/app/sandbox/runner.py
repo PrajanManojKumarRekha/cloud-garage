@@ -58,6 +58,8 @@ class SandboxRequest:
     variants: list[dict]
     patches: dict[int, dict]  # checked RecommendationPatches by rank
     target: dict  # contracts/sandbox-target.schema.json
+    # A rank's patch rebased on a variant's earlier ones, by variant id (app.patches.rebase_variant_patches)
+    variant_patches: dict[str, dict[int, dict]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -161,7 +163,7 @@ class SandboxBenchmarkRunner:
             except UnsafeArchive as error:
                 raise SandboxFailed(f"the repository archive was refused: {error}") from error
             spaces = await asyncio.to_thread(build_workspaces, snapshot, request.variants, request.patches,
-                                             root / "workspaces")
+                                             root / "workspaces", request.variant_patches)
             runs: list[dict] = []
             unrun: dict[str, str] = {}
             for variant_id in sorted(spaces, key=VARIANT_ORDER.index):

@@ -180,6 +180,18 @@ definitions:
         script:
           - bash .bitbucket/scripts/diagnosis-service-ci.sh build
 
+    # Builds the sandbox worker image (not pushed) and checks it starts far enough to import its own entrypoint.
+    - step: &diagnosis-service-worker-image
+        name: Diagnosis Service — worker image
+        services: [docker]
+        condition:
+          changesets:
+            includePaths: *diagnosis-service-paths
+        script:
+          - export DOCKER_BUILDKIT=1
+          - docker build -f backend/diagnosis-service/worker.Dockerfile -t garage/sandbox-worker:ci backend/diagnosis-service
+          - docker run --rm --entrypoint python garage/sandbox-worker:ci -c "import app.sandbox.remote.__main__"
+
     - step: &frontend-test
         name: Frontend (garage-web) — test
         image: node:24-bookworm
@@ -231,6 +243,7 @@ pipelines:
             - step: *diagnosis-service-test
             - step: *diagnosis-service-lint
             - step: *diagnosis-service-build
+            - step: *diagnosis-service-worker-image
             - step: *frontend-test
             - step: *frontend-lint
             - step: *frontend-build

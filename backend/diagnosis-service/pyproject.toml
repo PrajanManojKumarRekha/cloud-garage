@@ -10,6 +10,9 @@ readme = "README.md"
 requires-python = ">=3.13.1,<3.14"
 dependencies = [
     "alembic>=1.14,<2",
+    "azure-identity>=1.19,<2",
+    "azure-storage-blob>=12.24,<13",
+    "azure-storage-queue>=12.12,<13",
     "docker>=7.1,<8",
     "fastapi>=0.115.6,<1.0",
     "google-generativeai>=0.7.0,<1.0",
@@ -36,6 +39,8 @@ asyncio_default_fixture_loop_scope = "function"
 markers = [
     "storage: PostgreSQL integration tests requiring DIAGNOSIS_TEST_DATABASE_URL",
     "docker: tests against a real Docker engine, run only with SANDBOX_TEST_DOCKER=1",
+    "azurite: tests against the Azure Storage emulator, run only with SANDBOX_TEST_AZURITE set to its connection string",
+    "azure: tests against the real sandbox worker in Azure, run only with SANDBOX_TEST_AZURE_ACCOUNT_URL set",
 ]
 
 [tool.setuptools.packages.find]

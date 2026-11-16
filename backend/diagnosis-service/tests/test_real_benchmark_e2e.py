@@ -182,8 +182,11 @@ def wait_for(client: httpx.Client, diagnosis_id: str, done, seconds: int) -> dic
 
 
 def test_the_index_fix_is_measured_as_the_winner(server):
-    client, sessions = server
+    check_the_index_fix_is_measured(*server)
 
+
+def check_the_index_fix_is_measured(client, sessions):
+    """Run the whole diagnosis through the API and check what was measured (shared with the remote e2e test)."""
     created = client.post(BASE, json={"request_payload": {"goal": "Make customer order lookups fast",
                                                         "sandbox": TARGET}})
     assert created.status_code == 201, created.text

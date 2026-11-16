@@ -80,12 +80,15 @@ def _apply(root: Path, patch: dict) -> str | None:
 
 def build_workspaces(
     snapshot: Path, variants: list[dict], patches: dict[int, dict], root: Path,
+    variant_patches: dict[str, dict[int, dict]] | None = None,
 ) -> dict[str, Workspace]:
     """A Workspace per variant (by id) under `root`, which must not exist yet.
 
     `variants` follow contracts/variant.schema.json; `patches` are checked RecommendationPatches by rank (a rank
-    missing from it has no code change, so its variants cannot be built).
+    missing from it has no code change, so its variants cannot be built). `variant_patches` replaces a rank's patch
+    for one variant only (a patch rebased on that variant's earlier ones, app.patches.rebase_variant_patches).
     """
+    variant_patches = variant_patches or {}
     if root.exists():
         raise ValueError(f"{root} already exists; workspaces need a new folder")
     root.mkdir(parents=True)
@@ -97,8 +100,9 @@ def build_workspaces(
         path = root / variant_id
         shutil.copytree(snapshot, path, symlinks=True)
         problem = None
+        own = variant_patches.get(variant_id, {})
         for rank in sorted(variant["recommendationRanks"]):
-            patch = patches.get(rank)
+            patch = own.get(rank) or patches.get(rank)
             if patch is None:
                 problem = f"recommendation {rank} has no code change"
                 break

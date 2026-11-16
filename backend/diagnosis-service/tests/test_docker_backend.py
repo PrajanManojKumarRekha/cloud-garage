@@ -94,8 +94,9 @@ class Client:
 
     def list(self, all=False, filters=None):
         label = (filters or {}).get("label", "")
-        key, _, value = label.partition("=")
-        return [c for c in self.containers_made.values() if not c.removed and c.labels.get(key) == value]
+        key, has_value, value = label.partition("=")
+        return [c for c in self.containers_made.values()
+                if not c.removed and key in c.labels and (not has_value or c.labels[key] == value)]
 
 
 class _Networks:
@@ -110,8 +111,10 @@ class _Networks:
     def get(self, name):
         return self.client.networks_made.setdefault(name, Network(self.client, name, {}))
 
-    def list(self, names=None):
-        return [n for n in self.client.networks_made.values() if n.name in (names or []) and not n.removed]
+    def list(self, names=None, filters=None):
+        label = (filters or {}).get("label")
+        return [n for n in self.client.networks_made.values() if not n.removed
+                and (names is None or n.name in names) and (label is None or label in n.attrs["Labels"])]
 
 
 class _Images:
@@ -336,6 +339,27 @@ async def test_stopping_removes_every_container_and_the_network_and_can_be_repea
 
 
 @pytest.mark.asyncio
+async def test_stop_all_removes_every_sandbox_but_nothing_else():
+    client = Client()
+    docker = backend(client)
+    first = await docker.start(spec())
+    other = DockerBackend("garage/sandbox-harness:dev", "garage_default", client=client)
+    second = await other.start(ExecutionSpec(**{**spec().__dict__, "execution_id": UUID(int=7)}))
+    orphan = client.networks.create("garage-orphan", driver="bridge", internal=True, labels={LABEL: "garage-orphan"})
+    stray = client.create("python:3.13", name="garage-gone-app", labels={LABEL: "garage-gone"})  # its network is gone
+    unrelated = client.create("redis:7", name="not-a-sandbox", labels={"other": "x"})
+    shared = client.networks.create("garage-sandbox-results", driver="bridge")
+
+    await docker.stop_all()
+
+    assert first != second
+    assert all(c.removed for c in client.containers_made.values() if LABEL in c.labels)
+    assert client.networks_made[first].removed and client.networks_made[second].removed and orphan.removed
+    assert stray.removed
+    assert not unrelated.removed and not shared.removed
+
+
+@pytest.mark.asyncio
 async def test_removing_an_image_that_is_already_gone_is_fine():
     client = Client()
     docker = backend(client)
@@ -368,15 +392,35 @@ async def test_measured_containers_get_dedicated_cores_instead_of_a_cpu_quota():
         "cpuset_cpus": "2", "nano_cpus": None, "mem": "2g"}
 
 
-@pytest.mark.parametrize("cpus, expected", [(10, "2"), (6, "2"), (5, None)])
+@pytest.mark.parametrize("cpus, expected", [(10, "2"), (6, "2"), (5, None), (4, "2"), (3, None)])
 @pytest.mark.asyncio
-async def test_auto_pins_cores_only_when_the_engine_has_enough(cpus, expected):
+async def test_auto_pins_cores_only_for_the_engine_sizes_it_has_a_layout_for(cpus, expected):
     client = Client(cpus=cpus)
 
     await backend(client, cpu_sets=AUTO).start(spec())
 
     assert limits(client, "app")["cpuset_cpus"] == expected
     assert (limits(client, "app")["nano_cpus"] is None) == (expected is not None)
+
+
+@pytest.mark.asyncio
+async def test_a_four_core_engine_gives_core_zero_to_the_engine_and_one_core_to_each_measured_role():
+    client = Client(cpus=4)
+
+    await backend(client, cpu_sets=AUTO).start(spec())
+
+    assert limits(client, "db")["cpuset_cpus"] == "1"
+    assert limits(client, "app")["cpuset_cpus"] == "2"
+    assert limits(client, "harness")["cpuset_cpus"] == "3"
+
+
+@pytest.mark.asyncio
+async def test_a_larger_engine_keeps_the_wider_layout():
+    client = Client(cpus=8)
+
+    await backend(client, cpu_sets=AUTO).start(spec())
+
+    assert [limits(client, role)["cpuset_cpus"] for role in ("db", "app", "harness")] == ["5", "2", "3-4"]
 
 
 @pytest.mark.asyncio
