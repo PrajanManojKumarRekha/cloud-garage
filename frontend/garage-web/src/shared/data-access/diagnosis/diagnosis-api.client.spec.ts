@@ -226,6 +226,31 @@ describe('DiagnosisApiClient', () => {
     await expect(requestResult).resolves.toEqual(result);
   });
 
+  it('returns measured sandbox results without dropping their metrics or decision', async () => {
+    const measured: DiagnosisResult = {
+      ...result,
+      source: 'sandbox',
+      variants: result.variants.map((variant, index) => ({
+        variantId: variant.variantId,
+        disposition: 'scored',
+        runCount: 3,
+        metrics: { latencyP95: { median: [120, 90, 110, 60][index], variance: 4 } },
+        score: [1, 0.75, 0.92, 0.5][index],
+        inParetoSet: variant.variantId === 'solo',
+      })),
+      decision: { result: 'winner', variantIds: ['solo'] },
+      explanation: 'The solo variant had the lowest measured latency.',
+    };
+    const response = firstValueFrom(client.getProjectDiagnosisResult(projectId, diagnosis.id));
+    const request = http.expectOne(
+      `/api/v1/projects/${projectId}/diagnoses/${diagnosis.id}/result`,
+    );
+
+    expect(request.request.method).toBe('GET');
+    request.flush(measured);
+    await expect(response).resolves.toEqual(measured);
+  });
+
   it('preserves HTTP errors so the page can tell a missing project apart', async () => {
     const result = firstValueFrom(client.listProjectDiagnoses(projectId));
     const assertion = expect(result).rejects.toMatchObject({ status: 404 });

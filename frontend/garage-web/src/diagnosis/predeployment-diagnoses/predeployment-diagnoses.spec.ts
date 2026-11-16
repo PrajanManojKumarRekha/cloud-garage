@@ -729,6 +729,46 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(fixture.nativeElement.querySelector('app-diagnosis-latest-summary')).toBeNull();
   });
 
+  it('renders measured sandbox results with run counts, metrics and the winning variant', () => {
+    const result = diagnosisResult({
+      source: 'sandbox',
+      variants: diagnosisResult().variants.map((variant, index) => ({
+        variantId: variant.variantId,
+        disposition: 'scored',
+        runCount: 3,
+        metrics: { latencyP95: { median: [120, 90, 110, 60][index], variance: 4 } },
+        score: [1, 0.75, 0.92, 0.5][index],
+        inParetoSet: variant.variantId === 'solo',
+      })),
+      decision: { result: 'winner', variantIds: ['solo'] },
+      explanation: 'The solo variant had the lowest measured latency.',
+    });
+    getDiagnosisResult.mockReturnValue(of(result));
+    createDiagnosis.mockReturnValue(of(diagnosis({ status: 'COMPLETED' })));
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find slow orders.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const summary = element.querySelector('.result-summary')!;
+    expect(summary.textContent).toContain('Recommended variant');
+    expect(summary.textContent).toContain('The solo variant had the lowest measured latency.');
+    expect(summary.querySelector('.decision-variants')?.textContent?.trim()).toBe('solo');
+    expect(summary.textContent).toContain('3 runs per variant');
+    const variants = element.querySelectorAll('.variant-card');
+    expect(variants).toHaveLength(4);
+    variants.forEach((card) => {
+      expect(card.textContent).toContain('3 completed runs');
+      expect(card.textContent).toContain('variance 4');
+    });
+    expect(variants[0].textContent).toContain('latencyP95 median: 120');
+    expect(variants[3].textContent).toContain('latencyP95 median: 60');
+    expect(element.textContent).not.toContain('Not measured yet');
+    expect(element.textContent).not.toContain('Real benchmarking has not been performed');
+  });
+
   it('labels source none as not measured and suppresses variant metrics', () => {
     const result = diagnosisResult({
       variants: diagnosisResult().variants.map((variant) => ({

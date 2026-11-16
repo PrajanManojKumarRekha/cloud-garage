@@ -236,3 +236,12 @@ the form. For new benchmark-enabled diagnoses, the backend saves a draft with
 30-second measurements, 4 virtual users and 3 runs per variant. Review these
 values before confirming. The harness uses a 10-second warmup per variant.
 Existing confirmed diagnoses retain their saved workload and run count.
+
+### Benchmark result sources
+
+The result type follows `contracts/diagnosis-result.schema.json`: `sandbox`
+identifies real measurements, `simulated` identifies generated test measurements,
+and `none` identifies a result without measurements. Tests cover displaying
+sandbox run counts, medians, variance and the selected winner, and retaining the
+Not measured display with hidden metrics for results without measurements.
+These fixture-based UI tests do not replace a live linked-repository benchmark.

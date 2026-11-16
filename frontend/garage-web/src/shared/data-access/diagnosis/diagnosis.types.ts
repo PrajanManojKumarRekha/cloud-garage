@@ -106,7 +106,7 @@ export interface DiagnosisRecommendation {
   evidence?: string[];
 }
 
-export type DiagnosisResultSource = 'none' | 'simulated';
+export type DiagnosisResultSource = 'none' | 'simulated' | 'sandbox';
 export type DiagnosisDecisionResult = 'winner' | 'tie' | 'noValidVariant' | 'notMeasured';
 export type DiagnosisVariantDisposition =
   | 'scored'
