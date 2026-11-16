@@ -10,18 +10,49 @@ section {
   min-height: 0;
 }
 
+section.empty-panel {
+  position: relative;
+}
+
+.empty-panel .panel-content {
+  overflow: visible;
+}
+
+.empty-panel .panel-header {
+  position: relative;
+  z-index: 1;
+}
+
+.empty-panel .panel-controls {
+  position: relative;
+  z-index: 1;
+}
+
+.empty-panel .empty-state {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+}
+
 .panel-header {
-  align-items: flex-start;
+  align-items: center;
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
   justify-content: space-between;
   min-height: 2.45rem;
 }
 
 .heading-content {
-  align-items: flex-start;
+  align-items: center;
   display: flex;
-  gap: 0.75rem;
+  flex: 1 1 0;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.heading-content > div {
   min-width: 0;
 }
 
@@ -62,13 +93,6 @@ h2 {
   margin: 0;
 }
 
-.heading-content p {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
-  margin: 0.2rem 0 0;
-}
-
 .panel-body,
 .panel-content {
   min-height: 0;
@@ -77,8 +101,8 @@ h2 {
 .panel-body {
   display: grid;
   flex: 1;
-  gap: 0.75rem;
-  grid-template-rows: 1.75rem minmax(0, 1fr);
+  gap: var(--space-3);
+  grid-template-rows: minmax(1.75rem, auto) minmax(0, 1fr);
 }
 
 .panel-content {
@@ -89,16 +113,29 @@ h2 {
   overflow-y: auto;
 }
 
-.view-all {
-  align-self: flex-start;
-  white-space: nowrap;
+.panel-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  justify-content: space-between;
 }
 
 .filters {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  min-height: 1.75rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.panel-actions {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  justify-content: flex-end;
 }
 
 .filter {
@@ -212,7 +249,24 @@ h2 {
 }
 
 .add-button {
-  align-self: flex-start;
+  height: var(--button-height-sm);
+  padding: 0;
+  width: var(--button-height-sm);
+}
+
+.add-button svg {
+  height: var(--font-size-base);
+  width: var(--font-size-base);
+}
+
+.add-button path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+.view-all {
   white-space: nowrap;
 }
 
@@ -274,4 +328,24 @@ h2 {
 .dialog-close:focus-visible {
   border-color: var(--color-primary-strong);
   color: var(--color-text);
+}
+
+@media (max-width: 1200px) {
+  .panel-header {
+    flex-wrap: wrap;
+  }
+
+  .heading-content {
+    flex-basis: auto;
+  }
+
+  .panel-actions {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  section.empty-panel {
+    min-height: 22rem;
+  }
 }

@@ -1,4 +1,7 @@
-<section aria-labelledby="database-tables-heading">
+<section
+  [class.empty-panel]="filteredTables().length === 0"
+  aria-labelledby="database-tables-heading"
+>
   <div class="panel-header">
     <div class="heading-content">
       <span class="icon-tile" aria-hidden="true">
@@ -11,37 +14,48 @@
       </span>
       <div>
         <h2 id="database-tables-heading">Database Tables</h2>
-        <p>Browse database tables</p>
       </div>
     </div>
-    <button class="btn btn--secondary btn--sm view-all" type="button">View all</button>
-    @if (!addingTable()) {
-      <button class="btn btn--primary btn--sm add-button" type="button" (click)="showAddForm()">
-        Add table
-      </button>
-    }
+    <div class="panel-actions" role="group" aria-label="Database table actions">
+      <button class="btn btn--secondary btn--sm view-all" type="button">View all</button>
+      @if (!addingTable()) {
+        <button
+          class="btn btn--primary btn--sm add-button"
+          type="button"
+          aria-label="Add table"
+          title="Add table"
+          (click)="showAddForm()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      }
+    </div>
   </div>
 
   <div class="panel-body">
-    <div class="filters" aria-label="Filter database tables">
-      @for (schema of schemas(); track schema) {
-        <button
-          type="button"
-          class="filter"
-          [class.active]="selectedSchema() === schema"
-          [attr.aria-pressed]="selectedSchema() === schema"
-          (click)="selectSchema(schema)"
-        >
-          {{ schema }}
-          @if (schema === 'All') {
-            <span class="filter-count">{{ tables().length }}</span>
-          } @else {
-            <span class="filter-count">
-              {{ tables().filter((table) => table.schemaName === schema).length }}
-            </span>
-          }
-        </button>
-      }
+    <div class="panel-controls">
+      <div class="filters" aria-label="Filter database tables">
+        @for (schema of schemas(); track schema) {
+          <button
+            type="button"
+            class="filter"
+            [class.active]="selectedSchema() === schema"
+            [attr.aria-pressed]="selectedSchema() === schema"
+            (click)="selectSchema(schema)"
+          >
+            {{ schema }}
+            @if (schema === 'All') {
+              <span class="filter-count">{{ tables().length }}</span>
+            } @else {
+              <span class="filter-count">
+                {{ tables().filter((table) => table.schemaName === schema).length }}
+              </span>
+            }
+          </button>
+        }
+      </div>
     </div>
 
     <div class="panel-content">

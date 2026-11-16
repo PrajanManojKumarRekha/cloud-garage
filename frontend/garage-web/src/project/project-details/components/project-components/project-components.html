@@ -1,4 +1,8 @@
-<section class="project-components" aria-labelledby="project-components-heading">
+<section
+  class="project-components"
+  [class.empty-panel]="components().length === 0"
+  aria-labelledby="project-components-heading"
+>
   <div class="panel-header">
     <div class="heading-content">
       <span class="icon-tile" aria-hidden="true">
@@ -9,7 +13,6 @@
       </span>
       <div>
         <h2 id="project-components-heading">Components</h2>
-        <p>Explore project components</p>
       </div>
     </div>
 

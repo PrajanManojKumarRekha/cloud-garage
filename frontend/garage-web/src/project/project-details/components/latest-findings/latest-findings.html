@@ -1,4 +1,7 @@
-<section aria-labelledby="latest-findings-heading">
+<section
+  [class.empty-panel]="status() !== 'loading' && status() !== 'error' && findings().length === 0"
+  aria-labelledby="latest-findings-heading"
+>
   <div class="panel-header">
     <div class="heading-content">
       <span class="icon-tile" aria-hidden="true">
@@ -9,7 +12,6 @@
       </span>
       <div>
         <h2 id="latest-findings-heading">Latest Findings</h2>
-        <p>From the latest completed diagnosis</p>
       </div>
     </div>
     <a
