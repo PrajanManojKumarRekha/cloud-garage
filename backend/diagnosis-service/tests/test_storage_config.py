@@ -12,7 +12,8 @@ from app.storage.database import (
 
 @pytest.mark.parametrize("value", ["", "bad-url-secret", "sqlite:///unused.db", "postgresql://localhost/test"])
 def test_invalid_database_url_is_rejected_without_exposing_value(value):
-    with pytest.raises(ValueError) as error:
+    """A RuntimeError, not a ValueError: this is a misconfiguration, not bad client input."""
+    with pytest.raises(RuntimeError) as error:
         create_database_engine(value)
     assert "DIAGNOSIS_DATABASE_URL" in str(error.value)
     if value:
@@ -21,7 +22,7 @@ def test_invalid_database_url_is_rejected_without_exposing_value(value):
 
 def test_database_url_is_only_required_when_storage_is_requested(monkeypatch):
     monkeypatch.delenv("DIAGNOSIS_DATABASE_URL", raising=False)
-    with pytest.raises(ValueError, match="required"):
+    with pytest.raises(RuntimeError, match="required"):
         create_database_engine()
 
 
