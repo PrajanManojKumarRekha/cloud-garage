@@ -248,6 +248,7 @@ async def test_the_harness_gets_the_workload_and_can_reach_the_diagnosis_service
     assert env["TARGET_URL"] == "http://app:8000" and env["HEALTH_PATH"] == "/health"
     assert (env["SEEDS"], env["DURATION_SECONDS"], env["VIRTUAL_USERS"], env["VARIANT_ID"]) == ("7,8,9", "60", "10",
                                                                                                  "sandboxA")
+    assert env["WARMUP_SECONDS"] == "10"
     assert env["TESTS_EXIT_CODE"] == "3"
     assert env["REQUESTS_JSON"] == '[{"method": "GET", "path": "/orders", "expectStatus": 200}]'
     assert (env["METRICS_JSON"], env["GATE_JSON"]) == ('["latencyP95"]', '[{"type": "testsPass"}]')

@@ -232,5 +232,7 @@ and test arguments `python`, `-m`, `unittest`, `-q` on separate lines. Add GET p
 The repository must already be linked; this form does not link repositories.
 
 Turning benchmarking off omits the target. Switching projects closes and clears
-the form. This form does not yet enforce the agreed fixed benchmark timings;
-those are a separate backend checkpoint.
+the form. For new benchmark-enabled diagnoses, the backend saves a draft with
+30-second measurements, 4 virtual users and 3 runs per variant. Review these
+values before confirming. The harness uses a 10-second warmup per variant.
+Existing confirmed diagnoses retain their saved workload and run count.

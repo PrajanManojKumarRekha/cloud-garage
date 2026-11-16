@@ -1702,3 +1702,19 @@ is created or queued on those failures. Legacy targets without the ID are unchan
 The full target is stored in the existing request JSON and returned by diagnosis
 detail; no migration is needed. The runner still uses repository/build settings.
 The ID supports future history/report labels, not proof of successful measurement.
+
+### Fixed benchmark workload (SCRUM-148)
+
+New diagnosis drafts with `request_payload.sandbox` use 30 seconds per measured
+run, 4 virtual users and 3 runs per variant. These values replace the model's
+workload and run count before the draft is saved, including compiler fallback
+drafts. Other spec fields remain unchanged. The existing draft review shows the
+workload and run count; confirmation hashes and locks those saved values.
+Diagnoses without a sandbox target retain their existing draft behavior.
+Previously confirmed specs are not rewritten when their experiment runs.
+
+The Docker backend explicitly supplies `WARMUP_SECONDS=10` to the harness, also
+when used by the remote sandbox worker. Warmup happens once per variant before
+the three measured runs; it is not counted as a measured run. A target still
+requires a configured sandbox runner, buildable service and passing correctness
+checks to produce measurements.
