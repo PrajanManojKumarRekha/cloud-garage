@@ -31,7 +31,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,prometheus
+  prometheus:
+    metrics:
+      export:
+        enabled: true
   endpoint:
     health:
       probes:
@@ -44,6 +48,9 @@ management:
           include: readinessState,db
 
 garage:
+  management:
+    # When false, /actuator/metrics and /actuator/prometheus return 403 (health stays public).
+    expose-metrics: false
   internal:
     # Shared secret other Garage services send as X-Internal-Secret; empty switches /internal off.
     secret: ${INTERNAL_API_SECRET:}

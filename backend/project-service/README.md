@@ -87,4 +87,26 @@ Actuator exposes only:
 - `/actuator/health/liveness`
 - `/actuator/health/readiness`
 
+With profile `dev-local`, `garage.management.expose-metrics=true` also exposes `/actuator/metrics` and
+`/actuator/prometheus` for local Get Project Context investigation. In cloud profiles those endpoints
+return 403; health probes stay public.
+
+Custom timers (no project or user tags):
+
+| Metric | Scope |
+| --- | --- |
+| `garage.project.context.get` | Full Get Project Context operation |
+| `garage.project.context.repo.project` | Project ownership lookup |
+| `garage.project.context.repo.components` | Component list query |
+| `garage.project.context.repo.relationships` | Relationship list query |
+| `garage.project.context.repo.environments` | Environment list query |
+| `garage.project.context.repo.database_tables` | Database table metadata query |
+
+Example (service on `:8082` with `dev-local`):
+
+```bash
+curl -s http://localhost:8082/actuator/metrics/garage.project.context.get
+curl -s http://localhost:8082/actuator/prometheus | grep garage_project_context
+```
+
 Readiness includes PostgreSQL connectivity; liveness does not depend on external systems.

@@ -4,6 +4,8 @@ import static com.garage.projectservice.support.ProjectFixtures.project;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -12,6 +14,7 @@ import com.garage.projectservice.domain.model.DatabaseTable;
 import com.garage.projectservice.domain.model.Environment;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.metrics.ProjectContextMetrics;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
 import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
@@ -19,6 +22,8 @@ import com.garage.projectservice.persistence.repository.DatabaseTableCrudReposit
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -39,7 +44,33 @@ class GetProjectContextServiceTest {
 
   @Mock private DatabaseTableCrudRepository databaseTableRepository;
 
+  @Mock private ProjectContextMetrics metrics;
+
   @InjectMocks private GetProjectContextService service;
+
+  @BeforeEach
+  void metricsPassThrough() {
+    lenient().when(metrics.recordGet(any())).thenAnswer(invocation -> invokeSupplier(invocation.getArgument(0)));
+    lenient()
+        .when(metrics.recordProjectLookup(any()))
+        .thenAnswer(invocation -> invokeSupplier(invocation.getArgument(0)));
+    lenient()
+        .when(metrics.recordComponents(any()))
+        .thenAnswer(invocation -> invokeSupplier(invocation.getArgument(0)));
+    lenient()
+        .when(metrics.recordRelationships(any()))
+        .thenAnswer(invocation -> invokeSupplier(invocation.getArgument(0)));
+    lenient()
+        .when(metrics.recordEnvironments(any()))
+        .thenAnswer(invocation -> invokeSupplier(invocation.getArgument(0)));
+    lenient()
+        .when(metrics.recordDatabaseTables(any()))
+        .thenAnswer(invocation -> invokeSupplier(invocation.getArgument(0)));
+  }
+
+  private static Object invokeSupplier(Object argument) {
+    return ((Supplier<?>) argument).get();
+  }
 
   @Test
   void returnsOwnedProjectContextWithEmptyMetadata() {
