@@ -1,5 +1,6 @@
 """Turn recommendations into exact code edits (contracts/recommendation-patch.schema.json)."""
 
+from app.patches.combining import rebase_variant_patches
 from app.patches.edits import apply_edits
 from app.patches.generation import NO_FILES, PatchSet, generate_patches
 from app.patches.prompting import BuiltPatchPrompt, build_patch_prompt, build_patch_retry_prompt
@@ -13,5 +14,6 @@ __all__ = [
     "build_patch_prompt",
     "build_patch_retry_prompt",
     "generate_patches",
+    "rebase_variant_patches",
     "validate_patch",
 ]

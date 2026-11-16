@@ -125,16 +125,30 @@ def _not_shown_block(left_out: list[str]) -> str:
             "cannot be changed:\n<files_not_shown>\n" + "\n".join(listed) + "\n</files_not_shown>")
 
 
-def build_patch_prompt(project: ProjectContext, recommendation: dict, patch_schema: dict) -> BuiltPatchPrompt:
-    """The prompt for one recommendation, which must already be checked against the recommendation contract."""
+def _earlier_block(earlier_ranks: tuple[int, ...]) -> str:
+    listed = ", ".join(f"recommendation {rank}" for rank in earlier_ranks)
+    return (f"The files shown already include the code changes for {listed}, which run together with this one. "
+            "Keep those changes, and copy every search text from the files exactly as shown here.")
+
+
+def build_patch_prompt(
+    project: ProjectContext, recommendation: dict, patch_schema: dict, earlier_ranks: tuple[int, ...] = (),
+) -> BuiltPatchPrompt:
+    """The prompt for one recommendation, which must already be checked against the recommendation contract.
+
+    `earlier_ranks` names recommendations whose changes `project`'s files already include (a variant's earlier
+    patches), so the model builds on them rather than on the original code.
+    """
     rank = recommendation["rank"]
     ordered = _ordered(project.files, project.components, recommendation["bottleneck"]["componentId"])
     shown, left_out = _choose(ordered)
     parts = [
         _INSTRUCTIONS.format(rank=rank, max_reply=MAX_REPLY_CHARS, schema=json.dumps(patch_schema, indent=2)),
         _recommendation_block(recommendation, project.components),
-        _files_block(shown),
     ]
+    if earlier_ranks:
+        parts.append(_earlier_block(earlier_ranks))
+    parts.append(_files_block(shown))
     if left_out:
         parts.append(_not_shown_block(left_out))
     parts.append(_CLOSING)

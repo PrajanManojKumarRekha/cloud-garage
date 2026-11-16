@@ -4,7 +4,8 @@ draftSpec:     goal -> compile_spec -> the draft spec, for the user to confirm.
 runExperiment: locked spec + project context -> generate_recommendations -> plan_variants
                -> measure -> score_variants -> the DiagnosisResult.
                Measuring is real when a sandbox job is given (the user's service, built per variant with the
-               recommendations' code changes from generate_patches), simulated with a benchmark runner (tests),
+               recommendations' code changes from generate_patches, rebased where a variant's changes collide),
+               simulated with a benchmark runner (tests),
                and skipped with neither: then the result says the variants were "not measured".
 
 Each step's own error goes up unchanged, so the job can classify it (app/jobs/lifecycle.classify)
@@ -18,7 +19,7 @@ from uuid import UUID
 
 from app.jobs.benchmark import BenchmarkRunner
 from app.llm.client import LlmClient
-from app.patches import generate_patches
+from app.patches import generate_patches, rebase_variant_patches
 from app.recommendations import ProjectContext, RecommendationResult, generate_recommendations
 from app.sandbox.runner import Measurement, SandboxRequest
 from app.scoring import not_measured_result, score_variants
@@ -66,9 +67,11 @@ async def run_experiment(
     variants = plan_variants(recommendations.recommendations).variants
     if sandbox is not None:
         patches = await generate_patches(context, recommendations.recommendations, llm)
+        rebased = await rebase_variant_patches(context, recommendations.recommendations, variants,
+                                               patches.patches, llm)
         measured = await sandbox.runner.measure(SandboxRequest(
             sandbox.diagnosis_id, sandbox.project_id, sandbox.owner_id, locked, variants, patches.patches,
-            sandbox.target))
+            sandbox.target, rebased))
         result = score_variants(locked, measured.runs, not_benchmarked=measured.not_benchmarked)
         return ExperimentOutcome(recommendations, variants, measured.runs, result)
     if runner is None:

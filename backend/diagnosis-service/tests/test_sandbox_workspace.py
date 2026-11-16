@@ -90,6 +90,18 @@ def test_two_recommendations_that_change_the_same_text_conflict(snapshot):
                                          "copy it exactly from the file shown")
 
 
+def test_a_variant_s_own_rebased_patch_is_used_instead_of_the_shared_one(snapshot):
+    patches = {1: PATCHES[1], 2: replace(2, "app/db.py", "POOL = 5", "POOL = 9")}
+    rebased = {"sandboxA": {2: replace(2, "app/db.py", "POOL = 20", "POOL = 20\nREUSE = True")}}
+    variants = [{"id": "sandboxA", "recommendationRanks": [1, 2]}, {"id": "solo", "recommendationRanks": [2]}]
+
+    spaces = build_workspaces(snapshot, variants, patches, snapshot.parent / "workspaces", variant_patches=rebased)
+
+    assert spaces["sandboxA"].status == "ready"
+    assert read(spaces["sandboxA"].path / "app" / "db.py") == "POOL = 20\nREUSE = True\n"
+    assert read(spaces["solo"].path / "app" / "db.py") == "POOL = 9\n"  # other variants keep the shared patch
+
+
 def test_creating_a_file_that_exists_in_the_repository_is_refused(snapshot):
     spaces = build(snapshot, {1: {"rank": 1, "edits": [{"path": "app/db.py", "create": "POOL = 1\n"}]}},
                    [{"id": "solo", "recommendationRanks": [1]}])
