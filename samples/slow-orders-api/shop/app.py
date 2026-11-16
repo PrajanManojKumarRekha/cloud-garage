@@ -6,24 +6,18 @@ Standard library only. The database is built into the image by seed.py.
 import json
 import re
 import sqlite3
-import threading
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 DATABASE = Path(__file__).parent / "shop.db"
 ORDERS_PATH = re.compile(r"^/customers/(\d+)/orders$")
-_local = threading.local()
-
-
-def connection() -> sqlite3.Connection:
-    if not hasattr(_local, "db"):
-        _local.db = sqlite3.connect(f"file:{DATABASE}?mode=ro", uri=True)
-    return _local.db
 
 
 def customer_orders(customer_id: int) -> dict:
-    rows = connection().execute(
-        "SELECT id, total FROM orders WHERE customer_id = ? ORDER BY id", (customer_id,)).fetchall()
+    with closing(sqlite3.connect(f"file:{DATABASE}?mode=ro", uri=True)) as db:
+        rows = db.execute(
+            "SELECT id, total FROM orders WHERE customer_id = ? ORDER BY id", (customer_id,)).fetchall()
     return {"customerId": customer_id, "orders": len(rows), "total": round(sum(total for _, total in rows), 2)}
 
 

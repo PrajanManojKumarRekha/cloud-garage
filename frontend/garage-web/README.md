@@ -199,3 +199,49 @@ in others. Use the custom domain as `auth0.domain`.
 Development and production both send requests to `/api/**`. The Auth0 HTTP interceptor
 attaches the bearer token, and the API gateway validates it, resolves the user, and
 injects `X-User-Id`. The frontend does not set that header.
+
+### Optional benchmark target
+
+`DiagnosisService.createProjectDiagnosis(projectId, goal, sandbox?)` accepts a
+benchmark target matching `contracts/sandbox-target.schema.json`. When supplied,
+the API client sends it as `request_payload.sandbox` alongside `goal`. When omitted,
+the request contains only the goal. The backend validates target values.
+Commands such as `testCommand` are argument arrays; ordinary settings must not
+contain credentials. The form described below supplies this optional target.
+Benchmark duration, user count, warmup, and run count are handled separately.
+
+### Configure a benchmark in Run diagnosis
+
+Enable **Benchmark this service**, select a linked repository, and optionally
+select a saved component. The component list is filtered by repository; selecting
+one attaches its component ID and suggests its source folder as the Docker build
+folder. Check that suggestion: Docker build folders can differ from source folders.
+Manual setup is available without a component ID.
+
+Enter the container port, readiness health path, and correctness-test arguments
+(one per line, without shell parsing). Tests must be available inside the built
+image and exit with code 0 to pass. Add 1–5 workload requests with method, path,
+expected status, traffic weight, and optional JSON body. No credential fields are
+provided; use test data and do not include credentials in these values.
+
+For the Garage monorepo sample, use component `slow-orders-api`, build folder
+`samples/slow-orders-api`, Dockerfile `Dockerfile`, port `8000`, health `/health`,
+and test arguments `python`, `-m`, `unittest`, `-q` on separate lines. Add GET paths
+`/customers/17/orders`, `/customers/423/orders`, `/customers/999/orders`, all expecting
+200, with weights 3, 2, 1. For a standalone sample repository use build folder `.`.
+The repository must already be linked; this form does not link repositories.
+
+Turning benchmarking off omits the target. Switching projects closes and clears
+the form. For new benchmark-enabled diagnoses, the backend saves a draft with
+30-second measurements, 4 virtual users and 3 runs per variant. Review these
+values before confirming. The harness uses a 10-second warmup per variant.
+Existing confirmed diagnoses retain their saved workload and run count.
+
+### Benchmark result sources
+
+The result type follows `contracts/diagnosis-result.schema.json`: `sandbox`
+identifies real measurements, `simulated` identifies generated test measurements,
+and `none` identifies a result without measurements. Tests cover displaying
+sandbox run counts, medians, variance and the selected winner, and retaining the
+Not measured display with hidden metrics for results without measurements.
+These fixture-based UI tests do not replace a live linked-repository benchmark.

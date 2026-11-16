@@ -1,0 +1,193 @@
+<fieldset [disabled]="disabled()" class="benchmark-target">
+  <legend class="visually-hidden">Optional benchmark</legend>
+  <label class="toggle">
+    <span class="toggle-copy">
+      <span class="toggle-title">Benchmark this service</span>
+      <span class="toggle-description">{{
+        enabled()
+          ? 'Measure performance in a sandbox.'
+          : 'Without a target, results are labelled “Not measured”.'
+      }}</span>
+    </span>
+    <input type="checkbox" [checked]="enabled()" (change)="toggle($event)" />
+  </label>
+  @if (enabled()) {
+    <section class="form-section" aria-labelledby="benchmark-service-heading">
+      <h3 id="benchmark-service-heading">Service</h3>
+      @if (!repositories().length) {
+        <p class="empty-state" role="alert">
+          Link a repository in project settings to configure a benchmark.
+        </p>
+      }
+      <div class="field-grid">
+        <div class="field">
+          <label for="benchmark-repository">Linked repository</label>
+          <select
+            id="benchmark-repository"
+            [value]="repositoryId()"
+            (change)="selectRepository($event)"
+            [attr.aria-invalid]="!!error('repositoryId')"
+            aria-describedby="benchmark-repository-error"
+          >
+            <option value="">Select a repository</option>
+            @for (repository of repositories(); track repository.id) {
+              <option [value]="repository.id">{{ repository.name }}</option>
+            }
+          </select>
+          <p id="benchmark-repository-error" class="error" aria-live="polite">
+            {{ error('repositoryId') }}
+          </p>
+        </div>
+        <div class="field">
+          <label for="benchmark-component">Service / component</label>
+          <select
+            id="benchmark-component"
+            [value]="componentId()"
+            (change)="selectComponent($event)"
+            [attr.aria-invalid]="!!error('componentId')"
+            aria-describedby="benchmark-component-error"
+          >
+            <option value="">Configure manually</option>
+            @for (component of availableComponents(); track component.id) {
+              <option [value]="component.id">{{ component.name }}</option>
+            }
+          </select>
+          <p id="benchmark-component-error" class="error" aria-live="polite">
+            {{ error('componentId') }}
+          </p>
+        </div>
+      </div>
+    </section>
+    <section class="form-section" aria-labelledby="benchmark-build-heading">
+      <h3 id="benchmark-build-heading">Build &amp; health</h3>
+      <div class="field-grid">
+        @for (field of fields; track field.key) {
+          <div
+            class="field"
+            [class.field-wide]="field.key === 'ref' || field.key === 'testCommand'"
+          >
+            <label [for]="'benchmark-' + field.key">{{ field.label }}</label>
+            @if (field.key === 'testCommand') {
+              <textarea
+                [id]="'benchmark-' + field.key"
+                rows="4"
+                [placeholder]="field.placeholder"
+                [value]="values()[field.key]"
+                (input)="update(field.key, $event)"
+                (blur)="touch(field.key)"
+                [attr.aria-invalid]="!!error(field.key)"
+                [attr.aria-describedby]="'benchmark-testCommand-help benchmark-testCommand-error'"
+                spellcheck="false"
+              ></textarea>
+              <p id="benchmark-testCommand-help" class="hint">
+                One argument per line. Tests must be installed in the image.
+              </p>
+            } @else {
+              <input
+                [id]="'benchmark-' + field.key"
+                type="text"
+                [attr.inputmode]="field.key === 'port' ? 'numeric' : null"
+                [placeholder]="field.placeholder"
+                [value]="values()[field.key]"
+                (input)="update(field.key, $event)"
+                (blur)="touch(field.key)"
+                [attr.aria-invalid]="!!error(field.key)"
+                [attr.aria-describedby]="'benchmark-' + field.key + '-error'"
+                spellcheck="false"
+              />
+            }
+            <p [id]="'benchmark-' + field.key + '-error'" class="error" aria-live="polite">
+              {{ error(field.key) }}
+            </p>
+          </div>
+        }
+      </div>
+    </section>
+    <section class="form-section" aria-labelledby="benchmark-workload-heading">
+      <div class="section-header">
+        <h3 id="benchmark-workload-heading">
+          Workload requests <span class="count">{{ requests().length }} / {{ maxRequests }}</span>
+        </h3>
+        <button
+          class="btn btn--secondary btn--sm"
+          type="button"
+          (click)="addRequest()"
+          [disabled]="requests().length >= maxRequests"
+        >
+          <span aria-hidden="true">+</span> Add request
+        </button>
+      </div>
+      @for (request of requests(); track $index; let i = $index) {
+        <fieldset class="request-row">
+          <legend class="visually-hidden">Request {{ i + 1 }}</legend>
+          <div class="request-header">
+            <span class="request-title">Request {{ i + 1 }}</span>
+            <button
+              class="remove-request"
+              type="button"
+              (click)="removeRequest(i)"
+              [disabled]="requests().length === 1"
+            >
+              Remove request {{ i + 1 }}
+            </button>
+          </div>
+          <div class="request-grid">
+            <div class="field method-field">
+              <label [for]="'benchmark-request-' + i + '-method'">Method</label>
+              <select
+                [id]="'benchmark-request-' + i + '-method'"
+                [value]="request.method"
+                (change)="updateRequest(i, 'method', $event)"
+              >
+                @for (method of methods; track method) {
+                  <option [value]="method">{{ method }}</option>
+                }
+              </select>
+            </div>
+            @for (field of requestFields; track field) {
+              <div
+                class="field"
+                [class.path-field]="field === 'path'"
+                [class.body-field]="field === 'body'"
+              >
+                <label [for]="'benchmark-request-' + i + '-' + field">{{
+                  field === 'path'
+                    ? 'Request path'
+                    : field === 'expectStatus'
+                      ? 'Expected status'
+                      : field === 'weight'
+                        ? 'Weight'
+                        : 'JSON body (optional)'
+                }}</label>
+                <input
+                  [id]="'benchmark-request-' + i + '-' + field"
+                  type="text"
+                  [attr.inputmode]="
+                    field === 'weight' || field === 'expectStatus' ? 'numeric' : null
+                  "
+                  [placeholder]="
+                    field === 'path' ? '/customers/17/orders' : field === 'body' ? '{}' : ''
+                  "
+                  [value]="request[field]"
+                  (input)="updateRequest(i, field, $event)"
+                  (blur)="touch('requests.' + i + '.' + field)"
+                  [attr.aria-invalid]="!!error('requests.' + i + '.' + field)"
+                  [attr.aria-describedby]="'benchmark-request-' + i + '-' + field + '-error'"
+                  spellcheck="false"
+                />
+                <p
+                  [id]="'benchmark-request-' + i + '-' + field + '-error'"
+                  class="error"
+                  aria-live="polite"
+                >
+                  {{ error('requests.' + i + '.' + field) }}
+                </p>
+              </div>
+            }
+          </div>
+        </fieldset>
+      }
+      <p class="hint">Weight sets the traffic share. Use test data only; no credentials.</p>
+    </section>
+  }
+</fieldset>

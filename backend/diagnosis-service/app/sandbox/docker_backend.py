@@ -249,6 +249,7 @@ class DockerBackend:
             "REQUESTS_JSON": json.dumps(target["requests"]),
             "DURATION_SECONDS": str(spec.duration_seconds),
             "VIRTUAL_USERS": str(spec.virtual_users),
+            "WARMUP_SECONDS": "10",
             "SEEDS": ",".join(str(seed) for seed in spec.seeds),
             "VARIANT_ID": spec.variant_id,
             "METRICS_JSON": json.dumps(spec.metrics),

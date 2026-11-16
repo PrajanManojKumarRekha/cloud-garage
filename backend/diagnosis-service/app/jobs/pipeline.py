@@ -23,7 +23,7 @@ from app.patches import generate_patches, rebase_variant_patches
 from app.recommendations import ProjectContext, RecommendationResult, generate_recommendations
 from app.sandbox.runner import Measurement, SandboxRequest
 from app.scoring import not_measured_result, score_variants
-from app.spec import LockedSpec, compile_spec
+from app.spec import LockedSpec, compile_spec, require_valid_spec
 from app.variants import plan_variants
 
 
@@ -52,10 +52,19 @@ class SandboxJob:
     target: dict
 
 
-async def draft_spec(goal: str, llm: LlmClient) -> dict:
-    """The spec compiled from the goal. It is locked again when the user confirms it."""
+async def draft_spec(goal: str, llm: LlmClient, *, benchmark: bool = False) -> dict:
+    """Draft for review; benchmark targets use the fixed MVP workload before saving.
+
+    This also covers a compiler fallback. The adjusted draft is checked here, then
+    the job runner hashes and locks that exact draft when the user confirms it.
+    """
     compiled = await compile_spec(goal, llm)
-    return copy.deepcopy(compiled.locked.spec)
+    spec = copy.deepcopy(compiled.locked.spec)
+    if benchmark:
+        spec["workload"] = {"durationSeconds": 30, "virtualUsers": 4}
+        spec["runs"] = 3
+        require_valid_spec(spec)
+    return spec
 
 
 async def run_experiment(

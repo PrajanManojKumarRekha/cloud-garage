@@ -63,6 +63,33 @@ async def create_diagnosis(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
+    sandbox = request.request_payload.get("sandbox", {})
+    if "componentId" in sandbox:
+        try:
+            context = await project_service.get_project_context(project_id, owner_id)
+        except ServiceUnavailableException:
+            raise HTTPException(status_code=503, detail="Project Service unavailable")
+        if context is None:
+            raise HTTPException(status_code=404, detail="Project not found")
+        components = context.get("components") if isinstance(context, dict) else None
+        if not isinstance(components, list) or any(not isinstance(item, dict) for item in components):
+            raise HTTPException(status_code=503, detail="Project component information unavailable")
+
+        def same_uuid(value, expected):
+            try:
+                return UUID(str(value)) == UUID(expected)
+            except (ValueError, TypeError, AttributeError):
+                return False
+
+        component = next((item for item in components
+                          if same_uuid(item.get("id"), sandbox["componentId"])), None)
+        if component is None:
+            raise HTTPException(status_code=422,
+                                detail="request_payload.sandbox.componentId: component does not belong to this project")
+        if not same_uuid(component.get("repositoryId"), sandbox["repositoryId"]):
+            raise HTTPException(status_code=422,
+                                detail="request_payload.sandbox.repositoryId: repository does not match the selected component")
+
     # 2. Create and insert diagnosis in thread (db is sync)
     def _create_diagnosis():
         now = datetime.now(timezone.utc)

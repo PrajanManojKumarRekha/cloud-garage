@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { httpFailureInterceptor } from '../../../core/http/http-failure.interceptor';
 
 import { DiagnosisApiClient } from './diagnosis-api.client';
-import { DiagnosisDetail, DiagnosisPage, DiagnosisResult } from './diagnosis.types';
+import { DiagnosisDetail, DiagnosisPage, DiagnosisResult, SandboxTarget } from './diagnosis.types';
 
 describe('DiagnosisApiClient', () => {
   const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
@@ -54,7 +54,16 @@ describe('DiagnosisApiClient', () => {
   const diagnosis: DiagnosisDetail = {
     id: '5b1e7a52-9a41-4f7b-9f0e-2d3c4b5a6f70',
     status: 'SPEC_DRAFT',
-    request_payload: { goal: 'Find reliability risks' },
+    request_payload: {
+      goal: 'Find reliability risks',
+      sandbox: {
+        componentId: '11111111-1111-4111-8111-111111111111',
+        repositoryId: '00000000-0000-4000-8000-000000000001',
+        port: 8000,
+        healthPath: '/health',
+        requests: [{ method: 'GET', path: '/customers/17/orders', expectStatus: 200 }],
+      },
+    },
     draft_spec_payload: null,
   };
   const result: DiagnosisResult = {
@@ -114,6 +123,32 @@ describe('DiagnosisApiClient', () => {
 
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ request_payload: { goal } });
+    request.flush({});
+    await expect(result).resolves.toEqual({});
+  });
+
+  it('sends the configured sandbox target unchanged with the goal', async () => {
+    const sandbox: SandboxTarget = {
+      repositoryId: '00000000-0000-4000-8000-000000000001',
+      componentId: '11111111-1111-4111-8111-111111111111',
+      ref: 'main',
+      contextPath: 'samples/slow-orders-api',
+      dockerfile: 'Dockerfile',
+      port: 8000,
+      healthPath: '/health',
+      testCommand: ['python', '-m', 'unittest', '-q'],
+      requests: [
+        { method: 'GET', path: '/customers/17/orders', weight: 3, expectStatus: 200 },
+        { method: 'GET', path: '/customers/423/orders', weight: 2, expectStatus: 200 },
+        { method: 'GET', path: '/customers/999/orders', weight: 1, expectStatus: 200 },
+      ],
+    };
+    const goal = 'Reduce order lookup latency.';
+    const result = firstValueFrom(client.createProjectDiagnosis(projectId, goal, sandbox));
+    const request = http.expectOne(`/api/v1/projects/${projectId}/diagnoses`);
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ request_payload: { goal, sandbox } });
     request.flush({});
     await expect(result).resolves.toEqual({});
   });
@@ -189,6 +224,31 @@ describe('DiagnosisApiClient', () => {
     expect(request.request.method).toBe('GET');
     request.flush(result);
     await expect(requestResult).resolves.toEqual(result);
+  });
+
+  it('returns measured sandbox results without dropping their metrics or decision', async () => {
+    const measured: DiagnosisResult = {
+      ...result,
+      source: 'sandbox',
+      variants: result.variants.map((variant, index) => ({
+        variantId: variant.variantId,
+        disposition: 'scored',
+        runCount: 3,
+        metrics: { latencyP95: { median: [120, 90, 110, 60][index], variance: 4 } },
+        score: [1, 0.75, 0.92, 0.5][index],
+        inParetoSet: variant.variantId === 'solo',
+      })),
+      decision: { result: 'winner', variantIds: ['solo'] },
+      explanation: 'The solo variant had the lowest measured latency.',
+    };
+    const response = firstValueFrom(client.getProjectDiagnosisResult(projectId, diagnosis.id));
+    const request = http.expectOne(
+      `/api/v1/projects/${projectId}/diagnoses/${diagnosis.id}/result`,
+    );
+
+    expect(request.request.method).toBe('GET');
+    request.flush(measured);
+    await expect(response).resolves.toEqual(measured);
   });
 
   it('preserves HTTP errors so the page can tell a missing project apart', async () => {

@@ -11,6 +11,8 @@ CREATE INDEX orders_customer_id ON orders (customer_id);
 Standard library only (`http.server` and SQLite). `seed.py` builds the same database every time (1,000
 customers, 300,000 orders) while the image is built, so each variant's schema change is part of its image.
 `shop/test_app.py` is what a change must keep passing.
+Each lookup closes its read-only database connection, including when a query fails, so short-lived request
+threads do not leave database connections waiting for garbage collection during a benchmark.
 
 ```sh
 docker build -t slow-orders-api .

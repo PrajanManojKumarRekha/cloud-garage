@@ -11,6 +11,8 @@ from app.sandbox.errors import SandboxFailed, SandboxUnavailable
 from app.sandbox.runner import Measurement
 from app.storage.benchmarks import get_benchmark_runs
 from app.storage.models import Diagnosis
+from app.storage.specs import get_locked_spec
+from app.spec import verify_lock
 from app.storage.results import get_diagnosis_result
 from test_jobs_runner import CONTEXT, SPEC_REPLY, Clock, ScriptedClient, confirm, enqueue, factory, load  # noqa: F401
 from test_jobs_runner import recommendations_reply
@@ -76,6 +78,8 @@ async def test_a_diagnosis_with_a_sandbox_target_is_measured_and_saved(factory):
     assert (request.diagnosis_id, request.project_id, request.owner_id, request.target) == (
         diagnosis_id, project_id, owner_id, TARGET)
     assert sorted(request.patches) == [1, 2, 3, 4, 5]
+    assert request.locked.spec["workload"] == {"durationSeconds": 30, "virtualUsers": 4}
+    assert request.locked.spec["runs"] == 3
     with factory[0]() as session:
         result = get_diagnosis_result(session, diagnosis_id)
         saved = get_benchmark_runs(session, diagnosis_id)
@@ -105,3 +109,39 @@ async def test_sandbox_failures_fail_or_retry_the_job(factory, error, status, co
     _, _, _, state = await run_to_the_end(factory, Runner(error), {"goal": "make checkout faster", "sandbox": TARGET})
 
     assert (state.status, state.error_code) == (status, code)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply", [SPEC_REPLY, json.dumps({"vague": True, "reason": "no measurable goal"})],
+                         ids=["model-spec", "fallback-spec"])
+async def test_benchmark_settings_are_saved_for_review_and_locked_unchanged(factory, reply):  # noqa: F811
+    diagnosis_id, _, _ = diagnosis_with(factory, {"goal": "make checkout faster", "sandbox": TARGET})
+    jobs = InProcessJobRunner(factory[0], ScriptedClient(reply), None)
+    state = await jobs.run_job(enqueue(factory, jobs, diagnosis_id).job_id)
+    diagnosis, _ = load(factory, diagnosis_id)
+    draft = diagnosis.draft_spec_payload
+    assert state.status == "COMPLETED"
+    assert draft["workload"] == {"durationSeconds": 30, "virtualUsers": 4}
+    assert draft["runs"] == 3
+    confirm(factory, jobs, diagnosis_id)
+    with factory[0]() as session:
+        locked = get_locked_spec(session, diagnosis_id)
+    assert locked.spec == draft
+    verify_lock(locked)
+
+
+@pytest.mark.asyncio
+async def test_previously_confirmed_benchmark_keeps_its_existing_settings(factory):  # noqa: F811
+    # Represents a diagnosis confirmed before the fixed-workload policy was introduced.
+    diagnosis_id, _, _ = diagnosis_with(factory, {"goal": "make checkout faster", "sandbox": TARGET})
+    original = json.loads(SPEC_REPLY)
+    with factory[0].begin() as session:
+        session.get(Diagnosis, diagnosis_id).draft_spec_payload = original
+    runner = Runner()
+    clock = Clock()
+    jobs = InProcessJobRunner(factory[0], ScriptedClient(recommendations_reply(), *PATCHES), None,
+                              clock=clock, sleep=clock.sleep, sandbox_runner=runner)
+    message = confirm(factory, jobs, diagnosis_id)
+    state = await jobs.run_job(message.job_id)
+    assert state.status == "COMPLETED"
+    assert runner.requests[0].locked.spec == original

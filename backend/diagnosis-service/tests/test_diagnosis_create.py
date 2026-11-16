@@ -217,3 +217,70 @@ def test_an_unusable_sandbox_target_returns_422_and_creates_nothing(client, wire
     assert f"request_payload.{field}" in str(response.json()["errors"])
     db.add.assert_not_called()
     runner.enqueue.assert_not_called()
+
+
+COMPONENT_ID = "11111111-1111-4111-8111-111111111111"
+
+
+def test_component_target_is_saved_and_read_back(client, wired, db, owner_id, project_id):
+    from app.storage.models import Diagnosis
+    wired.get_project_context.return_value = {
+        "components": [{"id": COMPONENT_ID, "repositoryId": SANDBOX["repositoryId"]}]}
+    payload = {"goal": "Faster", "sandbox": dict(SANDBOX, componentId=COMPONENT_ID)}
+    response = _post(client, project_id, payload, owner_id)
+    assert response.status_code == 201
+    assert response.json()["request_payload"] == payload
+    wired.get_project_context.assert_awaited_once_with(project_id, owner_id)
+    saved = db.add.call_args.args[0]
+    assert saved.request_payload == payload
+    diagnosis_query = MagicMock()
+    diagnosis_query.filter.return_value.first.return_value = saved
+    job_query = MagicMock()
+    job_query.filter.return_value.order_by.return_value.first.return_value = None
+    db.query.side_effect = lambda model: diagnosis_query if model is Diagnosis else job_query
+    detail = client.get(f"/api/v1/projects/{project_id}/diagnoses/{response.json()['id']}",
+                        headers={"X-User-Id": owner_id})
+    assert detail.status_code == 200
+    assert detail.json()["request_payload"] == payload
+
+
+@pytest.mark.parametrize("components, field", [
+    ([], "componentId"),
+    ([{"id": str(uuid4()), "repositoryId": SANDBOX["repositoryId"]}], "componentId"),
+    ([{"id": COMPONENT_ID, "repositoryId": str(uuid4())}], "repositoryId"),
+    ([{"id": COMPONENT_ID, "repositoryId": None}], "repositoryId"),
+])
+def test_component_must_match_project_and_repository(client, wired, db, runner, owner_id, project_id,
+                                                   components, field):
+    wired.get_project_context.return_value = {"components": components}
+    response = _post(client, project_id,
+                     {"goal": "Faster", "sandbox": dict(SANDBOX, componentId=COMPONENT_ID)}, owner_id)
+    assert response.status_code == 422
+    assert f"request_payload.sandbox.{field}" in response.json()["detail"]
+    db.add.assert_not_called()
+    runner.enqueue.assert_not_called()
+
+
+@pytest.mark.parametrize("context, status", [(None, 404), ({}, 503), ({"components": None}, 503),
+                                             ({"components": [None]}, 503)])
+def test_missing_component_context_creates_nothing(client, wired, db, runner, owner_id, project_id, context, status):
+    wired.get_project_context.return_value = context
+    response = _post(client, project_id,
+                     {"goal": "Faster", "sandbox": dict(SANDBOX, componentId=COMPONENT_ID)}, owner_id)
+    assert response.status_code == status
+    db.add.assert_not_called()
+    runner.enqueue.assert_not_called()
+
+
+def test_component_context_outage_creates_nothing(client, wired, db, runner, owner_id, project_id):
+    wired.get_project_context.side_effect = ServiceUnavailableException("timeout")
+    response = _post(client, project_id,
+                     {"goal": "Faster", "sandbox": dict(SANDBOX, componentId=COMPONENT_ID)}, owner_id)
+    assert response.status_code == 503
+    db.add.assert_not_called()
+    runner.enqueue.assert_not_called()
+
+
+def test_legacy_target_does_not_fetch_component_context(client, wired, owner_id, project_id):
+    assert _post(client, project_id, {"goal": "Faster", "sandbox": SANDBOX}, owner_id).status_code == 201
+    wired.get_project_context.assert_not_awaited()

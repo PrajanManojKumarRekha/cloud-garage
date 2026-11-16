@@ -96,6 +96,23 @@ async def test_draft_spec_returns_the_compiled_spec():
 
 
 @pytest.mark.asyncio
+async def test_benchmark_draft_uses_fixed_settings_instead_of_model_suggestions():
+    suggested = {**SPEC, "workload": {"durationSeconds": 90, "virtualUsers": 12}, "runs": 5}
+    spec = await draft_spec("make checkout faster under load", ScriptedClient(json.dumps(suggested)), benchmark=True)
+    assert spec == {**suggested, "workload": {"durationSeconds": 30, "virtualUsers": 4}, "runs": 3}
+    assert validate_spec(spec) == []
+
+
+@pytest.mark.asyncio
+async def test_benchmark_fallback_draft_also_uses_fixed_settings():
+    reply = json.dumps({"vague": True, "reason": "no measurable goal"})
+    spec = await draft_spec("make it faster", ScriptedClient(reply), benchmark=True)
+    ordinary = await draft_spec("make it faster", ScriptedClient(reply))
+    assert spec == {**ordinary, "workload": {"durationSeconds": 30, "virtualUsers": 4}, "runs": 3}
+    assert validate_spec(spec) == []
+
+
+@pytest.mark.asyncio
 async def test_draft_spec_failures_go_up_unchanged():
     with pytest.raises(SpecCompilationFailed):
         await draft_spec("make it faster", ScriptedClient(json.dumps({**SPEC, "runs": 2})))

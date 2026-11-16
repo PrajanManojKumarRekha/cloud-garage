@@ -158,7 +158,7 @@ class InProcessJobRunner:
         try:
             goal = goal_from_request(claim.request)
             if claim.kind == "draftSpec":
-                spec = await draft_spec(goal, self.llm)
+                spec = await draft_spec(goal, self.llm, benchmark=isinstance(claim.request.get("sandbox"), dict))
                 return await asyncio.to_thread(self._finish_draft, job_id, spec)
             context = project_context_from_json(goal, claim.context)
             outcome = await run_experiment(claim.locked, context, self.llm, self.benchmark_runner,

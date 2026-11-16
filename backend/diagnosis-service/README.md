@@ -1691,3 +1691,30 @@ otherwise the result is "not measured". Downloading a project's repository needs
 endpoint, which does not exist yet. The stateless `POST /scoring/score` (SCRUM-101) remains for scoring supplied
 runs; requesting `/` returns 404. The service runs in Docker Compose behind the gateway; it is not deployed to
 Azure yet, and Azure sandboxes are not built.
+
+### Benchmark component identity (SCRUM-148)
+
+Sandbox targets accept optional UUID `componentId`. Before saving a diagnosis,
+the API checks the ownership-scoped Project Service context: the component must
+belong to the project and reference the target's repository. Mismatches return
+422, unavailable component information 503, and a missing project 404. Nothing
+is created or queued on those failures. Legacy targets without the ID are unchanged.
+The full target is stored in the existing request JSON and returned by diagnosis
+detail; no migration is needed. The runner still uses repository/build settings.
+The ID supports future history/report labels, not proof of successful measurement.
+
+### Fixed benchmark workload (SCRUM-148)
+
+New diagnosis drafts with `request_payload.sandbox` use 30 seconds per measured
+run, 4 virtual users and 3 runs per variant. These values replace the model's
+workload and run count before the draft is saved, including compiler fallback
+drafts. Other spec fields remain unchanged. The existing draft review shows the
+workload and run count; confirmation hashes and locks those saved values.
+Diagnoses without a sandbox target retain their existing draft behavior.
+Previously confirmed specs are not rewritten when their experiment runs.
+
+The Docker backend explicitly supplies `WARMUP_SECONDS=10` to the harness, also
+when used by the remote sandbox worker. Warmup happens once per variant before
+the three measured runs; it is not counted as a measured run. A target still
+requires a configured sandbox runner, buildable service and passing correctness
+checks to produce measurements.
