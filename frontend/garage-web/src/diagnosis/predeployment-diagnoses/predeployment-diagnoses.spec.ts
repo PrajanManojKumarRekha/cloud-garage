@@ -798,8 +798,14 @@ describe('PredeploymentDiagnosesPage', () => {
               status: 422,
               detail: 'The request is invalid.',
               errors: [
-                { path: 'request_payload.sandbox.port', message: 'port must be between 1 and 65535' },
-                { path: 'request_payload.sandbox.requests[0].path', message: 'path must start with /' },
+                {
+                  path: 'request_payload.sandbox.port',
+                  message: 'port must be between 1 and 65535',
+                },
+                {
+                  path: 'request_payload.sandbox.requests[0].path',
+                  message: 'path must start with /',
+                },
               ],
             },
           }),
@@ -828,7 +834,9 @@ describe('PredeploymentDiagnosesPage', () => {
               title: 'Unprocessable Content',
               status: 422,
               detail: 'The request is invalid.',
-              errors: [{ path: 'query.page', message: 'Input should be greater than or equal to 0' }],
+              errors: [
+                { path: 'query.page', message: 'Input should be greater than or equal to 0' },
+              ],
             },
           }),
       ),
