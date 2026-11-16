@@ -224,12 +224,18 @@
 
   <div class="form-actions">
     @if (showCancel()) {
-      <button class="cancel-button" type="button" (click)="cancelRequested.emit()">Cancel</button>
+      <button
+        class="btn btn--secondary btn--sm cancel-button"
+        type="button"
+        (click)="cancelRequested.emit()"
+      >
+        Cancel
+      </button>
     }
     @if (errorMessage()) {
       <p class="error save-error" role="alert">{{ errorMessage() }}</p>
     }
-    <button class="save-button" type="submit" [disabled]="saving()">
+    <button class="btn btn--primary btn--sm save-button" type="submit" [disabled]="saving()">
       {{ saving() ? 'Saving…' : 'Save table' }}
     </button>
   </div>

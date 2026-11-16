@@ -171,8 +171,7 @@ legend {
 }
 
 .secondary-button,
-.remove-button,
-.form-actions button {
+.remove-button {
   border-radius: 0.5rem;
   font: inherit;
   font-size: 0.825rem;
@@ -233,29 +232,6 @@ legend {
 
 .form-actions .save-error {
   margin-right: auto;
-}
-.form-actions button {
-  border: 1px solid transparent;
-}
-.form-actions .cancel-button {
-  background: transparent;
-  border-color: var(--color-border);
-  color: var(--color-text);
-}
-.form-actions .cancel-button:hover {
-  background: var(--color-background);
-}
-.form-actions .save-button {
-  background: #725393;
-  border-color: #8b6bac;
-  color: #fff;
-}
-.form-actions .save-button:hover:not(:disabled) {
-  background: #8060a0;
-}
-.form-actions button:disabled {
-  cursor: progress;
-  opacity: 0.65;
 }
 
 @media (max-width: 780px) {
