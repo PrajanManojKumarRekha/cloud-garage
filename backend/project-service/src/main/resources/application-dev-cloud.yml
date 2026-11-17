@@ -2,12 +2,18 @@ garage:
   management:
     # Internal ingress only; permits /actuator/prometheus for the in-CAE metrics-scraper Container App.
     expose-metrics: true
+  
+server:
+  tomcat:
+    mbeanregistry:
+      enabled: true
 
 management:
   metrics:
     enable:
       all: false
       garage.project: true
+      tomcat: true
 
 spring:
   datasource:
