@@ -43,4 +43,9 @@ class SecurityConfigTest {
   void healthEndpointIsPublic() {
     client.get().uri("/actuator/health/liveness").exchange().expectStatus().isOk();
   }
+
+  @Test
+  void prometheusEndpointIsDeniedByDefault() {
+    client.get().uri("/actuator/prometheus").exchange().expectStatus().isUnauthorized();
+  }
 }

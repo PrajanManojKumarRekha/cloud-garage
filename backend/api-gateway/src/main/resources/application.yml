@@ -52,7 +52,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,gateway
+        include: health,info,gateway,metrics,prometheus
+  prometheus:
+    metrics:
+      export:
+        enabled: true
   endpoint:
     health:
       probes:
@@ -63,3 +67,7 @@ management:
           include: livenessState
         readiness:
           include: readinessState
+
+garage:
+  management:
+    expose-metrics: false
