@@ -162,6 +162,55 @@ export function ensureProjectFixture(ctx, existingProjectId) {
 }
 
 /**
+ * Lists project IDs the bearer token may access (setup only; not benchmarked).
+ * @param {{ baseUrl: string, token: string }} ctx
+ * @returns {string[]}
+ */
+export function listAccessibleProjects(ctx) {
+  const projectIds = [];
+  let page = 0;
+  const size = 50;
+
+  while (true) {
+    const url = `${ctx.baseUrl}/api/v1/projects?page=${page}&size=${size}&sort=id,asc`;
+    const res = http.get(url, {
+      headers: {
+        Authorization: `Bearer ${ctx.token}`,
+        Accept: 'application/json',
+      },
+      tags: { benchmark: 'false', name: 'GET /api/v1/projects (setup)' },
+      timeout: '30s',
+    });
+
+    if (res.status !== 200) {
+      throw new Error(`List projects failed: HTTP ${res.status}`);
+    }
+
+    const body = res.json();
+    const content = body?.content;
+    if (!Array.isArray(content)) {
+      throw new Error('List projects response missing content array');
+    }
+
+    for (const item of content) {
+      if (item?.id) {
+        projectIds.push(String(item.id));
+      }
+    }
+
+    if (body.last === true) {
+      break;
+    }
+    page += 1;
+    if (page > 20) {
+      throw new Error('List projects pagination exceeded safety limit');
+    }
+  }
+
+  return projectIds;
+}
+
+/**
  * @param {{ baseUrl: string, token: string }} ctx
  * @param {string} projectId
  */

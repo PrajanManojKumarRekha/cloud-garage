@@ -83,6 +83,7 @@ export function buildResultDocument(data, meta) {
     statusDistribution: extractStatusCounts(data),
     thresholdResults: summarizeThresholds(data),
     cloudRunName: meta.cloudRunName ?? null,
+    multiUser: meta.multiUserCount != null ? { userCount: meta.multiUserCount } : null,
   };
 }
 

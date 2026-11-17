@@ -2,21 +2,39 @@ import http from 'k6/http';
 import encoding from 'k6/encoding';
 
 /**
+ * Auth0 M2M / resource-owner client settings (no user credentials).
  * @param {Record<string, string>} env
  */
-export function loadAuthConfig(env) {
+export function loadAuth0ClientConfig(env) {
   const domain = (env.AUTH0_DOMAIN || '').trim();
   const clientId = (env.AUTH0_CLIENT_ID || '').trim();
   const clientSecret = (env.AUTH0_CLIENT_SECRET || '').trim();
   const audience = (env.AUTH0_AUDIENCE || '').trim();
-  const email = (env.AUTH0_TEST_USER_EMAIL || '').trim();
-  const password = (env.AUTH0_TEST_USER_PASSWORD || '').trim();
 
   const missing = [];
   if (!domain) missing.push('AUTH0_DOMAIN');
   if (!clientId) missing.push('AUTH0_CLIENT_ID');
   if (!clientSecret) missing.push('AUTH0_CLIENT_SECRET');
   if (!audience) missing.push('AUTH0_AUDIENCE');
+
+  if (missing.length) {
+    throw new Error(
+      `Missing Auth0 configuration: ${missing.join(', ')}. Set OS environment variables (see .env.example).`,
+    );
+  }
+
+  return { domain, clientId, clientSecret, audience };
+}
+
+/**
+ * @param {Record<string, string>} env
+ */
+export function loadAuthConfig(env) {
+  const client = loadAuth0ClientConfig(env);
+  const email = (env.AUTH0_TEST_USER_EMAIL || '').trim();
+  const password = (env.AUTH0_TEST_USER_PASSWORD || '').trim();
+
+  const missing = [];
   if (!email) missing.push('AUTH0_TEST_USER_EMAIL');
   if (!password) missing.push('AUTH0_TEST_USER_PASSWORD');
 
@@ -26,7 +44,7 @@ export function loadAuthConfig(env) {
     );
   }
 
-  return { domain, clientId, clientSecret, audience, email, password };
+  return { ...client, email, password };
 }
 
 /**
