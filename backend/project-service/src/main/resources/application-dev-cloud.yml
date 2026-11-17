@@ -7,8 +7,7 @@ management:
   metrics:
     enable:
       all: false
-      garage.project.context: true
-      garage.project.http: true
+      garage.project: true
 
 spring:
   datasource:

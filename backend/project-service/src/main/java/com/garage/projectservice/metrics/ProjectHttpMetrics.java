@@ -2,7 +2,6 @@ package com.garage.projectservice.metrics;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,7 +14,6 @@ import org.springframework.stereotype.Component;
  * only.
  */
 @Component
-@ConditionalOnBean(MeterRegistry.class)
 public class ProjectHttpMetrics {
 
   public static final String HTTP_REQUEST = "garage.project.http";
@@ -31,9 +29,7 @@ public class ProjectHttpMetrics {
 
   public void record(Timer.Sample sample, String method, int status) {
     sample.stop(
-        Timer.builder(HTTP_REQUEST)
-            .description("Complete HTTP request handling for Get Project Context")
-            .tags(METHOD_TAG, method, STATUS_TAG, Integer.toString(status))
-            .register(registry));
+        registry.timer(
+            HTTP_REQUEST, METHOD_TAG, method, STATUS_TAG, Integer.toString(status)));
   }
 }

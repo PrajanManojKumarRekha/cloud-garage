@@ -25,6 +25,25 @@ class ProjectContextHttpMetricsFilterTest {
   }
 
   @Test
+  void recordsTimerForGetProjectContextApiV1Path() throws Exception {
+    MockHttpServletRequest request =
+        new MockHttpServletRequest("GET", "/api/v1/projects/" + PROJECT_ID + "/context");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    FilterChain chain = (req, res) -> ((MockHttpServletResponse) res).setStatus(200);
+
+    filter.doFilter(request, response, chain);
+
+    assertThat(
+            registry
+                .find(ProjectHttpMetrics.HTTP_REQUEST)
+                .tag("method", "GET")
+                .tag("status", "200")
+                .timer()
+                .count())
+        .isEqualTo(1);
+  }
+
+  @Test
   void recordsTimerForGetProjectContext() throws Exception {
     MockHttpServletRequest request =
         new MockHttpServletRequest("GET", "/api/1/projects/" + PROJECT_ID + "/context");
@@ -52,6 +71,14 @@ class ProjectContextHttpMetricsFilterTest {
     filter.doFilter(request, response, (req, res) -> {});
 
     assertThat(registry.find(ProjectHttpMetrics.HTTP_REQUEST).timers()).isEmpty();
+  }
+
+  @Test
+  void matchesPathAfterContextPathStripped() {
+    MockHttpServletRequest request =
+        new MockHttpServletRequest("GET", "/app/api/v1/projects/" + PROJECT_ID + "/context");
+    request.setContextPath("/app");
+    assertThat(ProjectContextHttpMetricsFilter.matchesContextGet(request)).isTrue();
   }
 
   @Test
