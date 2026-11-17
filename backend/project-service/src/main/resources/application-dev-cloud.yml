@@ -8,6 +8,7 @@ management:
     enable:
       all: false
       garage.project.context: true
+      garage.project.http: true
 
 spring:
   datasource:

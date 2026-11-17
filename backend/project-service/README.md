@@ -95,7 +95,8 @@ Custom timers (no project or user tags):
 
 | Metric | Scope |
 | --- | --- |
-| `garage.project.context.get` | Full Get Project Context operation |
+| `garage.project.http` | Complete HTTP request for `GET .../projects/{id}/context` (filters, security, MVC, JSON) |
+| `garage.project.context.get` | Get Project Context service-layer work only |
 | `garage.project.context.repo.project` | Project ownership lookup |
 | `garage.project.context.repo.components` | Component list query |
 | `garage.project.context.repo.relationships` | Relationship list query |
