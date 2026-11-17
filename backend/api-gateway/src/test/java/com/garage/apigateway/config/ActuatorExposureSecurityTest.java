@@ -31,6 +31,10 @@ class ActuatorExposureSecurityTest extends AbstractGatewayTest {
         .expectStatus()
         .isOk()
         .expectBody(String.class)
-        .value(body -> assertThat(body).contains("garage_gateway_identity_resolution_seconds"));
+        .value(
+            body -> {
+              assertThat(body).contains("garage_gateway_identity_resolution_seconds");
+              assertThat(body).contains("garage_gateway_project_proxy_seconds");
+            });
   }
 }
