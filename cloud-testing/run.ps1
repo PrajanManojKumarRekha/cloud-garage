@@ -8,7 +8,7 @@ $Services = @{
   user    = @('get-or-create-current-user')
   project = @('get-project-context')
 }
-$Workloads = @('smoke', 'baseline', 'stress')
+$Workloads = @('smoke', 'baseline', 'stress', 'concurrent')
 $Environments = @('dev-local', 'dev-cloud')
 
 function Show-Help {
@@ -35,7 +35,20 @@ Services and endpoints:
 Workloads:
   smoke      1 virtual user, 30s
   baseline   steady request rate (project default stays under the gateway limit)
-  stress     rising request rate (project runs above 10/s will return 429s)
+  stress      rising request rate (project runs above 10/s will return 429s)
+  concurrent  constant VUs (LOAD_VUS, default 10) for LOAD_DURATION (default 3m)
+
+Concurrent examples (set LOAD_VUS in the shell; MULTI_USER=true in .env):
+  set LOAD_VUS=10
+  .\run.ps1 -Service project -Endpoint get-project-context -Workload concurrent -Environment dev-cloud
+  set LOAD_VUS=25
+  .\run.ps1 -Service project -Endpoint get-project-context -Workload concurrent -Environment dev-cloud
+  set LOAD_VUS=50
+  .\run.ps1 -Service project -Endpoint get-project-context -Workload concurrent -Environment dev-cloud
+
+Multi-user (optional, from .env):
+  MULTI_USER=true loads auth0-test-users.json and rotates 50 Auth0 users during the run.
+  Use LOAD_RATE for total RPS across all users (not per user). See README.md.
 
 Examples:
   .\run.ps1 -Service user -Endpoint get-or-create-current-user
@@ -51,7 +64,7 @@ function Show-List {
   Write-Host '  user     get-or-create-current-user'
   Write-Host '  project  get-project-context'
   Write-Host ''
-  Write-Host 'Workloads: smoke, baseline, stress'
+  Write-Host 'Workloads: smoke, baseline, stress, concurrent'
   Write-Host 'Environments: dev-local (default), dev-cloud'
 }
 
@@ -150,6 +163,12 @@ $k6Args = @(
 )
 if ($Environment -eq 'dev-cloud') {
   $k6Args += @('-e', 'CONFIRM_SHARED_ENV=true')
+}
+foreach ($name in @('LOAD_VUS', 'LOAD_DURATION')) {
+  $value = [Environment]::GetEnvironmentVariable($name)
+  if ($value) {
+    $k6Args += @('-e', "${name}=$value")
+  }
 }
 $k6Args += 'runner.js'
 
