@@ -194,6 +194,13 @@ variable "monitor_workspace_name" {
   nullable    = false
 }
 
+variable "monitor_workspace_location" {
+  description = "Region for the Azure Monitor workspace. Must be in the subscription allowed-region policy and support Microsoft.Monitor/accounts (not northcentralus)."
+  type        = string
+  default     = "westus"
+  nullable    = false
+}
+
 variable "prometheus_image" {
   description = "Prometheus image for the in-environment metrics scraper (>= 2.45 for Azure AD remote_write)."
   type        = string

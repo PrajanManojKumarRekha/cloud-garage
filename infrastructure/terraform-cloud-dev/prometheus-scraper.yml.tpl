@@ -11,10 +11,21 @@ scrape_configs:
     scheme: http
     honor_timestamps: true
     static_configs:
-      - targets: ["project-service:8080"]
+      - targets: ["project-service"]
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: garage_project_context_.*
+        regex: garage_(project_context_|gateway_).*
+        action: keep
+
+  - job_name: api-gateway
+    metrics_path: /actuator/prometheus
+    scheme: http
+    honor_timestamps: true
+    static_configs:
+      - targets: ["api-gateway"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: garage_(project_context_|gateway_).*
         action: keep
 
 remote_write:

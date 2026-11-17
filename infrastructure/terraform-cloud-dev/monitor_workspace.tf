@@ -1,7 +1,9 @@
 # Azure Monitor workspace (Managed Prometheus metric store). Separate from Log Analytics (logs).
 resource "azurerm_monitor_workspace" "cloud_dev" {
-  name                          = var.monitor_workspace_name
-  location                      = data.azurerm_resource_group.main.location
+  name = var.monitor_workspace_name
+  # AMW is not offered in northcentralus; subscription policy sys.regionrestriction allows only
+  # westus, norwayeast, germanywestcentral, northcentralus, and spaincentral (not centralus/eastus).
+  location                      = var.monitor_workspace_location
   resource_group_name           = data.azurerm_resource_group.main.name
   public_network_access_enabled = true
   tags                          = local.common_tags
