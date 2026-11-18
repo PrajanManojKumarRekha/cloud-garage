@@ -17,6 +17,7 @@ import com.garage.projectservice.domain.model.ComponentRelationship;
 import com.garage.projectservice.domain.model.Project;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.ComponentRelationshipAlreadyExistsException;
@@ -45,6 +46,7 @@ class CreateComponentRelationshipServiceTest {
   @Mock private ProjectComponentCrudRepository componentRepository;
   @Mock private ComponentRelationshipCrudRepository relationshipRepository;
 
+  @Mock private ProjectContextCacheInvalidator cacheInvalidator;
   @InjectMocks private CreateComponentRelationshipService service;
 
   @Test

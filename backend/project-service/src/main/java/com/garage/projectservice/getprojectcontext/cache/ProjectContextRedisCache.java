@@ -13,15 +13,24 @@ import org.springframework.data.redis.cache.RedisCacheWriter;
  * Redis cache whose {@code @Cacheable(sync = true)} path lets concurrent misses for the same key in
  * this JVM share a single load. Misses for different keys never wait on each other, unlike a
  * cache-wide lock.
+ *
+ * <p>If a key is invalidated while a load is in flight, the loaded value is returned to the caller
+ * but not written to Redis, so a concurrent writer cannot be overwritten by a stale populate.
  */
 public class ProjectContextRedisCache extends RedisCache {
 
   private final ConcurrentMap<Object, CompletableFuture<Object>> loadsInFlight =
       new ConcurrentHashMap<>();
+  private final ConcurrentMap<Object, Long> invalidatedAtNanos = new ConcurrentHashMap<>();
 
   protected ProjectContextRedisCache(
       String name, RedisCacheWriter cacheWriter, RedisCacheConfiguration cacheConfiguration) {
     super(name, cacheWriter, cacheConfiguration);
+  }
+
+  /** Records that {@code key} was invalidated so in-flight loads skip the subsequent put. */
+  public void markInvalidated(Object key) {
+    invalidatedAtNanos.put(key, System.nanoTime());
   }
 
   @Override
@@ -40,9 +49,10 @@ public class ProjectContextRedisCache extends RedisCache {
     if (inFlight != null) {
       return await(inFlight);
     }
+    long loadStartedAt = System.nanoTime();
     try {
       Object value = invokeLoader(key, valueLoader);
-      if (value != null) {
+      if (value != null && !wasInvalidatedSince(key, loadStartedAt)) {
         put(key, value);
       }
       load.complete(value);
@@ -53,6 +63,11 @@ public class ProjectContextRedisCache extends RedisCache {
     } finally {
       loadsInFlight.remove(key, load);
     }
+  }
+
+  private boolean wasInvalidatedSince(Object key, long loadStartedAt) {
+    Long invalidatedAt = invalidatedAtNanos.get(key);
+    return invalidatedAt != null && invalidatedAt >= loadStartedAt;
   }
 
   private static Object invokeLoader(Object key, Callable<?> valueLoader) {

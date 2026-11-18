@@ -15,6 +15,7 @@ import com.garage.projectservice.domain.model.ArchitectureType;
 import com.garage.projectservice.domain.model.Project;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,6 +38,7 @@ class CreateProjectComponentServiceTest {
 
   @Mock private ProjectComponentCrudRepository componentRepository;
 
+  @Mock private ProjectContextCacheInvalidator cacheInvalidator;
   @InjectMocks private CreateProjectComponentService service;
 
   @Test

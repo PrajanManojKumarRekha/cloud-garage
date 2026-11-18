@@ -3,6 +3,7 @@ package com.garage.projectservice.deleteprojectcomponent.service;
 import com.garage.projectservice.createcomponent.repository.ProjectComponentCrudRepository;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.persistence.repository.ComponentEnvironmentCrudRepository;
 import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
 import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
@@ -21,18 +22,21 @@ public class DeleteProjectComponentService {
   private final ComponentRelationshipCrudRepository relationshipRepository;
   private final DatabaseTableCrudRepository databaseTableRepository;
   private final ComponentEnvironmentCrudRepository componentEnvironmentRepository;
+  private final ProjectContextCacheInvalidator cacheInvalidator;
 
   public DeleteProjectComponentService(
       GetProjectRepository getProjectRepository,
       ProjectComponentCrudRepository componentRepository,
       ComponentRelationshipCrudRepository relationshipRepository,
       DatabaseTableCrudRepository databaseTableRepository,
-      ComponentEnvironmentCrudRepository componentEnvironmentRepository) {
+      ComponentEnvironmentCrudRepository componentEnvironmentRepository,
+      ProjectContextCacheInvalidator cacheInvalidator) {
     this.getProjectRepository = getProjectRepository;
     this.componentRepository = componentRepository;
     this.relationshipRepository = relationshipRepository;
     this.databaseTableRepository = databaseTableRepository;
     this.componentEnvironmentRepository = componentEnvironmentRepository;
+    this.cacheInvalidator = cacheInvalidator;
   }
 
   @Transactional
@@ -53,5 +57,6 @@ public class DeleteProjectComponentService {
 
     relationshipRepository.deleteAllByProjectIdAndComponentId(projectId, componentId);
     componentRepository.delete(component);
+    cacheInvalidator.invalidate(projectId);
   }
 }

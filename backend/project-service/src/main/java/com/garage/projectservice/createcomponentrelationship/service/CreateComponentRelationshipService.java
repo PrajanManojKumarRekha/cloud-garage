@@ -5,6 +5,7 @@ import com.garage.projectservice.createcomponent.repository.ProjectComponentCrud
 import com.garage.projectservice.createcomponentrelationship.dto.CreateComponentRelationshipRequest;
 import com.garage.projectservice.domain.model.ComponentRelationship;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.ComponentRelationshipAlreadyExistsException;
@@ -20,14 +21,17 @@ public class CreateComponentRelationshipService {
   private final GetProjectRepository getProjectRepository;
   private final ProjectComponentCrudRepository componentRepository;
   private final ComponentRelationshipCrudRepository relationshipRepository;
+  private final ProjectContextCacheInvalidator cacheInvalidator;
 
   public CreateComponentRelationshipService(
       GetProjectRepository getProjectRepository,
       ProjectComponentCrudRepository componentRepository,
-      ComponentRelationshipCrudRepository relationshipRepository) {
+      ComponentRelationshipCrudRepository relationshipRepository,
+      ProjectContextCacheInvalidator cacheInvalidator) {
     this.getProjectRepository = getProjectRepository;
     this.componentRepository = componentRepository;
     this.relationshipRepository = relationshipRepository;
+    this.cacheInvalidator = cacheInvalidator;
   }
 
   @Transactional
@@ -60,6 +64,9 @@ public class CreateComponentRelationshipService {
     ComponentRelationship relationship =
         new ComponentRelationship(
             projectId, sourceComponentId, targetComponentId, request.relationshipType());
-    return ComponentRelationshipResponse.from(relationshipRepository.save(relationship));
+    ComponentRelationshipResponse response =
+        ComponentRelationshipResponse.from(relationshipRepository.save(relationship));
+    cacheInvalidator.invalidate(projectId);
+    return response;
   }
 }

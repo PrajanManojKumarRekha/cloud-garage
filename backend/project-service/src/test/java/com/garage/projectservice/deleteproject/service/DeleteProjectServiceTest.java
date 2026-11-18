@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 
 import com.garage.projectservice.deleteproject.repository.DeleteProjectRepository;
 import com.garage.projectservice.domain.model.Project;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +25,7 @@ class DeleteProjectServiceTest {
 
   @Mock private DeleteProjectRepository repository;
 
+  @Mock private ProjectContextCacheInvalidator cacheInvalidator;
   @InjectMocks private DeleteProjectService service;
 
   @Test

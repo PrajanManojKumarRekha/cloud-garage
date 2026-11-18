@@ -5,6 +5,7 @@ import com.garage.projectservice.createcomponent.dto.CreateProjectComponentReque
 import com.garage.projectservice.createcomponent.repository.ProjectComponentCrudRepository;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -15,12 +16,15 @@ public class CreateProjectComponentService {
 
   private final GetProjectRepository getProjectRepository;
   private final ProjectComponentCrudRepository componentRepository;
+  private final ProjectContextCacheInvalidator cacheInvalidator;
 
   public CreateProjectComponentService(
       GetProjectRepository getProjectRepository,
-      ProjectComponentCrudRepository componentRepository) {
+      ProjectComponentCrudRepository componentRepository,
+      ProjectContextCacheInvalidator cacheInvalidator) {
     this.getProjectRepository = getProjectRepository;
     this.componentRepository = componentRepository;
+    this.cacheInvalidator = cacheInvalidator;
   }
 
   @Transactional
@@ -39,6 +43,9 @@ public class CreateProjectComponentService {
             request.componentType(),
             request.technology(),
             request.sourcePath());
-    return ProjectComponentResponse.from(componentRepository.save(component));
+    ProjectComponentResponse response =
+        ProjectComponentResponse.from(componentRepository.save(component));
+    cacheInvalidator.invalidate(projectId);
+    return response;
   }
 }

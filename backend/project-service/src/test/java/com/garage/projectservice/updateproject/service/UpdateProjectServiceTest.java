@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 
 import com.garage.projectservice.domain.model.ArchitectureType;
 import com.garage.projectservice.domain.model.Project;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
 import com.garage.projectservice.updateproject.dto.UpdateProjectRequest;
 import com.garage.projectservice.updateproject.repository.UpdateProjectRepository;
@@ -28,6 +29,7 @@ class UpdateProjectServiceTest {
 
   @Mock private UpdateProjectRepository repository;
 
+  @Mock private ProjectContextCacheInvalidator cacheInvalidator;
   @InjectMocks private UpdateProjectService service;
 
   private UUID projectId;

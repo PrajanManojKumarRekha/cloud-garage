@@ -53,7 +53,11 @@ public class ProjectContextLoader {
     this.metrics = metrics;
   }
 
-  @Cacheable(cacheNames = ProjectContextCache.NAME, key = "#projectId", sync = true)
+  @Cacheable(
+      cacheNames = ProjectContextCache.NAME,
+      key = "#projectId",
+      sync = true,
+      condition = "@projectContextCacheInvalidator.isCacheTrusted(#projectId)")
   @Transactional(readOnly = true)
   public ProjectContextResponse load(UUID projectId) {
     var project =

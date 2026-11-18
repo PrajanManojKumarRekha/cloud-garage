@@ -14,8 +14,13 @@ management:
       all: false
       garage.project: true
       tomcat: true
+      cache: true
 
 spring:
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:project-redis}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
   datasource:
     url: ${PROJECT_DB_URL}
     username: ${PROJECT_DB_USERNAME}

@@ -15,6 +15,10 @@ spring:
       pageable:
         default-page-size: 20
         max-page-size: 100
+    redis:
+      # Fail fast so Redis outages fall back to PostgreSQL instead of blocking Tomcat threads.
+      connect-timeout: 250ms
+      timeout: 250ms
   jpa:
     hibernate:
       ddl-auto: none

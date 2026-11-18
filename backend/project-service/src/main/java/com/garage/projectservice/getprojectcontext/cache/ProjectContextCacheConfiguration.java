@@ -3,7 +3,9 @@ package com.garage.projectservice.getprojectcontext.cache;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.cache.support.NoOpCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,8 +22,9 @@ import tools.jackson.databind.json.JsonMapper;
  * Redis cache for Get Project Context.
  *
  * <p>Caching advice is ordered ahead of the (lowest-precedence) transaction advice so that, on the
- * same bean, the cache wraps the transaction: lookups happen before a transaction begins, and
- * {@code @CacheEvict} runs after the surrounding method's transaction has committed.
+ * same bean, the cache wraps the transaction: lookups happen before a transaction begins. Evictions
+ * are scheduled after commit by {@link ProjectContextCacheInvalidator} instead of Spring's
+ * transaction-aware cache decorator, so failed deletes can mark projects untrusted.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableCaching(order = Ordered.LOWEST_PRECEDENCE - 1)
@@ -45,15 +48,22 @@ public class ProjectContextCacheConfiguration {
     RedisCacheWriter cacheWriter =
         RedisCacheWriter.nonLockingRedisCacheWriter(connectionFactory)
             .withStatisticsCollector(CacheStatisticsCollector.create());
-    ProjectContextRedisCacheManager cacheManager =
-        new ProjectContextRedisCacheManager(cacheWriter, configuration);
-    cacheManager.setTransactionAware(true);
-    return cacheManager;
+    return new ProjectContextRedisCacheManager(cacheWriter, configuration);
   }
 
   @Bean
   @ConditionalOnBooleanProperty(name = ENABLED_PROPERTY, havingValue = false)
   CacheManager disabledProjectContextCacheManager() {
     return new NoOpCacheManager();
+  }
+
+  @Bean
+  CachingConfigurer projectContextCachingConfigurer(ProjectContextCacheInvalidator invalidator) {
+    return new CachingConfigurer() {
+      @Override
+      public CacheErrorHandler errorHandler() {
+        return new ProjectContextCacheErrorHandler(invalidator);
+      }
+    };
   }
 }
