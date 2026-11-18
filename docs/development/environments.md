@@ -10,7 +10,8 @@ requests go.
 | Project Service | Docker Compose | Azure Container Apps (internal only) | Kubernetes Deployment |
 | User Service | Docker Compose | Azure Container Apps (internal only) | Not yet deployed |
 | Diagnosis Service | Docker Compose | Azure Container Apps (internal only) | Not included |
-| Redis (rate limiting) | Docker Compose | Azure Container App `redis` (internal TCP) | Kubernetes Deployment |
+| Redis (Gateway rate limiting) | Docker Compose `gateway-redis` | Azure Container App `redis` (internal TCP) | Kubernetes Deployment |
+| Redis (Project context cache) | Docker Compose `project-redis` (host port 6380) | Azure Container App `project-redis` (internal TCP) | Not yet deployed |
 | Database | One local PostgreSQL server with separate service databases (`public` schemas) | Supabase PostgreSQL (`project_service` and `user_service` schemas); Diagnosis database/schema is an external prerequisite, not managed here | PostgreSQL in the cluster |
 | Secrets | `infrastructure/docker/.env` (gitignored) | Azure Key Vault | Kubernetes Secret (local-only values) |
 | Infrastructure | `infrastructure/docker/compose.yml` | `infrastructure/terraform-cloud-dev/` | `infrastructure/kubernetes/dev/` |
@@ -342,7 +343,7 @@ cold starts and is not recommended while validating background-job behavior.
 
 ### Cold starts
 
-`api-gateway` and `project-service` scale to zero when idle (`redis` always keeps one replica).
+`api-gateway` and `project-service` scale to zero when idle (`redis` and `project-redis` always keep one replica).
 After idle time, the first request starts the containers. Project-service's JVM, Flyway, and
 first Supabase connection can take longer than the gateway's 10s response timeout, so that
 first `/api/**` call may return `503`. The identity-resolution filter itself times out after two

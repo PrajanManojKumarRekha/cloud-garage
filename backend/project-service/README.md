@@ -6,7 +6,7 @@ features, entities, API contracts, and database migrations are intentionally def
 ## Requirements
 
 - Java 21
-- Docker for local PostgreSQL and container verification
+- Docker for local PostgreSQL, Redis (`project-redis`), and container verification
 
 Maven is provided by the wrapper.
 
@@ -45,9 +45,25 @@ The `dev-local` profile uses these overridable defaults:
 - `PROJECT_DB_URL=jdbc:postgresql://localhost:5432/garage_project`
 - `PROJECT_DB_USERNAME=garage`
 - `PROJECT_DB_PASSWORD=garage`
+- Redis at `localhost:6380` (`project-redis` from Docker Compose; separate from Gateway Redis)
 
-The `dev-cloud` and `prod` profiles require all three variables and have no credential defaults.
-`dev-cloud` also stores tables and Flyway history in the `project_service` schema.
+The `dev-cloud` and `prod` profiles require all three database variables and have no credential defaults.
+`dev-cloud` also stores tables and Flyway history in the `project_service` schema and connects to
+Container App `project-redis` for the Get Project Context cache.
+
+### Project context cache
+
+`GET /api/v1/projects/{projectId}/context` caches the assembled response in Redis under
+`project-context::{projectId}` (default TTL 10 minutes). Ownership is checked on every request,
+including cache hits. Redis is optional: when it is down, requests fall through to PostgreSQL.
+Writes that change context schedule an after-commit eviction; a failed eviction disables caching
+for that project until eviction succeeds.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PROJECT_CONTEXT_CACHE_ENABLED` | `true` | Set `false` to force the PostgreSQL path |
+| `PROJECT_CONTEXT_CACHE_TTL` | `10m` | Redis entry TTL |
+| `SPRING_DATA_REDIS_HOST` / `PORT` | profile-specific | Dedicated Project Redis (not Gateway Redis) |
 
 ## Build and quality checks
 

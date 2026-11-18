@@ -14,7 +14,7 @@ scrape_configs:
       - targets: ["project-service"]
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: garage_(project_context_|project_http|gateway_).*
+        regex: (garage_(project_context_|project_http|gateway_)|tomcat_|cache_).*
         action: keep
 
   - job_name: api-gateway

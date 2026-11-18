@@ -71,6 +71,16 @@ resource "azurerm_container_app" "project_service" {
         secret_name = "internal-api-secret"
       }
 
+      env {
+        name  = "SPRING_DATA_REDIS_HOST"
+        value = azurerm_container_app.project_redis.name
+      }
+
+      env {
+        name  = "SPRING_DATA_REDIS_PORT"
+        value = "6379"
+      }
+
       # JVM start, Flyway, and the first Supabase connection can take ~40s.
       startup_probe {
         failure_count_threshold = 10
@@ -118,5 +128,6 @@ resource "azurerm_container_app" "project_service" {
     azapi_update_resource.cloud_dev_environment_mode,
     time_sleep.db_password_rbac,
     time_sleep.diagnosis_secrets_rbac,
+    azurerm_container_app.project_redis,
   ]
 }
