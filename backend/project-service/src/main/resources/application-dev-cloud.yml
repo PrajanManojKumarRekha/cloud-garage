@@ -22,7 +22,7 @@ spring:
     password: ${PROJECT_DB_PASSWORD}
     hikari:
       # Supabase's session pooler allows only a small number of client connections per project.
-      maximum-pool-size: 10
+      maximum-pool-size: 20
       minimum-idle: 1
   flyway:
     default-schema: project_service
