@@ -28,6 +28,10 @@ server:
   shutdown: graceful
 
 management:
+  health:
+    redis:
+      # Redis only caches Get Project Context; an outage must not mark the service unhealthy.
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -54,4 +58,7 @@ garage:
   internal:
     # Shared secret other Garage services send as X-Internal-Secret; empty switches /internal off.
     secret: ${INTERNAL_API_SECRET:}
+  project-context-cache:
+    enabled: ${PROJECT_CONTEXT_CACHE_ENABLED:true}
+    ttl: ${PROJECT_CONTEXT_CACHE_TTL:10m}
 

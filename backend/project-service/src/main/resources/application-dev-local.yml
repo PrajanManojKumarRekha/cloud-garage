@@ -9,6 +9,11 @@ spring:
     password: ${PROJECT_DB_PASSWORD:garage}
   jpa:
     show-sql: false
+  data:
+    redis:
+      # project-redis from infrastructure/docker/compose.yml, published on the host port.
+      host: localhost
+      port: 6380
 
 logging:
   level:
