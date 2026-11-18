@@ -14,7 +14,7 @@ import org.testcontainers.utility.DockerImageName;
  */
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
-@TestPropertySource(properties = "garage.project-context-cache.enabled=false")
+@TestPropertySource(properties = "spring.cache.type=none")
 public abstract class PostgresTestContainer {
 
   @Container @ServiceConnection

@@ -33,7 +33,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
-class ProjectContextLoaderTest {
+class GetProjectContextCacheServiceTest {
 
   @Mock private GetProjectContextProjectRepository projectRepository;
 
@@ -47,7 +47,7 @@ class ProjectContextLoaderTest {
 
   @Mock private ProjectContextMetrics metrics;
 
-  @InjectMocks private ProjectContextLoader loader;
+  @InjectMocks private GetProjectContextCacheService cacheService;
 
   @BeforeEach
   void metricsPassThrough() {
@@ -75,7 +75,7 @@ class ProjectContextLoaderTest {
     given(projectRepository.findByProjectIdAndDeletedAtIsNull(projectId))
         .willReturn(Optional.of(project(projectId)));
 
-    var response = loader.load(projectId);
+    var response = cacheService.load(projectId);
 
     assertThat(response.project().id()).isEqualTo(projectId);
     assertThat(response.components()).isEmpty();
@@ -103,7 +103,7 @@ class ProjectContextLoaderTest {
         .willReturn(Optional.of(project(projectId)));
     given(componentRepository.findAllByProjectId(projectId)).willReturn(List.of(component));
 
-    var response = loader.load(projectId);
+    var response = cacheService.load(projectId);
 
     assertThat(response.components())
         .singleElement()
@@ -138,7 +138,7 @@ class ProjectContextLoaderTest {
     given(databaseTableRepository.findAllByDatabaseComponentIdIn(List.of(databaseComponentId)))
         .willReturn(List.of(table));
 
-    var response = loader.load(projectId);
+    var response = cacheService.load(projectId);
 
     assertThat(response.databaseMetadata()).hasSize(1);
   }
@@ -154,7 +154,7 @@ class ProjectContextLoaderTest {
     given(relationshipRepository.findAllByProjectId(projectId)).willReturn(List.of(relationship));
     given(environmentRepository.findAllByProjectId(projectId)).willReturn(List.of(environment));
 
-    var response = loader.load(projectId);
+    var response = cacheService.load(projectId);
 
     assertThat(response.relationships()).hasSize(1);
     assertThat(response.environments()).hasSize(1);
@@ -166,7 +166,7 @@ class ProjectContextLoaderTest {
     given(projectRepository.findByProjectIdAndDeletedAtIsNull(projectId))
         .willReturn(Optional.empty());
 
-    assertThatThrownBy(() -> loader.load(projectId))
+    assertThatThrownBy(() -> cacheService.load(projectId))
         .isInstanceOf(ProjectNotFoundException.class)
         .hasMessageContaining(projectId.toString());
     verify(componentRepository, never()).findAllByProjectId(projectId);

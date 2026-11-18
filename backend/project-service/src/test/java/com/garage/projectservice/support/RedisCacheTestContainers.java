@@ -7,7 +7,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.utility.DockerImageName;
 
 /** PostgreSQL plus a dedicated Redis, with the project context cache enabled. */
-@TestPropertySource(properties = "garage.project-context-cache.enabled=true")
+@TestPropertySource(properties = "spring.cache.type=redis")
 public abstract class RedisCacheTestContainers extends PostgresTestContainer {
 
   @Container

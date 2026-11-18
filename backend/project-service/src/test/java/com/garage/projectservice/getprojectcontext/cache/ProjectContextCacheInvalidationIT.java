@@ -3,6 +3,7 @@ package com.garage.projectservice.getprojectcontext.cache;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.garage.projectservice.api.dto.ProjectContextResponse;
+import com.garage.projectservice.config.CacheConfiguration;
 import com.garage.projectservice.createproject.repository.CreateProjectRepository;
 import com.garage.projectservice.domain.model.ArchitectureType;
 import com.garage.projectservice.domain.model.Project;
@@ -156,6 +157,6 @@ class ProjectContextCacheInvalidationIT extends RedisCacheTestContainers {
   }
 
   private static String cacheKey(Project project) {
-    return ProjectContextCache.NAME + "::" + project.getProjectId();
+    return CacheConfiguration.PROJECT_CONTEXT_CACHE_NAME + "::" + project.getProjectId();
   }
 }

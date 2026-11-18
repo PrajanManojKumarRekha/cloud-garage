@@ -29,7 +29,7 @@ class GetProjectContextServiceTest {
 
   @Mock private CanAccessProjectRepository accessRepository;
 
-  @Mock private ProjectContextLoader loader;
+  @Mock private GetProjectContextCacheService cacheService;
 
   @Mock private ProjectContextMetrics metrics;
 
@@ -58,15 +58,15 @@ class GetProjectContextServiceTest {
             accessRepository.existsByProjectIdAndOwnerUserIdAndDeletedAtIsNull(
                 projectId, ownerUserId))
         .willReturn(true);
-    given(loader.load(projectId)).willReturn(context);
+    given(cacheService.load(projectId)).willReturn(context);
 
     assertThat(service.get(projectId, ownerUserId)).isSameAs(context);
 
-    var order = inOrder(accessRepository, loader);
+    var order = inOrder(accessRepository, cacheService);
     order
         .verify(accessRepository)
         .existsByProjectIdAndOwnerUserIdAndDeletedAtIsNull(projectId, ownerUserId);
-    order.verify(loader).load(projectId);
+    order.verify(cacheService).load(projectId);
   }
 
   @Test
@@ -81,7 +81,7 @@ class GetProjectContextServiceTest {
     assertThatThrownBy(() -> service.get(projectId, otherUserId))
         .isInstanceOf(ProjectNotFoundException.class)
         .hasMessageContaining(projectId.toString());
-    verify(loader, never()).load(any());
+    verify(cacheService, never()).load(any());
   }
 
   private static ProjectContextResponse context(UUID projectId) {

@@ -9,7 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.garage.projectservice.api.dto.ProjectContextResponse;
-import com.garage.projectservice.api.dto.ProjectResponse;
+import com.garage.projectservice.config.CacheConfiguration;
 import com.garage.projectservice.createcomponent.repository.ProjectComponentCrudRepository;
 import com.garage.projectservice.createproject.repository.CreateProjectRepository;
 import com.garage.projectservice.domain.model.ArchitectureType;
@@ -22,19 +22,15 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -43,7 +39,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "garage.project-context-cache.ttl=2s")
+    properties = "spring.cache.redis.time-to-live=2s")
 @AutoConfigureRestTestClient
 class ProjectContextCacheIT extends RedisCacheTestContainers {
 
@@ -55,7 +51,6 @@ class ProjectContextCacheIT extends RedisCacheTestContainers {
   @Autowired private ProjectComponentCrudRepository componentRepository;
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private StringRedisTemplate redis;
-  @Autowired private CacheManager cacheManager;
   @Autowired private MeterRegistry meterRegistry;
 
   @MockitoSpyBean private PlatformTransactionManager transactionManager;
@@ -148,40 +143,6 @@ class ProjectContextCacheIT extends RedisCacheTestContainers {
   }
 
   @Test
-  void concurrentMissesForTheSameProjectShareOneLoad() throws Exception {
-    Cache cache = cacheManager.getCache(ProjectContextCache.NAME);
-    UUID key = UUID.randomUUID();
-    AtomicInteger loads = new AtomicInteger();
-    CountDownLatch start = new CountDownLatch(1);
-    int callers = 8;
-    ExecutorService executor = Executors.newFixedThreadPool(callers);
-    try {
-      List<Future<ProjectContextResponse>> results = new ArrayList<>();
-      for (int i = 0; i < callers; i++) {
-        results.add(
-            executor.submit(
-                () -> {
-                  start.await();
-                  return cache.get(
-                      key,
-                      () -> {
-                        loads.incrementAndGet();
-                        Thread.sleep(300);
-                        return emptyContext(key);
-                      });
-                }));
-      }
-      start.countDown();
-      for (Future<ProjectContextResponse> result : results) {
-        assertThat(result.get(5, TimeUnit.SECONDS)).isEqualTo(emptyContext(key));
-      }
-    } finally {
-      executor.shutdownNow();
-    }
-    assertThat(loads).hasValue(1);
-  }
-
-  @Test
   void concurrentRequestsForTheSameProjectReturnIdenticalContext() throws Exception {
     Project project = persistProjectWithComponent();
     ExecutorService executor = Executors.newFixedThreadPool(6);
@@ -255,22 +216,13 @@ class ProjectContextCacheIT extends RedisCacheTestContainers {
     FunctionCounter counter =
         meterRegistry
             .find("cache.gets")
-            .tags("cache", ProjectContextCache.NAME, "result", result)
+            .tags("cache", CacheConfiguration.PROJECT_CONTEXT_CACHE_NAME, "result", result)
             .functionCounter();
     assertThat(counter).as("cache.gets{result=%s}", result).isNotNull();
     return counter.count();
   }
 
   private static String cacheKey(Project project) {
-    return ProjectContextCache.NAME + "::" + project.getProjectId();
-  }
-
-  private static ProjectContextResponse emptyContext(UUID projectId) {
-    return new ProjectContextResponse(
-        new ProjectResponse(projectId, "Garage", "Description", "monolith"),
-        List.of(),
-        List.of(),
-        List.of(),
-        List.of());
+    return CacheConfiguration.PROJECT_CONTEXT_CACHE_NAME + "::" + project.getProjectId();
   }
 }

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.garage.projectservice.config.CacheConfiguration;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ class ProjectContextCacheInvalidatorTest {
   void setUp() {
     cacheManager = mock(CacheManager.class);
     cache = mock(Cache.class);
-    when(cacheManager.getCache(ProjectContextCache.NAME)).thenReturn(cache);
+    when(cacheManager.getCache(CacheConfiguration.PROJECT_CONTEXT_CACHE_NAME)).thenReturn(cache);
     invalidator = new ProjectContextCacheInvalidator(cacheManager);
   }
 

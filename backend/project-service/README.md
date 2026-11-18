@@ -59,10 +59,11 @@ including cache hits. Redis is optional: when it is down, requests fall through 
 Writes that change context schedule an after-commit eviction; a failed eviction disables caching
 for that project until eviction succeeds.
 
-| Variable | Default | Purpose |
+| Property / variable | Default | Purpose |
 |---|---|---|
-| `PROJECT_CONTEXT_CACHE_ENABLED` | `true` | Set `false` to force the PostgreSQL path |
-| `PROJECT_CONTEXT_CACHE_TTL` | `10m` | Redis entry TTL |
+| `spring.cache.type` | `redis` | Set `SPRING_CACHE_TYPE=none` to force the PostgreSQL path |
+| `spring.cache.redis.time-to-live` | `10m` | Redis entry TTL (`SPRING_CACHE_REDIS_TIME_TO_LIVE`) |
+| `spring.cache.cache-names` | `project-context` | Single cache for Get Project Context |
 | `SPRING_DATA_REDIS_HOST` / `PORT` | profile-specific | Dedicated Project Redis (not Gateway Redis) |
 
 ## Build and quality checks
