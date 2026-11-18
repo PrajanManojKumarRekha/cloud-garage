@@ -10,7 +10,12 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"JWT_ISSUER_URI=https://issuer.example/", "JWT_AUDIENCE=garage-api"})
+    properties = {
+      "spring.profiles.active=default",
+      "garage.management.expose-metrics=false",
+      "JWT_ISSUER_URI=https://issuer.example/",
+      "JWT_AUDIENCE=garage-api"
+    })
 @Import(TestJwtDecoderConfig.class)
 class SecurityConfigTest {
 

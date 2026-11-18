@@ -21,14 +21,19 @@ class ProjectServiceProxyGatewayFilterTest extends AbstractGatewayTest {
         get(urlPathEqualTo("/api/v1/projects"))
             .willReturn(aResponse().withStatus(200).withFixedDelay(30)));
 
+    long successesBefore = successCount();
+
     client.get().uri("/api/v1/projects").exchange().expectStatus().isOk();
 
-    assertThat(
-            meterRegistry
-                .find(GatewayProjectProxyMetrics.PROJECT_PROXY)
-                .tag("outcome", "success")
-                .timer()
-                .count())
-        .isEqualTo(1);
+    assertThat(successCount() - successesBefore).isEqualTo(1);
+  }
+
+  private long successCount() {
+    var timer =
+        meterRegistry
+            .find(GatewayProjectProxyMetrics.PROJECT_PROXY)
+            .tag("outcome", "success")
+            .timer();
+    return timer == null ? 0L : timer.count();
   }
 }
