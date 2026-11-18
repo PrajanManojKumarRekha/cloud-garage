@@ -21,8 +21,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Application-wide Spring Cache setup for Redis.
  *
- * <p>TTL, cache names, null-value policy, and statistics come from {@code spring.cache.*} in
- * {@code application.yml}. This class only adds JSON value serialization for {@link
+ * <p>TTL, cache names, null-value policy, and statistics come from {@code spring.cache.*} in {@code
+ * application.yml}. This class only adds JSON value serialization for {@link
  * ProjectContextResponse}, enables transaction-aware caches, and wires {@link CacheErrorHandler}
  * for Redis failures.
  *
@@ -45,27 +45,24 @@ public class CacheConfiguration {
 
   /**
    * Picked up by Boot's {@code RedisCacheConfiguration#determineConfiguration} for cache defaults
-   * (TTL and key prefix still come from {@link CacheProperties} here so YAML remains authoritative).
+   * (TTL and key prefix still come from {@link CacheProperties} here so YAML remains
+   * authoritative).
    */
   @Bean
-  @ConditionalOnProperty(
-      name = "spring.cache.type",
-      havingValue = "redis",
-      matchIfMissing = true)
-  RedisCacheConfiguration redisCacheConfiguration(CacheProperties cacheProperties, JsonMapper jsonMapper) {
+  @ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis", matchIfMissing = true)
+  RedisCacheConfiguration redisCacheConfiguration(
+      CacheProperties cacheProperties, JsonMapper jsonMapper) {
     return redisCacheDefaults(cacheProperties, jsonMapper);
   }
 
   @Bean
-  @ConditionalOnProperty(
-      name = "spring.cache.type",
-      havingValue = "redis",
-      matchIfMissing = true)
+  @ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis", matchIfMissing = true)
   RedisCacheManagerBuilderCustomizer transactionAwareRedisCacheManagerCustomizer() {
     return builder -> builder.transactionAware();
   }
 
-  private static RedisCacheConfiguration redisCacheDefaults(CacheProperties cacheProperties, JsonMapper jsonMapper) {
+  private static RedisCacheConfiguration redisCacheDefaults(
+      CacheProperties cacheProperties, JsonMapper jsonMapper) {
     RedisCacheConfiguration config = RedisCacheConfiguration.defaultCacheConfig();
     CacheProperties.Redis redis = cacheProperties.getRedis();
     if (redis.getTimeToLive() != null) {

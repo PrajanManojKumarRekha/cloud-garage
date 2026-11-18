@@ -44,7 +44,8 @@ public class ProjectContextCacheErrorHandler implements CacheErrorHandler {
     UUID projectId = asProjectId(key);
     invalidator.markUntrusted(projectId);
     log.error(
-        "Project context cache evict failed for cache={} key={}; caching disabled for this project until eviction succeeds",
+        "Project context cache evict failed for cache={} key={}; "
+            + "caching disabled for this project until eviction succeeds",
         cache.getName(),
         key,
         exception);

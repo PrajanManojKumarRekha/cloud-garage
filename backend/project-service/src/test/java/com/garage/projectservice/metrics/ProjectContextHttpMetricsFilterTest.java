@@ -68,7 +68,12 @@ class ProjectContextHttpMetricsFilterTest {
         new MockHttpServletRequest("GET", "/api/1/projects/" + PROJECT_ID);
     MockHttpServletResponse response = new MockHttpServletResponse();
 
-    filter.doFilter(request, response, (req, res) -> {});
+    filter.doFilter(
+        request,
+        response,
+        (req, res) -> {
+          // Chain continues with no extra work.
+        });
 
     assertThat(registry.find(ProjectHttpMetrics.HTTP_REQUEST).timers()).isEmpty();
   }
@@ -87,7 +92,12 @@ class ProjectContextHttpMetricsFilterTest {
         new MockHttpServletRequest("POST", "/api/1/projects/" + PROJECT_ID + "/context");
     MockHttpServletResponse response = new MockHttpServletResponse();
 
-    filter.doFilter(request, response, (req, res) -> {});
+    filter.doFilter(
+        request,
+        response,
+        (req, res) -> {
+          // Chain continues with no extra work.
+        });
 
     assertThat(registry.find(ProjectHttpMetrics.HTTP_REQUEST).timers()).isEmpty();
   }

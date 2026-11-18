@@ -41,7 +41,8 @@ class ProjectContextMetricsTest {
         });
 
     assertThat(registry.get(ProjectContextMetrics.GET_TOTAL).timer().count()).isEqualTo(1);
-    assertThat(registry.get(ProjectContextMetrics.GET_TOTAL).timer().totalTime(TimeUnit.MILLISECONDS))
+    assertThat(
+            registry.get(ProjectContextMetrics.GET_TOTAL).timer().totalTime(TimeUnit.MILLISECONDS))
         .isGreaterThan(0);
   }
 
@@ -57,6 +58,7 @@ class ProjectContextMetricsTest {
     assertThat(registry.get(ProjectContextMetrics.REPO_COMPONENTS).timer().count()).isEqualTo(1);
     assertThat(registry.get(ProjectContextMetrics.REPO_RELATIONSHIPS).timer().count()).isEqualTo(1);
     assertThat(registry.get(ProjectContextMetrics.REPO_ENVIRONMENTS).timer().count()).isEqualTo(1);
-    assertThat(registry.get(ProjectContextMetrics.REPO_DATABASE_TABLES).timer().count()).isEqualTo(1);
+    assertThat(registry.get(ProjectContextMetrics.REPO_DATABASE_TABLES).timer().count())
+        .isEqualTo(1);
   }
 }
