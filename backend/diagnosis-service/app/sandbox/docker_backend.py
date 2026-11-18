@@ -32,7 +32,9 @@ import requests
 from docker.errors import APIError, BuildError, DockerException, ImageNotFound, NotFound
 
 from app.sandbox.errors import BackendUnavailable, BuildFailed, StartFailed
+from app.sandbox.ownership import build_ownership_labels
 from app.sandbox.runner import ExecutionSpec
+from app.spec.locking import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -145,15 +147,20 @@ class DockerBackend:
 
     # start ---------------------------------------------------------------------------------------
 
-    async def start(self, spec: ExecutionSpec) -> str:
-        return await asyncio.to_thread(self._start, spec)
+    async def start(self, spec: ExecutionSpec, diagnosis_id: str, worker_id: str = "unknown-worker") -> str:
+        return await asyncio.to_thread(self._start, spec, diagnosis_id, worker_id)
 
-    def _start(self, spec: ExecutionSpec) -> str:
+    def _start(self, spec: ExecutionSpec, diagnosis_id: str, worker_id: str = "unknown-worker") -> str:
         ref = f"garage-{spec.execution_id.hex[:12]}"
+        ownership_labels = build_ownership_labels(
+            spec.execution_id, diagnosis_id, worker_id, utc_now()
+        )
         client = self._docker()
         try:
-            client.networks.create(ref, driver="bridge", internal=True, labels={LABEL: ref})
-            self._start_inside(client, ref, spec)
+            network_labels = {LABEL: ref}
+            network_labels.update(ownership_labels)
+            client.networks.create(ref, driver="bridge", internal=True, labels=network_labels)
+            self._start_inside(client, ref, spec, ownership_labels)
             return ref
         except StartFailed:
             self._stop(ref)
@@ -168,13 +175,14 @@ class DockerBackend:
             self._stop_quietly(ref)
             raise BackendUnavailable("the Docker engine could not be reached") from error
 
-    def _start_inside(self, client, ref: str, spec: ExecutionSpec) -> None:
+    def _start_inside(self, client, ref: str, spec: ExecutionSpec, ownership_labels: dict[str, str] | None = None) -> None:
         target = spec.target
         env = dict(target.get("env", {}))
         pinned = self._pinned(client)
         for dependency in target.get("dependencies", []):
             self._ensure_image(client, dependency["image"])
             self._container(client, ref, dependency["image"], f"{ref}-{dependency['name']}", dependency["name"],
+                            ownership_labels=ownership_labels,
                             environment=dict(dependency.get("env", {})),
                             **_limits(DEPENDENCY_LIMITS, pinned and pinned.dependencies), **TRUSTED).start()
         for dependency in target.get("dependencies", []):
@@ -188,10 +196,11 @@ class DockerBackend:
         tests_exit = None
         if target.get("testCommand"):
             tests_exit = self._run_once(client, ref, spec.image, f"{ref}-tests", target["testCommand"], env)
-        self._container(client, ref, spec.image, f"{ref}-app", APP_ALIAS, environment=env,
+        self._container(client, ref, spec.image, f"{ref}-app", APP_ALIAS, ownership_labels=ownership_labels, environment=env,
                         **_limits(APP_LIMITS, pinned and pinned.app), **USER_CODE).start()
         extra = {} if self.results_network else {"extra_hosts": {"host.docker.internal": "host-gateway"}}
         harness = self._container(client, ref, self.harness_image, f"{ref}-harness", "harness",
+                                  ownership_labels=ownership_labels,
                                   environment=self._harness_env(spec, tests_exit),
                                   **_limits(HARNESS_LIMITS, pinned and pinned.harness), **TRUSTED, **extra)
         client.networks.get(self.results_network or "bridge").connect(harness)
@@ -199,9 +208,12 @@ class DockerBackend:
         logger.info("Sandbox %s started for %s", ref, spec.variant_id)
 
     @staticmethod
-    def _container(client, ref: str, image: str, name: str, alias: str, **options):
+    def _container(client, ref: str, image: str, name: str, alias: str, ownership_labels: dict[str, str] | None = None, **options):
+        base_labels = {LABEL: ref}
+        if ownership_labels:
+            base_labels.update(ownership_labels)
         return client.containers.create(
-            image, name=name, network=ref, labels={LABEL: ref},
+            image, name=name, network=ref, labels=base_labels,
             networking_config={ref: client.api.create_endpoint_config(aliases=[alias])}, **options)
 
     @staticmethod
