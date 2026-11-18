@@ -8,10 +8,9 @@ import org.springframework.stereotype.Component;
  * Micrometer timer for complete HTTP handling of Get Project Context.
  *
  * <p>Spring Boot's built-in {@code http.server.requests} observation spans the same Servlet
- * lifecycle (filters, security, dispatcher, serialization) when metrics are enabled. In
- * {@code dev-cloud} {@code management.metrics.enable.all} is {@code false}, so that meter is not
- * exported; this timer is scoped to {@code GET .../projects/{id}/context} with low-cardinality tags
- * only.
+ * lifecycle (filters, security, dispatcher, serialization) when metrics are enabled. In {@code
+ * dev-cloud} {@code management.metrics.enable.all} is {@code false}, so that meter is not exported;
+ * this timer is scoped to {@code GET .../projects/{id}/context} with low-cardinality tags only.
  */
 @Component
 public class ProjectHttpMetrics {
@@ -29,7 +28,6 @@ public class ProjectHttpMetrics {
 
   public void record(Timer.Sample sample, String method, int status) {
     sample.stop(
-        registry.timer(
-            HTTP_REQUEST, METHOD_TAG, method, STATUS_TAG, Integer.toString(status)));
+        registry.timer(HTTP_REQUEST, METHOD_TAG, method, STATUS_TAG, Integer.toString(status)));
   }
 }

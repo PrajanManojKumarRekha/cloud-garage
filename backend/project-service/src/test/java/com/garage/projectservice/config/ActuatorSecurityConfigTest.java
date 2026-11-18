@@ -51,23 +51,18 @@ class ActuatorSecurityConfigTest {
     @Test
     void allowsPrometheusPastSecurityFilter() throws Exception {
       mvc.perform(get("/actuator/prometheus"))
-          .andExpect(
-              result -> assertThat(result.getResponse().getStatus()).isNotEqualTo(403));
+          .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotEqualTo(403));
     }
 
     @Test
     void allowsMetricsPastSecurityFilter() throws Exception {
       mvc.perform(get("/actuator/metrics"))
-          .andExpect(
-              result -> assertThat(result.getResponse().getStatus()).isNotEqualTo(403));
+          .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotEqualTo(403));
     }
   }
 
   @Configuration
   @Import(ActuatorSecurityConfig.class)
-  @EnableConfigurationProperties({
-    ActuatorExposureProperties.class,
-    InternalAccessProperties.class
-  })
+  @EnableConfigurationProperties({ActuatorExposureProperties.class, InternalAccessProperties.class})
   static class BaseTestConfig {}
 }

@@ -11,8 +11,9 @@ import org.springframework.core.Ordered;
 public class ProjectHttpMetricsConfiguration {
 
   @Bean
-  FilterRegistrationBean<ProjectContextHttpMetricsFilter> projectContextHttpMetricsFilterRegistration(
-      MeterRegistry registry, ProjectHttpMetrics httpMetrics) {
+  FilterRegistrationBean<ProjectContextHttpMetricsFilter>
+      projectContextHttpMetricsFilterRegistration(
+          MeterRegistry registry, ProjectHttpMetrics httpMetrics) {
     FilterRegistrationBean<ProjectContextHttpMetricsFilter> registration =
         new FilterRegistrationBean<>(new ProjectContextHttpMetricsFilter(registry, httpMetrics));
     registration.setOrder(Ordered.HIGHEST_PRECEDENCE);

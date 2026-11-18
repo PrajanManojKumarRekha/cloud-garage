@@ -40,7 +40,10 @@ class ProjectContextHttpMetricsIT extends PostgresTestContainer {
     UUID projectId = created.id();
 
     var timerSearch =
-        meterRegistry.find(ProjectHttpMetrics.HTTP_REQUEST).tag("method", "GET").tag("status", "200");
+        meterRegistry
+            .find(ProjectHttpMetrics.HTTP_REQUEST)
+            .tag("method", "GET")
+            .tag("status", "200");
     long before = timerSearch.timer() == null ? 0L : timerSearch.timer().count();
 
     restClient
@@ -52,7 +55,10 @@ class ProjectContextHttpMetricsIT extends PostgresTestContainer {
         .isOk();
 
     var afterSearch =
-        meterRegistry.find(ProjectHttpMetrics.HTTP_REQUEST).tag("method", "GET").tag("status", "200");
+        meterRegistry
+            .find(ProjectHttpMetrics.HTTP_REQUEST)
+            .tag("method", "GET")
+            .tag("status", "200");
     assertThat(afterSearch.timer()).isNotNull();
     assertThat(afterSearch.timer().count()).isEqualTo(before + 1);
     assertThat(meterRegistry.find("garage.project.context.get").timer().count()).isEqualTo(1);

@@ -40,15 +40,11 @@ public class ActuatorSecurityConfig {
     http.securityMatcher("/actuator/**")
         .authorizeHttpRequests(
             requests -> {
-              requests
-                  .requestMatchers("/actuator/health", "/actuator/health/**")
-                  .permitAll();
+              requests.requestMatchers("/actuator/health", "/actuator/health/**").permitAll();
               if (exposureProperties.exposeMetrics()) {
                 requests
                     .requestMatchers(
-                        "/actuator/metrics",
-                        "/actuator/metrics/**",
-                        "/actuator/prometheus")
+                        "/actuator/metrics", "/actuator/metrics/**", "/actuator/prometheus")
                     .permitAll();
               }
               requests
@@ -92,8 +88,7 @@ public class ActuatorSecurityConfig {
       if (provided == null) {
         return false;
       }
-      return MessageDigest.isEqual(
-          expectedSecret, provided.getBytes(StandardCharsets.UTF_8));
+      return MessageDigest.isEqual(expectedSecret, provided.getBytes(StandardCharsets.UTF_8));
     }
   }
 }
