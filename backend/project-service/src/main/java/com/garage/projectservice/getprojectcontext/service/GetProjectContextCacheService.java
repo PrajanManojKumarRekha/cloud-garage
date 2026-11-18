@@ -6,8 +6,8 @@ import com.garage.projectservice.api.dto.EnvironmentResponse;
 import com.garage.projectservice.api.dto.ProjectComponentResponse;
 import com.garage.projectservice.api.dto.ProjectContextResponse;
 import com.garage.projectservice.api.dto.ProjectResponse;
+import com.garage.projectservice.config.CacheConfiguration;
 import com.garage.projectservice.domain.model.ProjectComponent;
-import com.garage.projectservice.getprojectcontext.cache.ProjectContextCache;
 import com.garage.projectservice.getprojectcontext.metrics.ProjectContextMetrics;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextComponentRepository;
 import com.garage.projectservice.getprojectcontext.repository.GetProjectContextEnvironmentRepository;
@@ -25,11 +25,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Builds the owner-independent project context. Callers must authorize the project first: the cache
  * key is the project ID alone, so cached entries are shared by every authorized request.
  *
- * <p>The cache interceptor wraps the transaction interceptor (see {@code
- * ProjectContextCacheConfiguration}), so the read-only transaction only starts on a cache miss.
+ * <p>The cache interceptor wraps the transaction interceptor (see {@link CacheConfiguration}), so
+ * the read-only transaction only starts on a cache miss.
  */
 @Service
-public class ProjectContextLoader {
+public class GetProjectContextCacheService {
 
   private final GetProjectContextProjectRepository projectRepository;
   private final GetProjectContextComponentRepository componentRepository;
@@ -38,7 +38,7 @@ public class ProjectContextLoader {
   private final DatabaseTableCrudRepository databaseTableRepository;
   private final ProjectContextMetrics metrics;
 
-  public ProjectContextLoader(
+  public GetProjectContextCacheService(
       GetProjectContextProjectRepository projectRepository,
       GetProjectContextComponentRepository componentRepository,
       ComponentRelationshipCrudRepository relationshipRepository,
@@ -54,9 +54,8 @@ public class ProjectContextLoader {
   }
 
   @Cacheable(
-      cacheNames = ProjectContextCache.NAME,
+      cacheNames = CacheConfiguration.PROJECT_CONTEXT_CACHE_NAME,
       key = "#projectId",
-      sync = true,
       condition = "@projectContextCacheInvalidator.isCacheTrusted(#projectId)")
   @Transactional(readOnly = true)
   public ProjectContextResponse load(UUID projectId) {

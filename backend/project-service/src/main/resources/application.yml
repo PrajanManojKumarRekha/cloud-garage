@@ -26,6 +26,14 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  # Set SPRING_CACHE_TYPE=none to disable Redis caching (PostgreSQL only).
+  cache:
+    type: ${SPRING_CACHE_TYPE:redis}
+    cache-names: project-context
+    redis:
+      time-to-live: ${SPRING_CACHE_REDIS_TIME_TO_LIVE:10m}
+      cache-null-values: false
+      enable-statistics: true
 
 server:
   port: 8080
@@ -62,7 +70,4 @@ garage:
   internal:
     # Shared secret other Garage services send as X-Internal-Secret; empty switches /internal off.
     secret: ${INTERNAL_API_SECRET:}
-  project-context-cache:
-    enabled: ${PROJECT_CONTEXT_CACHE_ENABLED:true}
-    ttl: ${PROJECT_CONTEXT_CACHE_TTL:10m}
 

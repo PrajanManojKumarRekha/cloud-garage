@@ -1,5 +1,6 @@
 package com.garage.projectservice.getprojectcontext.cache;
 
+import com.garage.projectservice.config.CacheConfiguration;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -13,7 +14,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Evicts {@link ProjectContextCache#NAME} after the surrounding database transaction commits.
+ * Evicts the project-context cache after the surrounding database transaction commits.
  *
  * <p>Failed evictions are remembered so later reads skip Redis until a successful eviction clears
  * the project, preventing a recovered Redis from serving a value written before the failed
@@ -61,15 +62,12 @@ public class ProjectContextCacheInvalidator {
   }
 
   boolean evictNow(UUID projectId) {
-    Cache cache = unwrap(cacheManager.getCache(ProjectContextCache.NAME));
+    Cache cache = unwrap(cacheManager.getCache(CacheConfiguration.PROJECT_CONTEXT_CACHE_NAME));
     if (cache == null) {
       untrustedProjects.remove(projectId);
       return true;
     }
     try {
-      if (cache instanceof ProjectContextRedisCache redisCache) {
-        redisCache.markInvalidated(projectId);
-      }
       cache.evict(projectId);
       untrustedProjects.remove(projectId);
       return true;

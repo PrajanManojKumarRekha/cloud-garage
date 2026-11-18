@@ -8,24 +8,25 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
- * Authorizes the caller, then serves the project context from {@link ProjectContextLoader}.
+ * Authorizes the caller, then serves the project context from {@link
+ * GetProjectContextCacheService}.
  *
  * <p>Deliberately not transactional: the ownership check must run on cache hits too, and the
- * context transaction belongs to the loader so it only begins on a cache miss.
+ * context transaction belongs to the cache service so it only begins on a cache miss.
  */
 @Service
 public class GetProjectContextService {
 
   private final CanAccessProjectRepository accessRepository;
-  private final ProjectContextLoader loader;
+  private final GetProjectContextCacheService cacheService;
   private final ProjectContextMetrics metrics;
 
   public GetProjectContextService(
       CanAccessProjectRepository accessRepository,
-      ProjectContextLoader loader,
+      GetProjectContextCacheService cacheService,
       ProjectContextMetrics metrics) {
     this.accessRepository = accessRepository;
-    this.loader = loader;
+    this.cacheService = cacheService;
     this.metrics = metrics;
   }
 
@@ -40,7 +41,7 @@ public class GetProjectContextService {
           if (!owned) {
             throw new ProjectNotFoundException(projectId);
           }
-          return loader.load(projectId);
+          return cacheService.load(projectId);
         });
   }
 }
