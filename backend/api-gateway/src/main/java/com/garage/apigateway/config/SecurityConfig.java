@@ -29,9 +29,7 @@ public class SecurityConfig {
     http.securityMatcher(new PathPatternParserServerWebExchangeMatcher("/actuator/**"))
         .authorizeExchange(
             exchanges -> {
-              exchanges
-                  .pathMatchers("/actuator/health", "/actuator/health/**")
-                  .permitAll();
+              exchanges.pathMatchers("/actuator/health", "/actuator/health/**").permitAll();
               if (exposureProperties.exposeMetrics()) {
                 exchanges
                     .pathMatchers(

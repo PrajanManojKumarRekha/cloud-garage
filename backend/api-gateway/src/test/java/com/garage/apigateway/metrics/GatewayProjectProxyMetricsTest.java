@@ -46,8 +46,7 @@ class GatewayProjectProxyMetricsTest {
 
   @Test
   void recordsFailureWhenMonoErrors() {
-    StepVerifier.create(
-            metrics.recordProjectProxy(Mono.error(new IllegalStateException("boom"))))
+    StepVerifier.create(metrics.recordProjectProxy(Mono.error(new IllegalStateException("boom"))))
         .expectError(IllegalStateException.class)
         .verify();
 

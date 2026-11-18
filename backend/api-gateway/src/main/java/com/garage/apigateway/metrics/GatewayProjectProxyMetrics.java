@@ -5,15 +5,14 @@ import io.micrometer.core.instrument.Timer;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import reactor.core.publisher.SignalType;
 
 /**
  * Micrometer timers for the project-service downstream HTTP exchange from the gateway route.
  *
  * <p>Spring Cloud Gateway's built-in {@code spring.cloud.gateway.requests} timer spans the full
- * route filter chain (including JWT validation, identity resolution, and rate limiting). This
- * timer starts after those filters and measures Retry plus Netty HTTP forwarding to Project
- * Service, including backoff between retry attempts.
+ * route filter chain (including JWT validation, identity resolution, and rate limiting). This timer
+ * starts after those filters and measures Retry plus Netty HTTP forwarding to Project Service,
+ * including backoff between retry attempts.
  */
 @Component
 public class GatewayProjectProxyMetrics {

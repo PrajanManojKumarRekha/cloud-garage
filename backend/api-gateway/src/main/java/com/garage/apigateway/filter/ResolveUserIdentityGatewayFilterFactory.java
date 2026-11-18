@@ -1,5 +1,6 @@
 package com.garage.apigateway.filter;
 
+import com.garage.apigateway.metrics.GatewayIdentityMetrics;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
@@ -10,7 +11,6 @@ import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import com.garage.apigateway.metrics.GatewayIdentityMetrics;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
@@ -125,7 +125,7 @@ public class ResolveUserIdentityGatewayFilterFactory extends AbstractGatewayFilt
                         ? throwable
                         : new IdentityServiceUnavailableException(throwable));
 
-  return identityMetrics.recordIdentityResolution(resolution);
+    return identityMetrics.recordIdentityResolution(resolution);
   }
 
   private static ServerWebExchange withResolvedUserId(

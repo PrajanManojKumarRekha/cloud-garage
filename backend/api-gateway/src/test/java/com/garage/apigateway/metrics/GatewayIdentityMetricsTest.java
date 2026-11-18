@@ -23,11 +23,13 @@ class GatewayIdentityMetricsTest {
 
   @Test
   void recordsSuccessWhenMonoCompletes() {
-    StepVerifier.create(metrics.recordIdentityResolution(Mono.just("ok")).delayElement(Duration.ofMillis(5)))
+    StepVerifier.create(
+            metrics.recordIdentityResolution(Mono.just("ok")).delayElement(Duration.ofMillis(5)))
         .expectNext("ok")
         .verifyComplete();
 
-    assertThat(registry.get(GatewayIdentityMetrics.IDENTITY_RESOLUTION).timer().count()).isEqualTo(1);
+    assertThat(registry.get(GatewayIdentityMetrics.IDENTITY_RESOLUTION).timer().count())
+        .isEqualTo(1);
     assertThat(
             registry
                 .find(GatewayIdentityMetrics.IDENTITY_RESOLUTION)
