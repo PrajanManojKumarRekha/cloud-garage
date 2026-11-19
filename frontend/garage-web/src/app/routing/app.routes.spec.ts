@@ -213,7 +213,7 @@ describe('application routes', () => {
   });
 
   it.each([
-    ['diagnoses', 'Predeployment diagnoses', 'Predeployment diagnoses | Garage'],
+    ['diagnoses', 'Diagnosis', 'Diagnosis | Garage'],
     ['diagnoses/history', 'Diagnosis history', 'Diagnosis history | Garage'],
     ['settings', 'General', 'General settings | Garage'],
   ])(

@@ -10,27 +10,40 @@
   margin-bottom: 1.5rem;
 }
 
-.eyebrow {
+.diagnosis-heading {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.completed-heading .eyebrow,
+.result-card .eyebrow,
+.result-section .eyebrow {
   color: var(--color-primary-strong);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.1em;
-  margin: 0 0 0.45rem;
+  margin: 0 0 0.3rem;
   text-transform: uppercase;
 }
 
 h1 {
-  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-size: clamp(var(--font-size-2xl), 3vw, var(--font-size-3xl));
+  font-weight: var(--font-weight-semibold);
   letter-spacing: -0.03em;
-  line-height: 1.05;
+  line-height: var(--line-height-tight);
   margin: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .subtitle {
   color: var(--color-text-muted);
-  font-size: 0.95rem;
-  line-height: 1.4;
-  margin: 0.6rem 0 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  margin: 0;
+  text-align: left;
 }
 
 .run-button {
@@ -187,12 +200,6 @@ h1 {
   font-size: 1.4rem;
   line-height: 1.35;
   margin: 0;
-}
-
-.completed-heading .eyebrow,
-.result-card .eyebrow,
-.result-section .eyebrow {
-  margin-bottom: 0.3rem;
 }
 
 .completed-status,
