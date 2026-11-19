@@ -232,9 +232,7 @@ describe('application routes', () => {
         child === 'diagnoses/history'
           ? `/projects/${projectId}/diagnoses`
           : `/projects/${projectId}/${child}`;
-      expect(shell.querySelector('a.active')?.getAttribute('href')).toBe(
-        activeLink,
-      );
+      expect(shell.querySelector('a.active')?.getAttribute('href')).toBe(activeLink);
       expect(TestBed.inject(Title).getTitle()).toBe(title);
       expect(TestBed.inject(ProjectService).getProjectContext).toHaveBeenCalledWith(projectId);
     },
