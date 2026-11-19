@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.scoring.runs import check_runs
 from app.spec.validation import SpecProblem
 from app.storage.models import SandboxExecutionRecord
+from app.storage.sandbox_lifecycle import update_execution_activity
 from app.storage.specs import get_locked_spec
 
 VARIANT_IDS = ("baseline", "sandboxA", "sandboxB", "solo")
@@ -141,6 +142,7 @@ def record_results(
     problems = _result_problems(results, row.variant_id, locked.spec)
     if problems:
         raise InvalidResults(problems)
+    update_execution_activity(session, row.id, now)
     row.status, row.results, row.updated_at = "REPORTED", copy.deepcopy(results), func.clock_timestamp()
     session.flush()
 

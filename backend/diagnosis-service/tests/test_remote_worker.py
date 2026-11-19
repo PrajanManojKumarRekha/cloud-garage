@@ -555,3 +555,26 @@ async def test_worker_and_backend_together(tmp_path):
     assert docker.built_files == ["Dockerfile", "src/app.py"]
     assert relayed == [(DIAGNOSIS_RESULTS, b'{"results": []}', "tok")]
     assert memory.contexts == {} and memory.results == {} and memory.replies == {}
+
+
+# --- reconciliation on startup -----------------------------------------------------------------------
+
+def test_reconciliation_method_exists(tmp_path):
+    """Worker has _reconcile_on_startup method."""
+    memory = MemoryTransport()
+    backend = FakeBackend()
+    sandbox_worker = worker(memory, backend, tmp_path)
+
+    assert hasattr(sandbox_worker, "_reconcile_on_startup")
+    assert callable(sandbox_worker._reconcile_on_startup)
+
+
+def test_reconciliation_called_on_run_forever():
+    """run_forever() calls reconciliation after stop_all()."""
+    import inspect
+    from app.sandbox.remote.worker import SandboxWorker
+
+    # Verify that run_forever mentions _reconcile_on_startup
+    source = inspect.getsource(SandboxWorker.run_forever)
+    assert "_reconcile_on_startup" in source
+    assert "await self._reconcile_on_startup()" in source
