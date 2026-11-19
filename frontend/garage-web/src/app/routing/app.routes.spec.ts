@@ -213,7 +213,7 @@ describe('application routes', () => {
   });
 
   it.each([
-    ['diagnoses', 'Predeployment diagnoses', 'Predeployment diagnoses | Garage'],
+    ['diagnoses', 'Diagnosis', 'Diagnosis | Garage'],
     ['diagnoses/history', 'Diagnosis history', 'Diagnosis history | Garage'],
     ['settings', 'General', 'General settings | Garage'],
   ])(
@@ -228,9 +228,11 @@ describe('application routes', () => {
       expect(shell.tagName).toBe('APP-SHELL');
       expect(shell.querySelector('.shell-content h1')?.textContent).toBe(heading);
       expect(shell.querySelector('app-project-sidebar nav')).not.toBeNull();
-      expect(shell.querySelector('a.active')?.getAttribute('href')).toBe(
-        `/projects/${projectId}/${child}`,
-      );
+      const activeLink =
+        child === 'diagnoses/history'
+          ? `/projects/${projectId}/diagnoses`
+          : `/projects/${projectId}/${child}`;
+      expect(shell.querySelector('a.active')?.getAttribute('href')).toBe(activeLink);
       expect(TestBed.inject(Title).getTitle()).toBe(title);
       expect(TestBed.inject(ProjectService).getProjectContext).toHaveBeenCalledWith(projectId);
     },
@@ -271,7 +273,7 @@ describe('application routes', () => {
     expect(nav?.querySelector('.heading')).toBeNull();
     expect(
       Array.from(nav?.querySelectorAll('a') ?? []).map((link) => link.textContent?.trim()),
-    ).toEqual(['Overview', 'Predeployment', 'History', 'Settings']);
+    ).toEqual(['Overview', 'Diagnosis', 'Settings']);
   });
 
   it('reloads the selected project only when the project ID changes', async () => {

@@ -1,8 +1,7 @@
 <header class="diagnosis-header">
-  <div>
-    <p class="eyebrow">Cloud diagnostics</p>
-    <h1>Predeployment diagnoses</h1>
-    <p class="subtitle">Find bottlenecks before they reach production.</p>
+  <div class="diagnosis-heading">
+    <h1>Diagnosis</h1>
+    <p class="subtitle">Review findings and run diagnoses for this project.</p>
   </div>
   <button class="run-button" type="button" (click)="openDiagnosisDialog()">Run diagnosis</button>
 </header>
@@ -272,7 +271,7 @@
     (close)="closeDiagnosisDialog()"
   >
     <div class="dialog-header">
-      <h2 id="diagnosis-dialog-heading">Run predeployment diagnosis</h2>
+      <h2 id="diagnosis-dialog-heading">Run diagnosis</h2>
       <button
         class="dialog-close"
         type="button"

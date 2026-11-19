@@ -81,9 +81,8 @@ describe('PredeploymentDiagnosesPage', () => {
   it('renders the header and an empty dashboard before any diagnosis completes', () => {
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.textContent).toContain('Cloud diagnostics');
-    expect(element.textContent).toContain('Predeployment diagnoses');
-    expect(element.textContent).toContain('Find bottlenecks before they reach production.');
+    expect(element.textContent).toContain('Diagnosis');
+    expect(element.textContent).toContain('Review findings and run diagnoses for this project.');
     expect(listDiagnoses).toHaveBeenCalledWith(projectId);
     expect(element.textContent).toContain('No completed diagnosis yet');
     expect(element.textContent).toContain('No diagnoses have been run yet.');
@@ -103,7 +102,7 @@ describe('PredeploymentDiagnosesPage', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('dialog')).not.toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Run predeployment diagnosis');
+    expect(fixture.nativeElement.textContent).toContain('Run diagnosis');
   });
 
   it('closes the diagnosis dialog when Cancel is clicked', () => {

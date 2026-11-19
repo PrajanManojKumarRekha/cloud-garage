@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
-export type SidebarIcon = 'grid' | 'pulse' | 'clock' | 'gear';
+export type SidebarIcon = 'grid' | 'pulse' | 'gear';
 
 export interface SidebarLink {
   kind: 'link';
