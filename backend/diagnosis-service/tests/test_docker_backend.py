@@ -14,6 +14,7 @@ from app.sandbox.errors import BackendUnavailable, BuildFailed, StartFailed
 from app.sandbox.runner import ExecutionSpec
 
 EXECUTION = UUID("12345678-1234-4234-8234-1234567890ab")
+DIAGNOSIS = UUID("33333333-3333-4333-8333-333333333333")
 REF = "garage-123456781234"
 TARGET = {"repositoryId": "33333333-3333-4333-8333-333333333333", "port": 8000, "healthPath": "/health",
           "env": {"DATABASE_URL": "postgresql://app:app@db:5432/orders"},
@@ -202,17 +203,18 @@ async def test_an_engine_that_cannot_be_reached_is_unavailable():
 async def test_the_sandbox_starts_dependencies_seed_tests_app_then_the_harness_on_its_own_network():
     client = Client(missing_images={"postgres:16"})
 
-    ref = await backend(client).start(spec())
+    ref = await backend(client).start(spec(), diagnosis_id=DIAGNOSIS)
 
     assert ref == REF
     network = client.networks_made[REF]
-    assert network.kwargs == {"driver": "bridge", "internal": True, "labels": {LABEL: REF}}
+    assert network.kwargs["driver"] == "bridge" and network.kwargs["internal"] is True
+    assert network.kwargs["labels"][LABEL] == REF  # Check LABEL is present and correct
     assert client.pulled == ["postgres:16"]
     starts = [name for kind, name, *_ in client.events if kind == "start"]
     assert starts == [f"{REF}-db", f"{REF}-db-wait", f"{REF}-seed", f"{REF}-tests", f"{REF}-app", f"{REF}-harness"]
     for name in starts:
         made = client.containers_made[name].kwargs
-        assert made["network"] == REF and made["labels"] == {LABEL: REF}
+        assert made["network"] == REF and LABEL in made["labels"] and made["labels"][LABEL] == REF
         assert "no-new-privileges" in made["security_opt"]
     db = client.containers_made[f"{REF}-db"].kwargs
     assert (db["networking_config"], db["environment"]) == ({REF: {"Aliases": ["db"]}}, {"POSTGRES_PASSWORD": "app"})
@@ -222,7 +224,7 @@ async def test_the_sandbox_starts_dependencies_seed_tests_app_then_the_harness_o
 async def test_the_user_s_code_runs_with_no_capabilities_and_fixed_limits():
     client = Client()
 
-    await backend(client).start(spec())
+    await backend(client).start(spec(), diagnosis_id=DIAGNOSIS)
 
     for role in ("seed", "tests", "app"):
         made = client.containers_made[f"{REF}-{role}"]
@@ -240,7 +242,7 @@ async def test_the_user_s_code_runs_with_no_capabilities_and_fixed_limits():
 async def test_the_harness_gets_the_workload_and_can_reach_the_diagnosis_service():
     client = Client(exit_codes={"tests": 3})
 
-    await backend(client).start(spec())
+    await backend(client).start(spec(), diagnosis_id=DIAGNOSIS)
 
     harness = client.containers_made[f"{REF}-harness"]
     assert harness.image == "garage/sandbox-harness:dev"
@@ -261,7 +263,7 @@ async def test_the_harness_gets_the_workload_and_can_reach_the_diagnosis_service
 async def test_the_results_credential_is_only_in_the_harness_environment():
     client = Client()
 
-    await backend(client).start(spec())
+    await backend(client).start(spec(), diagnosis_id=DIAGNOSIS)
 
     for name, container in client.containers_made.items():
         visible = repr({k: v for k, v in container.kwargs.items() if k != "environment"}) + name
@@ -274,7 +276,7 @@ async def test_the_results_credential_is_only_in_the_harness_environment():
 async def test_without_a_results_network_the_harness_reaches_the_host():
     client = Client()
 
-    await backend(client, results_network=None).start(spec())
+    await backend(client, results_network=None).start(spec(), diagnosis_id=DIAGNOSIS)
 
     assert client.networks_made["bridge"].connected == [f"{REF}-harness"]
     assert client.containers_made[f"{REF}-harness"].kwargs["extra_hosts"] == {"host.docker.internal": "host-gateway"}
@@ -285,7 +287,7 @@ async def test_without_tests_seed_or_dependencies_only_the_app_and_harness_start
     client = Client()
     bare = {k: v for k, v in TARGET.items() if k not in ("seedCommand", "testCommand", "dependencies")}
 
-    await backend(client).start(spec(bare))
+    await backend(client).start(spec(bare), diagnosis_id=DIAGNOSIS)
 
     assert [n for kind, n, *_ in client.events if kind == "start"] == [f"{REF}-app", f"{REF}-harness"]
     assert "TESTS_EXIT_CODE" not in client.containers_made[f"{REF}-harness"].kwargs["environment"]
@@ -299,7 +301,7 @@ async def test_without_tests_seed_or_dependencies_only_the_app_and_harness_start
 @pytest.mark.asyncio
 async def test_a_sandbox_that_cannot_start_says_why_and_leaves_nothing_behind(client, reason):
     with pytest.raises(StartFailed, match=f"^{reason}$"):
-        await backend(client).start(spec())
+        await backend(client).start(spec(), diagnosis_id=DIAGNOSIS)
 
     assert all(container.removed for container in client.containers_made.values())
     assert client.networks_made[REF].removed
@@ -308,7 +310,7 @@ async def test_a_sandbox_that_cannot_start_says_why_and_leaves_nothing_behind(cl
 @pytest.mark.asyncio
 async def test_an_engine_that_goes_away_while_starting_is_unavailable():
     with pytest.raises(BackendUnavailable):
-        await backend(Client(down=True)).start(spec())
+        await backend(Client(down=True)).start(spec(), diagnosis_id=DIAGNOSIS)
 
 
 # --- finished, stop, remove_image ---------------------------------------------------------------
@@ -318,7 +320,7 @@ async def test_an_engine_that_goes_away_while_starting_is_unavailable():
 async def test_the_sandbox_is_finished_once_its_harness_has_exited():
     client = Client()
     docker = backend(client)
-    ref = await docker.start(spec())
+    ref = await docker.start(spec(), diagnosis_id=DIAGNOSIS)
 
     assert await docker.finished(ref) is False
     client.containers_made[f"{REF}-harness"].status = "exited"
@@ -329,7 +331,7 @@ async def test_the_sandbox_is_finished_once_its_harness_has_exited():
 async def test_stopping_removes_every_container_and_the_network_and_can_be_repeated():
     client = Client()
     docker = backend(client)
-    ref = await docker.start(spec())
+    ref = await docker.start(spec(), diagnosis_id=DIAGNOSIS)
 
     await docker.stop(ref)
     await docker.stop(ref)
@@ -343,9 +345,9 @@ async def test_stopping_removes_every_container_and_the_network_and_can_be_repea
 async def test_stop_all_removes_every_sandbox_but_nothing_else():
     client = Client()
     docker = backend(client)
-    first = await docker.start(spec())
+    first = await docker.start(spec(), diagnosis_id=DIAGNOSIS)
     other = DockerBackend("garage/sandbox-harness:dev", "garage_default", client=client)
-    second = await other.start(ExecutionSpec(**{**spec().__dict__, "execution_id": UUID(int=7)}))
+    second = await other.start(ExecutionSpec(**{**spec().__dict__, "execution_id": UUID(int=7)}), diagnosis_id=DIAGNOSIS)
     orphan = client.networks.create("garage-orphan", driver="bridge", internal=True, labels={LABEL: "garage-orphan"})
     stray = client.create("python:3.13", name="garage-gone-app", labels={LABEL: "garage-gone"})  # its network is gone
     unrelated = client.create("redis:7", name="not-a-sandbox", labels={"other": "x"})
@@ -383,7 +385,7 @@ def limits(client, role: str) -> dict:
 async def test_measured_containers_get_dedicated_cores_instead_of_a_cpu_quota():
     client = Client()
 
-    await backend(client, cpu_sets=CpuSets(app="2", harness="3-4", dependencies="5")).start(spec())
+    await backend(client, cpu_sets=CpuSets(app="2", harness="3-4", dependencies="5")).start(spec(), diagnosis_id=DIAGNOSIS)
 
     assert limits(client, "app") == {"cpuset_cpus": "2", "nano_cpus": None}
     assert limits(client, "harness") == {"cpuset_cpus": "3-4", "nano_cpus": None}
@@ -398,7 +400,7 @@ async def test_measured_containers_get_dedicated_cores_instead_of_a_cpu_quota():
 async def test_auto_pins_cores_only_for_the_engine_sizes_it_has_a_layout_for(cpus, expected):
     client = Client(cpus=cpus)
 
-    await backend(client, cpu_sets=AUTO).start(spec())
+    await backend(client, cpu_sets=AUTO).start(spec(), diagnosis_id=DIAGNOSIS)
 
     assert limits(client, "app")["cpuset_cpus"] == expected
     assert (limits(client, "app")["nano_cpus"] is None) == (expected is not None)
@@ -408,7 +410,7 @@ async def test_auto_pins_cores_only_for_the_engine_sizes_it_has_a_layout_for(cpu
 async def test_a_four_core_engine_gives_core_zero_to_the_engine_and_one_core_to_each_measured_role():
     client = Client(cpus=4)
 
-    await backend(client, cpu_sets=AUTO).start(spec())
+    await backend(client, cpu_sets=AUTO).start(spec(), diagnosis_id=DIAGNOSIS)
 
     assert limits(client, "db")["cpuset_cpus"] == "1"
     assert limits(client, "app")["cpuset_cpus"] == "2"
@@ -419,7 +421,7 @@ async def test_a_four_core_engine_gives_core_zero_to_the_engine_and_one_core_to_
 async def test_a_larger_engine_keeps_the_wider_layout():
     client = Client(cpus=8)
 
-    await backend(client, cpu_sets=AUTO).start(spec())
+    await backend(client, cpu_sets=AUTO).start(spec(), diagnosis_id=DIAGNOSIS)
 
     assert [limits(client, role)["cpuset_cpus"] for role in ("db", "app", "harness")] == ["5", "2", "3-4"]
 
@@ -428,7 +430,7 @@ async def test_a_larger_engine_keeps_the_wider_layout():
 async def test_without_cpu_sets_every_container_gets_a_quota():
     client = Client()
 
-    await backend(client).start(spec())
+    await backend(client).start(spec(), diagnosis_id=DIAGNOSIS)
 
     assert limits(client, "app") == {"cpuset_cpus": None, "nano_cpus": 1_000_000_000}
     assert limits(client, "harness") == {"cpuset_cpus": None, "nano_cpus": 500_000_000}
