@@ -130,6 +130,7 @@ class SandboxBenchmarkRunner:
         clock: Callable[[], datetime] = utc_now,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         poll_seconds: float = DEFAULT_POLL_SECONDS,
+        worker_id: str = "unknown-worker",
     ) -> None:
         self.backend = backend
         self.source = source
@@ -139,6 +140,7 @@ class SandboxBenchmarkRunner:
         self.clock = clock
         self.sleep = sleep
         self.poll_seconds = poll_seconds
+        self.worker_id = worker_id
         # One variant built and measured at a time on this machine, even across diagnoses: two at once would share
         # the same cores and distort each other's numbers.
         self._measuring = asyncio.Lock()
@@ -215,7 +217,7 @@ class SandboxBenchmarkRunner:
             timeout_seconds=timeout, token=token,
         )
         try:
-            ref = await self.backend.start(execution)
+            ref = await self.backend.start(execution, str(request.diagnosis_id), self.worker_id)
         except StartFailed as error:
             await asyncio.to_thread(self._fail, execution_id, str(error))
             raise _Unrun("sandboxFailed", str(error)) from error
