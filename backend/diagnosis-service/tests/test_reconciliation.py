@@ -4,8 +4,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 from unittest.mock import Mock
+import asyncio
 
-from app.sandbox.reconciliation import AbandonedResources, identify_abandoned_resources
+from app.sandbox.reconciliation import AbandonedResources, RemovalResult, identify_abandoned_resources, remove_abandoned_resources
 from app.spec.locking import utc_now
 
 
@@ -127,3 +128,104 @@ def test_abandoned_resources_empty_lists_valid():
     assert len(abandoned.container_refs) == 0
     assert len(abandoned.images) == 0
     assert len(abandoned.temp_directories) == 0
+
+
+def test_removal_result_dataclass_is_frozen():
+    """RemovalResult is immutable."""
+    result = RemovalResult(
+        removed_executions=[],
+        removed_containers=0,
+        removed_images=0,
+        removed_directories=0,
+        failures=[],
+    )
+
+    try:
+        result.removed_containers = 5
+        assert False, "Should not be able to mutate frozen dataclass"
+    except (AttributeError, ValueError):
+        pass  # Expected
+
+
+def test_removal_result_has_all_fields():
+    """RemovalResult has the expected fields."""
+    execution_id = uuid4()
+    result = RemovalResult(
+        removed_executions=[execution_id],
+        removed_containers=3,
+        removed_images=2,
+        removed_directories=1,
+        failures=["error 1", "error 2"],
+    )
+
+    assert result.removed_executions == [execution_id]
+    assert result.removed_containers == 3
+    assert result.removed_images == 2
+    assert result.removed_directories == 1
+    assert len(result.failures) == 2
+
+
+def test_remove_abandoned_resources_accepts_parameters():
+    """remove_abandoned_resources() has the right signature."""
+    import inspect
+
+    sig = inspect.signature(remove_abandoned_resources)
+    params = list(sig.parameters.keys())
+
+    assert "session" in params
+    assert "backend" in params
+    assert "workdir" in params
+    assert "abandoned" in params
+
+
+def test_remove_abandoned_resources_is_async():
+    """remove_abandoned_resources() is an async function."""
+    import inspect
+
+    assert inspect.iscoroutinefunction(remove_abandoned_resources)
+
+
+def test_remove_abandoned_resources_returns_removal_result():
+    """remove_abandoned_resources() returns RemovalResult object."""
+    mock_session = Mock()
+    mock_backend = Mock()
+    mock_backend.stop = Mock()
+    mock_backend.remove_image = Mock()
+
+    abandoned = AbandonedResources(
+        pending_execution_ids=[],
+        container_refs=[],
+        images=[],
+        temp_directories=[],
+    )
+
+    # Need to run async function
+    async def test():
+        result = await remove_abandoned_resources(
+            session=mock_session,
+            backend=mock_backend,
+            workdir=None,
+            abandoned=abandoned,
+        )
+        return result
+
+    result = asyncio.run(test())
+    assert isinstance(result, RemovalResult)
+    assert result.removed_containers == 0
+    assert result.removed_images == 0
+
+
+def test_removal_result_with_failures():
+    """RemovalResult can track errors that occurred."""
+    result = RemovalResult(
+        removed_executions=[],
+        removed_containers=1,
+        removed_images=0,
+        removed_directories=0,
+        failures=["Network 'garage-123' in use", "Image not found"],
+    )
+
+    # Should show both successes and failures
+    assert result.removed_containers == 1
+    assert len(result.failures) == 2
+    assert "Network 'garage-123' in use" in result.failures

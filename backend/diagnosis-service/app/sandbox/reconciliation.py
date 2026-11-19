@@ -5,6 +5,8 @@ may be left behind. This module identifies which ones are abandoned and safe to 
 while preserving active measurements.
 """
 
+import logging
+import shutil
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -12,8 +14,12 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.sandbox.docker_backend import DockerBackend
 from app.spec.locking import utc_now
 from app.storage.models import SandboxExecutionRecord
+from app.storage.sandbox import fail_execution
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -24,6 +30,17 @@ class AbandonedResources:
     container_refs: list[str]  # refs of containers without active executions
     images: list[str]  # image names with no active references
     temp_directories: list[Path]  # filesystem paths
+
+
+@dataclass(frozen=True)
+class RemovalResult:
+    """Results of removing abandoned resources."""
+
+    removed_executions: list[UUID]  # Executions marked TIMED_OUT
+    removed_containers: int  # Number of containers removed
+    removed_images: int  # Number of images removed
+    removed_directories: int  # Number of directories removed
+    failures: list[str]  # Errors encountered during removal (non-fatal)
 
 
 def identify_abandoned_resources(
@@ -111,4 +128,79 @@ def identify_abandoned_resources(
         container_refs=container_refs,
         images=images,
         temp_directories=temp_directories,
+    )
+
+
+async def remove_abandoned_resources(
+    session: Session,
+    backend: DockerBackend,
+    workdir: Path | None,
+    abandoned: AbandonedResources,
+) -> RemovalResult:
+    """Remove abandoned resources and settle executions. Idempotent.
+
+    Removal is done in this order:
+    1. Mark pending executions as TIMED_OUT in database
+    2. Remove Docker containers by ref
+    3. Remove Docker images
+    4. Remove temp directories
+
+    If any step fails, it is logged but doesn't stop the process. The caller
+    can retry; idempotent design means repeated calls are safe.
+
+    Args:
+        session: SQLAlchemy session for database updates
+        backend: DockerBackend for container/image removal
+        workdir: Root directory for temp files (or None)
+        abandoned: AbandonedResources from identify_abandoned_resources()
+
+    Returns:
+        RemovalResult with counts and any errors encountered
+    """
+    failures = []
+    removed_count = 0
+
+    # 1. Settle PENDING executions (mark as TIMED_OUT)
+    for execution_id in abandoned.pending_execution_ids:
+        try:
+            fail_execution(session, execution_id, "Reconciliation: execution deadline exceeded")
+            session.commit()
+        except Exception as e:
+            failures.append(f"Could not settle execution {execution_id}: {str(e)}")
+            session.rollback()
+
+    # 2. Remove containers by ref
+    for ref in abandoned.container_refs:
+        try:
+            await backend.stop(ref)
+        except Exception as e:
+            failures.append(f"Could not remove container {ref}: {str(e)}")
+
+    # 3. Remove images
+    for image in abandoned.images:
+        try:
+            await backend.remove_image(image)
+        except Exception as e:
+            failures.append(f"Could not remove image {image}: {str(e)}")
+
+    # 4. Remove temp directories
+    for directory in abandoned.temp_directories:
+        try:
+            if directory.exists():
+                shutil.rmtree(directory)
+        except FileNotFoundError:
+            pass  # Already gone, that's fine
+        except Exception as e:
+            failures.append(f"Could not remove directory {directory}: {str(e)}")
+
+    # Log any failures for operator visibility
+    for failure in failures:
+        logger.warning("Reconciliation failure: %s", failure)
+
+    return RemovalResult(
+        removed_executions=abandoned.pending_execution_ids,
+        removed_containers=len(abandoned.container_refs),
+        removed_images=len(abandoned.images),
+        removed_directories=len(abandoned.temp_directories),
+        failures=failures,
     )
