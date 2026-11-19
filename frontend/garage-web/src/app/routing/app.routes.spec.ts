@@ -228,8 +228,12 @@ describe('application routes', () => {
       expect(shell.tagName).toBe('APP-SHELL');
       expect(shell.querySelector('.shell-content h1')?.textContent).toBe(heading);
       expect(shell.querySelector('app-project-sidebar nav')).not.toBeNull();
+      const activeLink =
+        child === 'diagnoses/history'
+          ? `/projects/${projectId}/diagnoses`
+          : `/projects/${projectId}/${child}`;
       expect(shell.querySelector('a.active')?.getAttribute('href')).toBe(
-        `/projects/${projectId}/${child}`,
+        activeLink,
       );
       expect(TestBed.inject(Title).getTitle()).toBe(title);
       expect(TestBed.inject(ProjectService).getProjectContext).toHaveBeenCalledWith(projectId);
@@ -271,7 +275,7 @@ describe('application routes', () => {
     expect(nav?.querySelector('.heading')).toBeNull();
     expect(
       Array.from(nav?.querySelectorAll('a') ?? []).map((link) => link.textContent?.trim()),
-    ).toEqual(['Overview', 'Predeployment', 'History', 'Settings']);
+    ).toEqual(['Overview', 'Diagnosis', 'Settings']);
   });
 
   it('reloads the selected project only when the project ID changes', async () => {

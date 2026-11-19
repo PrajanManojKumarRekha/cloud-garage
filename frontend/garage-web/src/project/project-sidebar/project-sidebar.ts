@@ -22,13 +22,10 @@ export class ProjectSidebar {
       { kind: 'link', label: 'Overview', link: base, exact: true, icon: 'grid' },
       {
         kind: 'link',
-        label: 'Predeployment',
+        label: 'Diagnosis',
         link: [...base, 'diagnoses'],
-        // History lives under /diagnoses, so only one of the two should light up.
-        exact: true,
         icon: 'pulse',
       },
-      { kind: 'link', label: 'History', link: [...base, 'diagnoses', 'history'], icon: 'clock' },
       { kind: 'divider' },
       { kind: 'link', label: 'Settings', link: [...base, 'settings'], icon: 'gear' },
     ];
