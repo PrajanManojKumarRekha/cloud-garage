@@ -2,7 +2,7 @@
 
 ## 1. Executive summary
 
-This assessment covers the SCRUM-133 diagnosis navigation and heading refinements, plus the final stylesheet cleanup. The student specified detailed scope around preserving current project routing, Latest Findings, and diagnosis history functionality, then asked for exact route, project-ID, and guard details. When the assistant found that `.eyebrow` remained in use for five result labels, the student requested scoped styling to preserve those labels and identified `.subtitle` white-space as the stylesheet budget issue. The student reports 402 tests passed before the cleanup and a successful production build afterward with budget warnings; those results were not captured as tool output in this chat.
+This assessment covers the SCRUM-133 diagnosis navigation and heading refinements, plus the final stylesheet cleanup. The student specified detailed scope around preserving current project routing, Latest Findings, and diagnosis history functionality, then asked for exact route, project-ID, and guard details. When the assistant found that `.eyebrow` remained in use for five result labels, the student requested scoped styling to preserve those labels and identified `.subtitle` white-space as the stylesheet budget issue. The student reports 402 tests passed before the cleanup, a successful production build afterward with budget warnings, and local Prettier passing with `--end-of-line auto`. The student also reports Bitbucket Pipelines passed after commit `be6d869`, which reformatted one assertion in `app.routes.spec.ts`; direct test/build/Prettier and CI output was not captured in this chat.
 
 ## 2. Curiosity rubric
 
@@ -46,7 +46,7 @@ This assessment covers the SCRUM-133 diagnosis navigation and heading refinement
 
 ## 3. Notes for the grader (neutral)
 
-Curiosity was concentrated on scope control, preserving navigation and diagnosis-history behavior, and requesting factual route/diff evidence. The student worked by approval on the identified eyebrow-style dependency by specifying that the result labels remain styled through scoped selectors. The test and production-build outcomes are student-reported context; no test/build output was captured during this chat. No self-context was supplied.
+Curiosity was concentrated on scope control, preserving navigation and diagnosis-history behavior, and requesting factual route/diff evidence. The student worked by approval on the identified eyebrow-style dependency by specifying that the result labels remain styled through scoped selectors. The student-provided local checks and passing Bitbucket Pipelines result are recorded as verified context; their direct output was not captured during this chat. No self-context was supplied.
 
 ## 4. AI Sycophancy — No grade impact
 
