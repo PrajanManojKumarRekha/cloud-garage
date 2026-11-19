@@ -18,8 +18,10 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
+from app.api.dependencies import get_session_factory
 from app.sandbox.archive import ArchiveLimits, UnsafeArchive, safe_extract
 from app.sandbox.errors import BackendUnavailable, BuildFailed, StartFailed
+from app.sandbox.reconciliation import identify_abandoned_resources, remove_abandoned_resources
 from app.sandbox.remote.backend import MAX_CONTEXT_BYTES
 from app.sandbox.remote.protocol import Command, Reply, spec_from_args
 from app.sandbox.remote.transport import SandboxTransport
@@ -56,6 +58,10 @@ class SandboxWorker:
         stop_all = getattr(self.backend, "stop_all", None)
         if stop_all is not None:
             await stop_all()
+
+        # Reconcile abandoned resources from prior crashes
+        await self._reconcile_on_startup()
+
         while True:
             try:
                 handled = await self.run_once()
@@ -82,6 +88,51 @@ class SandboxWorker:
             await self.transport.put_reply(reply)
         await self.transport.complete(command.id)
         return True
+
+    async def _reconcile_on_startup(self) -> None:
+        """Identify and remove abandoned resources from prior crashes."""
+        try:
+            session_factory = get_session_factory()
+            session = session_factory()
+        except RuntimeError as e:
+            if "DIAGNOSIS_DATABASE_URL" in str(e):
+                logger.debug("Reconciliation skipped: database not configured")
+                return
+            raise
+
+        try:
+            docker_client = getattr(self.backend, "docker_client", None)
+            abandoned = identify_abandoned_resources(
+                session=session,
+                docker_client=docker_client,
+                workdir=self.workdir,
+            )
+            if abandoned.pending_execution_ids or abandoned.container_refs:
+                logger.info(
+                    "Reconciliation found %d abandoned executions, %d containers",
+                    len(abandoned.pending_execution_ids),
+                    len(abandoned.container_refs),
+                )
+                result = await remove_abandoned_resources(
+                    session=session,
+                    backend=self.backend,
+                    workdir=self.workdir,
+                    abandoned=abandoned,
+                )
+                session.commit()
+                logger.info(
+                    "Reconciliation removed: %d executions, %d containers, %d images, %d dirs. Failures: %d",
+                    len(result.removed_executions),
+                    result.removed_containers,
+                    result.removed_images,
+                    result.removed_directories,
+                    len(result.failures),
+                )
+        except Exception:
+            logger.warning("Reconciliation failed during startup", exc_info=True)
+            session.rollback()
+        finally:
+            session.close()
 
     async def _renew_while_handled(self, command_id: str) -> None:
         while True:
