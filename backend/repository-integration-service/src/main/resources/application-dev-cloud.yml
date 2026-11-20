@@ -23,6 +23,9 @@ logging:
     com.garage.repositoryintegrationservice: DEBUG
 
 garage:
+  project-service:
+    base-url: ${PROJECT_SERVICE_URL}
+    internal-secret: ${INTERNAL_API_SECRET}
   credentials:
     store: key-vault
     key-vault:

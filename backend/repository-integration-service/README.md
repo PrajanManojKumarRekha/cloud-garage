@@ -106,6 +106,19 @@ $env:SPRING_PROFILES_ACTIVE = 'dev-local'
 
 `dev` is still accepted as an alias for `dev-local`.
 
+### Project Service
+
+Integration operations verify ownership and publish linked repository metadata through Project
+Service's internal API. Configure these values for service-to-service calls:
+
+| Variable | Local default | Purpose |
+| --- | --- | --- |
+| `PROJECT_SERVICE_URL` | `http://project-service:8080` | Project Service base URL |
+| `INTERNAL_API_SECRET` | empty | Shared value sent as `X-Internal-Secret`; must match Project Service |
+
+`dev-cloud` and `prod` require both variables. Local Compose supplies the service URL through the
+default; set a non-empty `INTERNAL_API_SECRET` in the repository-root `.env` for connect flows.
+
 ### Profiles
 
 **`dev-local`** connects to the shared `project-postgres` instance used by Project Service and
