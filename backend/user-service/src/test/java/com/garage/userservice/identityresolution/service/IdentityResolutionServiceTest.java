@@ -32,8 +32,7 @@ class IdentityResolutionServiceTest {
         new AuthenticatedIdentity("https://garage.us.auth0.com/", "auth0|alice");
     UUID userId = UUID.randomUUID();
     given(cacheService.load(identity))
-        .willReturn(
-            new UserResponse(userId, "alice@example.com", "Alice", UserStatus.ACTIVE));
+        .willReturn(new UserResponse(userId, "alice@example.com", "Alice", UserStatus.ACTIVE));
 
     var response = service.resolve(identity);
 
@@ -48,8 +47,7 @@ class IdentityResolutionServiceTest {
         new AuthenticatedIdentity("https://garage.us.auth0.com/", "auth0|alice");
     given(cacheService.load(identity))
         .willReturn(
-            new UserResponse(
-                UUID.randomUUID(), "alice@example.com", "Alice", UserStatus.DELETING));
+            new UserResponse(UUID.randomUUID(), "alice@example.com", "Alice", UserStatus.DELETING));
 
     var response = service.resolve(identity);
 
@@ -63,8 +61,7 @@ class IdentityResolutionServiceTest {
         new AuthenticatedIdentity("https://garage.us.auth0.com/", "auth0|alice");
     given(cacheService.load(identity))
         .willReturn(
-            new UserResponse(
-                UUID.randomUUID(), "alice@example.com", "Alice", UserStatus.DELETING));
+            new UserResponse(UUID.randomUUID(), "alice@example.com", "Alice", UserStatus.DELETING));
 
     assertThatThrownBy(() -> service.resolveActive(identity))
         .isInstanceOf(AccountDeletionInProgressException.class);
@@ -90,8 +87,7 @@ class IdentityResolutionServiceTest {
         new AuthenticatedIdentity("https://second.auth0.com/", "auth0|shared-subject");
     given(cacheService.load(identity))
         .willReturn(
-            new UserResponse(
-                UUID.randomUUID(), "user@example.com", "User", UserStatus.ACTIVE));
+            new UserResponse(UUID.randomUUID(), "user@example.com", "User", UserStatus.ACTIVE));
 
     service.resolve(identity);
 

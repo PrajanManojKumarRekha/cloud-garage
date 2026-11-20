@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import com.garage.userservice.createuser.dto.CreateUserRequest;
 import com.garage.userservice.domain.model.User;
 import com.garage.userservice.domain.model.UserStatus;
+import com.garage.userservice.identityresolution.cache.IdentityCacheInvalidator;
 import com.garage.userservice.repository.UserRepository;
 import com.garage.userservice.shared.exceptions.UserAlreadyExistsException;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
@@ -29,6 +30,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 class CreateUserServiceTest {
 
   @Mock private UserRepository repository;
+  @Mock private IdentityCacheInvalidator cacheInvalidator;
 
   @InjectMocks private CreateUserService service;
 
@@ -56,6 +58,7 @@ class CreateUserServiceTest {
     assertThat(response.id()).isEqualTo(userId);
     assertThat(response.email()).isEqualTo(request.email());
     assertThat(response.displayName()).isEqualTo(request.displayName());
+    verify(cacheInvalidator).invalidate(identity);
   }
 
   @Test
@@ -72,6 +75,7 @@ class CreateUserServiceTest {
         .hasMessage("A user already exists for this authenticated identity");
 
     verify(repository, never()).saveAndFlush(any());
+    verify(cacheInvalidator, never()).invalidate(identity);
   }
 
   @Test
@@ -89,6 +93,7 @@ class CreateUserServiceTest {
 
     assertThat(deletingUser.getStatus()).isEqualTo(UserStatus.DELETING);
     verify(repository, never()).saveAndFlush(any());
+    verify(cacheInvalidator, never()).invalidate(identity);
   }
 
   @Test
@@ -130,6 +135,7 @@ class CreateUserServiceTest {
     assertThatThrownBy(() -> service.create(identity, request))
         .isInstanceOf(UserAlreadyExistsException.class)
         .hasCauseInstanceOf(DataIntegrityViolationException.class);
+    verify(cacheInvalidator, never()).invalidate(identity);
   }
 
   private static User persistedUser(UUID id, String email, String displayName) {

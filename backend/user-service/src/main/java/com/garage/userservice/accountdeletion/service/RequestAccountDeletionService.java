@@ -6,6 +6,7 @@ import com.garage.userservice.accountdeletion.model.AccountDeletionJobStatus;
 import com.garage.userservice.accountdeletion.repository.AccountDeletionJobRepository;
 import com.garage.userservice.domain.model.User;
 import com.garage.userservice.domain.model.UserStatus;
+import com.garage.userservice.identityresolution.cache.IdentityCacheInvalidator;
 import com.garage.userservice.outbox.model.OutboxEvent;
 import com.garage.userservice.outbox.repository.OutboxEventRepository;
 import com.garage.userservice.repository.UserRepository;
@@ -27,14 +28,17 @@ public class RequestAccountDeletionService {
   private final UserRepository userRepository;
   private final AccountDeletionJobRepository jobRepository;
   private final OutboxEventRepository outboxRepository;
+  private final IdentityCacheInvalidator cacheInvalidator;
 
   public RequestAccountDeletionService(
       UserRepository userRepository,
       AccountDeletionJobRepository jobRepository,
-      OutboxEventRepository outboxRepository) {
+      OutboxEventRepository outboxRepository,
+      IdentityCacheInvalidator cacheInvalidator) {
     this.userRepository = userRepository;
     this.jobRepository = jobRepository;
     this.outboxRepository = outboxRepository;
+    this.cacheInvalidator = cacheInvalidator;
   }
 
   @Transactional
@@ -45,10 +49,13 @@ public class RequestAccountDeletionService {
             .orElseThrow(UserNotFoundException::new);
 
     if (user.getStatus() == UserStatus.DELETING) {
-      return jobRepository
-          .findFirstByUserIdAndStatusInOrderByRequestedAtDesc(user.getId(), ACTIVE_JOB_STATUSES)
-          .map(AccountDeletionAcceptedResponse::from)
-          .orElseThrow(() -> new IllegalStateException("Deleting account has no deletion job"));
+      AccountDeletionAcceptedResponse response =
+          jobRepository
+              .findFirstByUserIdAndStatusInOrderByRequestedAtDesc(user.getId(), ACTIVE_JOB_STATUSES)
+              .map(AccountDeletionAcceptedResponse::from)
+              .orElseThrow(() -> new IllegalStateException("Deleting account has no deletion job"));
+      cacheInvalidator.invalidate(identity);
+      return response;
     }
 
     user.markDeleting();
@@ -59,6 +66,7 @@ public class RequestAccountDeletionService {
             job.getId(),
             EVENT_TYPE,
             payload(job.getId(), user.getId(), job.getRequestedAt())));
+    cacheInvalidator.invalidate(identity);
     return AccountDeletionAcceptedResponse.from(job);
   }
 
