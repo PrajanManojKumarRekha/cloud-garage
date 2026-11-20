@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 /** Returns a usable credential, refreshing and re-saving it first if it is about to expire. */
 @Component
-public class CredentialRefresher {
+public class CredentialRefresher implements CredentialProvider {
 
   // Refresh slightly early so a token cannot expire between this check and the API call.
   private static final Duration EXPIRY_MARGIN = Duration.ofSeconds(60);
@@ -29,6 +29,7 @@ public class CredentialRefresher {
     this.clock = clock;
   }
 
+  @Override
   public RepositoryCredential freshCredential(UUID integrationId, RepositoryProvider provider) {
     RepositoryCredential current =
         store.find(integrationId).orElseThrow(IntegrationNotFoundException::new);

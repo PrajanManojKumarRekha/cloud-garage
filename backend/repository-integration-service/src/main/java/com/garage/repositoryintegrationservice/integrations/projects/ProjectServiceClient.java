@@ -8,7 +8,7 @@ import org.springframework.web.client.RestClientException;
 
 /** Calls Project Service instead of reading the database owned by that service. */
 @Component
-public class ProjectServiceClient implements ProjectAccessChecker {
+public class ProjectServiceClient implements ProjectAccessChecker, ProjectMetadataStore {
 
   static final String INTERNAL_SECRET_HEADER = "X-Internal-Secret";
 
@@ -39,6 +39,23 @@ public class ProjectServiceClient implements ProjectAccessChecker {
               .retrieve()
               .body(ProjectAccessResponse.class);
       return response != null && response.canAccess();
+    } catch (RestClientException exception) {
+      throw new ProjectServiceUnavailableException(exception);
+    }
+  }
+
+  @Override
+  public void saveRepository(UUID projectId, RepositoryMetadata repository) {
+    try {
+      http.put()
+          .uri(
+              "/internal/v1/projects/{projectId}/repositories/{repositoryId}",
+              projectId,
+              repository.repositoryId())
+          .header(INTERNAL_SECRET_HEADER, internalSecret)
+          .body(repository)
+          .retrieve()
+          .toBodilessEntity();
     } catch (RestClientException exception) {
       throw new ProjectServiceUnavailableException(exception);
     }

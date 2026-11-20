@@ -7,6 +7,7 @@ import com.garage.repositoryintegrationservice.connectintegration.service.Author
 import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationCompleter;
 import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationDisconnector;
 import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationLister;
+import com.garage.repositoryintegrationservice.connectintegration.service.RepositoryLinker;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -24,8 +25,9 @@ class IntegrationControllerTest {
     IntegrationCompleter completion = (project, user, provider, request) -> null;
     IntegrationLister listing = (project, user) -> List.of();
     IntegrationDisconnector disconnection = (project, user, provider) -> {};
+    RepositoryLinker repositoryLinking = (project, user, provider, request) -> null;
     IntegrationController controller =
-        new IntegrationController(starter, completion, listing, disconnection);
+        new IntegrationController(starter, completion, listing, disconnection, repositoryLinking);
 
     AuthorizationUrlResponse response = controller.authorize(projectId, "github", userId);
 
