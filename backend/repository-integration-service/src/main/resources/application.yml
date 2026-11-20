@@ -39,6 +39,9 @@ management:
           include: readinessState,db
 
 garage:
+  internal:
+    # Shared secret other Garage services send as X-Internal-Secret; empty switches /internal off.
+    secret: ${INTERNAL_API_SECRET:}
   integrations:
     github:
       client-id: ${GITHUB_OAUTH_CLIENT_ID:}
