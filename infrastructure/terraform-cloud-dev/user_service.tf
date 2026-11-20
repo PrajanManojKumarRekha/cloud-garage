@@ -59,6 +59,16 @@ resource "azurerm_container_app" "user_service" {
       }
 
       env {
+        name  = "SPRING_DATA_REDIS_HOST"
+        value = azurerm_container_app.user_redis.name
+      }
+
+      env {
+        name  = "SPRING_DATA_REDIS_PORT"
+        value = "6379"
+      }
+
+      env {
         name  = "JWT_ISSUER_URI"
         value = var.jwt_issuer_uri
       }
@@ -113,5 +123,6 @@ resource "azurerm_container_app" "user_service" {
   depends_on = [
     azapi_update_resource.cloud_dev_environment_mode,
     time_sleep.db_password_rbac,
+    azurerm_container_app.user_redis,
   ]
 }

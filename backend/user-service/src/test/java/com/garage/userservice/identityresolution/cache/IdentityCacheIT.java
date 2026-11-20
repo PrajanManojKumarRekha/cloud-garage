@@ -72,8 +72,10 @@ class IdentityCacheIT extends RedisCacheTestContainers {
         .findByAuth0IssuerAndAuth0Sub(IDENTITY.issuer(), IDENTITY.subject());
 
     Set<String> keys = redis.keys("user-service:user-identity::*");
-    assertThat(keys).singleElement().doesNotContain(IDENTITY.issuer(), IDENTITY.subject());
-    Long ttl = redis.getExpire(keys.iterator().next(), TimeUnit.SECONDS);
+    assertThat(keys).hasSize(1);
+    String key = keys.iterator().next();
+    assertThat(key).doesNotContain(IDENTITY.issuer(), IDENTITY.subject());
+    Long ttl = redis.getExpire(key, TimeUnit.SECONDS);
     assertThat(ttl).isPositive().isLessThanOrEqualTo(30);
   }
 
