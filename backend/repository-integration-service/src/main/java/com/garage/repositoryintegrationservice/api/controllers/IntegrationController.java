@@ -5,10 +5,13 @@ import com.garage.repositoryintegrationservice.api.dto.IntegrationResponse;
 import com.garage.repositoryintegrationservice.connectintegration.dto.CallbackRequest;
 import com.garage.repositoryintegrationservice.connectintegration.service.AuthorizationStarter;
 import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationCompleter;
+import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationDisconnector;
 import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationLister;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,14 +26,17 @@ public class IntegrationController {
   private final AuthorizationStarter authorization;
   private final IntegrationCompleter completion;
   private final IntegrationLister listing;
+  private final IntegrationDisconnector disconnection;
 
   public IntegrationController(
       AuthorizationStarter authorization,
       IntegrationCompleter completion,
-      IntegrationLister listing) {
+      IntegrationLister listing,
+      IntegrationDisconnector disconnection) {
     this.authorization = authorization;
     this.completion = completion;
     this.listing = listing;
+    this.disconnection = disconnection;
   }
 
   @GetMapping(version = "1")
@@ -54,5 +60,14 @@ public class IntegrationController {
       @RequestHeader("X-User-Id") UUID ownerUserId,
       @Valid @org.springframework.web.bind.annotation.RequestBody CallbackRequest request) {
     return completion.complete(projectId, ownerUserId, provider, request);
+  }
+
+  @DeleteMapping(value = "/{provider}", version = "1")
+  ResponseEntity<Void> disconnect(
+      @PathVariable UUID projectId,
+      @PathVariable String provider,
+      @RequestHeader("X-User-Id") UUID ownerUserId) {
+    disconnection.disconnect(projectId, ownerUserId, provider);
+    return ResponseEntity.noContent().build();
   }
 }

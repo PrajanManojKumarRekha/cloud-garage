@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.garage.repositoryintegrationservice.api.dto.AuthorizationUrlResponse;
 import com.garage.repositoryintegrationservice.connectintegration.service.AuthorizationStarter;
 import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationCompleter;
+import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationDisconnector;
 import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationLister;
 import java.util.List;
 import java.util.UUID;
@@ -22,7 +23,9 @@ class IntegrationControllerTest {
                 "https://github.com/login/oauth/authorize?state=test-state");
     IntegrationCompleter completion = (project, user, provider, request) -> null;
     IntegrationLister listing = (project, user) -> List.of();
-    IntegrationController controller = new IntegrationController(starter, completion, listing);
+    IntegrationDisconnector disconnection = (project, user, provider) -> {};
+    IntegrationController controller =
+        new IntegrationController(starter, completion, listing, disconnection);
 
     AuthorizationUrlResponse response = controller.authorize(projectId, "github", userId);
 
