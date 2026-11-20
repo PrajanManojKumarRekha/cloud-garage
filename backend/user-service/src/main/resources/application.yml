@@ -15,6 +15,18 @@ spring:
         hibernate:
             ddl-auto: none
         open-in-view: false
+    data:
+        redis:
+            # Redis is optional, so failures must be quick enough to fall back to PostgreSQL.
+            connect-timeout: 250ms
+            timeout: 250ms
+    cache:
+        type: ${SPRING_CACHE_TYPE:redis}
+        cache-names: user-identity
+        redis:
+            time-to-live: ${SPRING_CACHE_REDIS_TIME_TO_LIVE:5m}
+            cache-null-values: false
+            enable-statistics: true
     flyway:
         enabled: true
         locations: classpath:db/migration
@@ -24,6 +36,10 @@ server:
     shutdown: graceful
 
 management:
+    health:
+        redis:
+            # Identity resolution falls back to PostgreSQL when the cache is unavailable.
+            enabled: false
     endpoints:
         web:
             exposure:
