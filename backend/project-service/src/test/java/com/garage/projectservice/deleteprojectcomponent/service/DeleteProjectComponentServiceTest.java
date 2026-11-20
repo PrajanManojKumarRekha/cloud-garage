@@ -12,6 +12,7 @@ import com.garage.projectservice.domain.model.ArchitectureType;
 import com.garage.projectservice.domain.model.Project;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.persistence.repository.ComponentEnvironmentCrudRepository;
 import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
 import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
@@ -38,6 +39,7 @@ class DeleteProjectComponentServiceTest {
   @Mock private ComponentRelationshipCrudRepository relationshipRepository;
   @Mock private DatabaseTableCrudRepository databaseTableRepository;
   @Mock private ComponentEnvironmentCrudRepository componentEnvironmentRepository;
+  @Mock private ProjectContextCacheInvalidator cacheInvalidator;
 
   @Test
   void deletesUnreferencedComponentAfterOwnershipAndScopedLookup() {
@@ -133,7 +135,8 @@ class DeleteProjectComponentServiceTest {
         componentRepository,
         relationshipRepository,
         databaseTableRepository,
-        componentEnvironmentRepository);
+        componentEnvironmentRepository,
+        cacheInvalidator);
   }
 
   private void givenOwnedProject() {

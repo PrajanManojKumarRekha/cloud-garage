@@ -16,6 +16,7 @@ import com.garage.projectservice.domain.model.DatabaseTable;
 import com.garage.projectservice.domain.model.Project;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
@@ -44,6 +45,7 @@ class CreateDatabaseTableServiceTest {
 
   @Mock private DatabaseTableCrudRepository databaseTableRepository;
 
+  @Mock private ProjectContextCacheInvalidator cacheInvalidator;
   @InjectMocks private CreateDatabaseTableService service;
 
   @Test

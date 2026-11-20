@@ -3,3 +3,4 @@
 !.env.example
 results/*
 !results/.gitkeep
+auth0-test-users.json

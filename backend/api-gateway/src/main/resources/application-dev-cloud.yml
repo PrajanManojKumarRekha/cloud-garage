@@ -5,3 +5,11 @@ logging:
 garage:
   identity:
     override-user-id: 00000000-0000-4000-8000-000000000010
+  management:
+    expose-metrics: true
+
+management:
+  metrics:
+    enable:
+      all: false
+      garage.gateway: true

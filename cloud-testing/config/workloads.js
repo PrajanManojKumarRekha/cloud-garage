@@ -23,19 +23,36 @@ function readNumber(env, key, fallback) {
  */
 export function buildWorkloadScenarios(workloadName, service, env) {
   const name = (workloadName || '').trim();
-  if (!['smoke', 'baseline', 'stress'].includes(name)) {
-    throw new Error('WORKLOAD must be smoke, baseline, or stress');
+  if (!['smoke', 'baseline', 'stress', 'concurrent'].includes(name)) {
+    throw new Error('WORKLOAD must be smoke, baseline, stress, or concurrent');
   }
 
   const duration =
     env.LOAD_DURATION ||
-    (name === 'smoke' ? '30s' : name === 'baseline' ? '2m' : '6m');
+    (name === 'smoke'
+      ? '30s'
+      : name === 'baseline'
+        ? '2m'
+        : name === 'concurrent'
+          ? '3m'
+          : '6m');
 
   /** @type {Record<string, object>} */
   const scenarios = {};
 
   if (name === 'smoke') {
     const vus = readNumber(env, 'LOAD_VUS', 1);
+    scenarios.benchmark = {
+      executor: 'constant-vus',
+      vus,
+      duration,
+      exec: 'benchmark',
+    };
+    return { workloadName: name, scenarios, params: { vus, duration } };
+  }
+
+  if (name === 'concurrent') {
+    const vus = readNumber(env, 'LOAD_VUS', 10);
     scenarios.benchmark = {
       executor: 'constant-vus',
       vus,

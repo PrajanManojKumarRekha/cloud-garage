@@ -11,6 +11,7 @@ import com.garage.projectservice.domain.model.ArchitectureType;
 import com.garage.projectservice.domain.model.ComponentRelationship;
 import com.garage.projectservice.domain.model.Project;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
 import com.garage.projectservice.shared.exceptions.ComponentRelationshipNotFoundException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
@@ -32,6 +33,7 @@ class DeleteComponentRelationshipServiceTest {
   @Mock private GetProjectRepository getProjectRepository;
   @Mock private ComponentRelationshipCrudRepository relationshipRepository;
 
+  @Mock private ProjectContextCacheInvalidator cacheInvalidator;
   @InjectMocks private DeleteComponentRelationshipService service;
 
   @Test

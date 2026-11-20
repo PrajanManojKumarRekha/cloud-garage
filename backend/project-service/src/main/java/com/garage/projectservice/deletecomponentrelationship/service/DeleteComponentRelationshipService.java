@@ -2,6 +2,7 @@ package com.garage.projectservice.deletecomponentrelationship.service;
 
 import com.garage.projectservice.domain.model.ComponentRelationship;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
 import com.garage.projectservice.shared.exceptions.ComponentRelationshipNotFoundException;
 import com.garage.projectservice.shared.exceptions.ProjectNotFoundException;
@@ -14,12 +15,15 @@ public class DeleteComponentRelationshipService {
 
   private final GetProjectRepository getProjectRepository;
   private final ComponentRelationshipCrudRepository relationshipRepository;
+  private final ProjectContextCacheInvalidator cacheInvalidator;
 
   public DeleteComponentRelationshipService(
       GetProjectRepository getProjectRepository,
-      ComponentRelationshipCrudRepository relationshipRepository) {
+      ComponentRelationshipCrudRepository relationshipRepository,
+      ProjectContextCacheInvalidator cacheInvalidator) {
     this.getProjectRepository = getProjectRepository;
     this.relationshipRepository = relationshipRepository;
+    this.cacheInvalidator = cacheInvalidator;
   }
 
   @Transactional
@@ -34,5 +38,6 @@ public class DeleteComponentRelationshipService {
             .orElseThrow(() -> new ComponentRelationshipNotFoundException(relationshipId));
 
     relationshipRepository.delete(relationship);
+    cacheInvalidator.invalidate(projectId);
   }
 }

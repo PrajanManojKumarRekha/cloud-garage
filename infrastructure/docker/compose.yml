@@ -100,12 +100,17 @@ services:
       PROJECT_DB_USERNAME: garage
       PROJECT_DB_PASSWORD: garage
       INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
+      SPRING_DATA_REDIS_HOST: project-redis
+      SPRING_DATA_REDIS_PORT: 6379
 
     ports:
       - "8081:8080"
     depends_on:
       project-postgres:
         condition: service_healthy
+      # Started, not healthy: Project Service falls back to PostgreSQL while Redis is unavailable.
+      project-redis:
+        condition: service_started
     healthcheck:
       test:
         - CMD
@@ -223,6 +228,22 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped  
+
+  # Project context cache; kept separate from gateway-redis so cache evictions cannot drop rate-limit state.
+  project-redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "${PROJECT_REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
   project-postgres:
     image: postgres:17-alpine

@@ -4,6 +4,7 @@ import com.garage.projectservice.createcomponent.repository.ProjectComponentCrud
 import com.garage.projectservice.domain.model.DatabaseTable;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.DatabaseTableNotFoundException;
@@ -19,14 +20,17 @@ public class DeleteDatabaseTableService {
   private final GetProjectRepository getProjectRepository;
   private final ProjectComponentCrudRepository componentRepository;
   private final DatabaseTableCrudRepository databaseTableRepository;
+  private final ProjectContextCacheInvalidator cacheInvalidator;
 
   public DeleteDatabaseTableService(
       GetProjectRepository getProjectRepository,
       ProjectComponentCrudRepository componentRepository,
-      DatabaseTableCrudRepository databaseTableRepository) {
+      DatabaseTableCrudRepository databaseTableRepository,
+      ProjectContextCacheInvalidator cacheInvalidator) {
     this.getProjectRepository = getProjectRepository;
     this.componentRepository = componentRepository;
     this.databaseTableRepository = databaseTableRepository;
+    this.cacheInvalidator = cacheInvalidator;
   }
 
   @Transactional
@@ -51,5 +55,6 @@ public class DeleteDatabaseTableService {
                 databaseTableId, component.getComponentId())
             .orElseThrow(() -> new DatabaseTableNotFoundException(databaseTableId));
     databaseTableRepository.delete(table);
+    cacheInvalidator.invalidate(projectId);
   }
 }

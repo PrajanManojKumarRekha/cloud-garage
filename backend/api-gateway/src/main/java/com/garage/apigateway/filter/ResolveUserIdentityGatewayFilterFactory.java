@@ -1,5 +1,6 @@
 package com.garage.apigateway.filter;
 
+import com.garage.apigateway.metrics.GatewayIdentityMetrics;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
@@ -40,13 +41,16 @@ public class ResolveUserIdentityGatewayFilterFactory extends AbstractGatewayFilt
 
   private final WebClient userServiceClient;
   private final Duration resolutionTimeout;
+  private final GatewayIdentityMetrics identityMetrics;
 
   public ResolveUserIdentityGatewayFilterFactory(
       @Value("${USER_SERVICE_URI:http://user-service:8080}") String userServiceUri,
-      @Value("${garage.identity.resolution-timeout:2s}") Duration resolutionTimeout) {
+      @Value("${garage.identity.resolution-timeout:2s}") Duration resolutionTimeout,
+      GatewayIdentityMetrics identityMetrics) {
     super(Object.class);
     this.userServiceClient = WebClient.builder().baseUrl(userServiceUri).build();
     this.resolutionTimeout = resolutionTimeout;
+    this.identityMetrics = identityMetrics;
   }
 
   @Override
@@ -75,50 +79,53 @@ public class ResolveUserIdentityGatewayFilterFactory extends AbstractGatewayFilt
   private Mono<UUID> resolveUserId(ServerWebExchange exchange) {
     String bearerToken = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
 
-    return userServiceClient
-        .put()
-        .uri("/api/v1/users/me")
-        .header(HttpHeaders.AUTHORIZATION, bearerToken)
-        .exchangeToMono(
-            response -> {
-              if (response.statusCode().is2xxSuccessful()) {
-                return response
-                    .bodyToMono(UserResponse.class)
-                    .flatMap(
-                        user ->
-                            "DELETING".equals(user.status())
-                                ? Mono.error(new AccountDeletionInProgressException())
-                                : Mono.justOrEmpty(user.garageUserId()))
-                    .filter(id -> id != null)
-                    .switchIfEmpty(Mono.error(new IdentityServiceUnavailableException()));
-              }
-              if (response.statusCode().value() == HttpStatus.UNAUTHORIZED.value()) {
-                return response
-                    .releaseBody()
-                    .then(Mono.error(new ProvisioningUnauthorizedException()));
-              }
-              if (response.statusCode().value() == HttpStatus.UNPROCESSABLE_ENTITY.value()) {
-                return response
-                    .releaseBody()
-                    .then(Mono.error(new ProfileClaimsRequiredException()));
-              }
-              if (response.statusCode().value() == HttpStatus.CONFLICT.value()) {
-                return response
-                    .releaseBody()
-                    .then(Mono.error(new AccountDeletionInProgressException()));
-              }
-              return response
-                  .releaseBody()
-                  .then(Mono.error(new IdentityServiceUnavailableException()));
-            })
-        .timeout(resolutionTimeout)
-        .onErrorMap(
-            throwable ->
-                throwable instanceof ProvisioningUnauthorizedException
-                        || throwable instanceof ProfileClaimsRequiredException
-                        || throwable instanceof AccountDeletionInProgressException
-                    ? throwable
-                    : new IdentityServiceUnavailableException(throwable));
+    Mono<UUID> resolution =
+        userServiceClient
+            .put()
+            .uri("/api/v1/users/me")
+            .header(HttpHeaders.AUTHORIZATION, bearerToken)
+            .exchangeToMono(
+                response -> {
+                  if (response.statusCode().is2xxSuccessful()) {
+                    return response
+                        .bodyToMono(UserResponse.class)
+                        .flatMap(
+                            user ->
+                                "DELETING".equals(user.status())
+                                    ? Mono.error(new AccountDeletionInProgressException())
+                                    : Mono.justOrEmpty(user.garageUserId()))
+                        .filter(id -> id != null)
+                        .switchIfEmpty(Mono.error(new IdentityServiceUnavailableException()));
+                  }
+                  if (response.statusCode().value() == HttpStatus.UNAUTHORIZED.value()) {
+                    return response
+                        .releaseBody()
+                        .then(Mono.error(new ProvisioningUnauthorizedException()));
+                  }
+                  if (response.statusCode().value() == HttpStatus.UNPROCESSABLE_ENTITY.value()) {
+                    return response
+                        .releaseBody()
+                        .then(Mono.error(new ProfileClaimsRequiredException()));
+                  }
+                  if (response.statusCode().value() == HttpStatus.CONFLICT.value()) {
+                    return response
+                        .releaseBody()
+                        .then(Mono.error(new AccountDeletionInProgressException()));
+                  }
+                  return response
+                      .releaseBody()
+                      .then(Mono.error(new IdentityServiceUnavailableException()));
+                })
+            .timeout(resolutionTimeout)
+            .onErrorMap(
+                throwable ->
+                    throwable instanceof ProvisioningUnauthorizedException
+                            || throwable instanceof ProfileClaimsRequiredException
+                            || throwable instanceof AccountDeletionInProgressException
+                        ? throwable
+                        : new IdentityServiceUnavailableException(throwable));
+
+    return identityMetrics.recordIdentityResolution(resolution);
   }
 
   private static ServerWebExchange withResolvedUserId(

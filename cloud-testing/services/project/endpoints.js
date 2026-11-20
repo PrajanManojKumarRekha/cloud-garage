@@ -14,11 +14,9 @@ export const projectEndpoints = {
         return false;
       }
       const arrays = [
-        'repositories',
         'components',
         'relationships',
         'environments',
-        'integrations',
         'databaseMetadata',
       ];
       return arrays.every((k) => Array.isArray(body[k]));

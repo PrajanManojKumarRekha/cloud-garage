@@ -42,9 +42,50 @@ From `cloud-testing/`, `run.ps1` loads `.env` into the current process (values a
    | `TARGET_ENV` | `dev-local` or `dev-cloud` |
    | `SERVICE` | `user` or `project` |
    | `ENDPOINT` | See catalog below |
-   | `WORKLOAD` | `smoke`, `baseline`, `stress` |
+   | `WORKLOAD` | `smoke`, `baseline`, `stress`, `concurrent` |
    | `CONFIRM_SHARED_ENV` | Required `true` for `dev-cloud` |
    | `FIXTURE_PROJECT_ID` | Optional UUID; skips fixture create/delete for project tests |
+| `MULTI_USER` | `true` to authenticate 50 users from `auth0-test-users.json` and rotate per request |
+| `AUTH0_TEST_USERS_FILE` | Roster JSON path relative to `runner.js` (default `auth0-test-users.json`, gitignored) |
+| `MULTI_USER_COUNT` | Users to load from the roster (default `50`, max `50`) |
+
+### Multi-user project benchmarks
+
+Enable with `MULTI_USER=true` in `.env`. Setup (Auth0 token, `PUT /users/me`, `GET /api/v1/projects`)
+runs once in k6 `setup()` and is tagged `benchmark:false`, so it does not affect benchmark metrics.
+
+- Loads 50 synthetic users from local `auth0-test-users.json` (never commit this file).
+- Fails fast if any user cannot log in, JWT validation fails, or a user has no projects.
+- Does not create or delete projects (`FIXTURE_PROJECT_ID` is ignored).
+- `LOAD_RATE` is **total** requests per second across all users (constant-arrival-rate).
+- `smoke`, `baseline`, and `stress` use `exec.scenario.iterationInTest`: user index = `iteration % 50`, project index = `floor(iteration / 50) % projectCount`.
+- `concurrent` pins each VU with `exec.vu.idInTest` (VU 1 uses user 0, VU 50 uses user 49). That VU only requests its user's projects, rotating with `exec.vu.iterationInScenario % projectCount`.
+
+Example (about 1,440 requests at 8 RPS for 3 minutes on dev-cloud):
+
+```dotenv
+MULTI_USER=true
+LOAD_RATE=8
+LOAD_DURATION=3m
+```
+
+```powershell
+.\run.ps1 -Service project -Endpoint get-project-context -Workload baseline -Environment dev-cloud
+```
+
+Concurrent GetProjectContext (constant VUs, no extra sleep). Keep `MULTI_USER=true` in `.env`. From `cmd.exe` in `cloud-testing`:
+
+```cmd
+set LOAD_VUS=10
+set LOAD_DURATION=3m
+powershell -NoProfile -File run.ps1 -Service project -Endpoint get-project-context -Workload concurrent -Environment dev-cloud
+
+set LOAD_VUS=25
+powershell -NoProfile -File run.ps1 -Service project -Endpoint get-project-context -Workload concurrent -Environment dev-cloud
+
+set LOAD_VUS=50
+powershell -NoProfile -File run.ps1 -Service project -Endpoint get-project-context -Workload concurrent -Environment dev-cloud
+```
 
 ### Endpoint catalog
 
@@ -78,6 +119,7 @@ k6 run --out cloud -e TARGET_ENV=dev-local -e SERVICE=user -e ENDPOINT=get-or-cr
 | `smoke` | constant-vus | 1 VU, 30s |
 | `baseline` | constant-arrival-rate | 5 req/s (user), 8 req/s (project), 2m |
 | `stress` | ramping-arrival-rate | project peak 25 req/s (expect 429 above ~10/s) |
+| `concurrent` | constant-vus | `LOAD_VUS` default 10, `LOAD_DURATION` default 3m |
 
 Overrides: `LOAD_VUS`, `LOAD_DURATION`, `LOAD_RATE`, `LOAD_PRE_ALLOCATED_VUS`, `LOAD_MAX_VUS`, `LOAD_PEAK_RATE`, `LOAD_STAGE_DURATION`.
 

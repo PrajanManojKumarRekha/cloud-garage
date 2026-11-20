@@ -8,6 +8,7 @@ import com.garage.projectservice.domain.model.DatabaseForeignKey;
 import com.garage.projectservice.domain.model.DatabaseTable;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.getproject.repository.GetProjectRepository;
+import com.garage.projectservice.getprojectcontext.cache.ProjectContextCacheInvalidator;
 import com.garage.projectservice.persistence.repository.DatabaseTableCrudRepository;
 import com.garage.projectservice.shared.exceptions.ComponentNotFoundException;
 import com.garage.projectservice.shared.exceptions.InvalidRequestException;
@@ -22,14 +23,17 @@ public class CreateDatabaseTableService {
   private final GetProjectRepository getProjectRepository;
   private final ProjectComponentCrudRepository componentRepository;
   private final DatabaseTableCrudRepository databaseTableRepository;
+  private final ProjectContextCacheInvalidator cacheInvalidator;
 
   public CreateDatabaseTableService(
       GetProjectRepository getProjectRepository,
       ProjectComponentCrudRepository componentRepository,
-      DatabaseTableCrudRepository databaseTableRepository) {
+      DatabaseTableCrudRepository databaseTableRepository,
+      ProjectContextCacheInvalidator cacheInvalidator) {
     this.getProjectRepository = getProjectRepository;
     this.componentRepository = componentRepository;
     this.databaseTableRepository = databaseTableRepository;
+    this.cacheInvalidator = cacheInvalidator;
   }
 
   @Transactional
@@ -74,6 +78,9 @@ public class CreateDatabaseTableService {
                             key.referencedTable(),
                             key.referencedColumns()))
                 .toList());
-    return DatabaseTableResponse.from(databaseTableRepository.save(table));
+    DatabaseTableResponse response =
+        DatabaseTableResponse.from(databaseTableRepository.save(table));
+    cacheInvalidator.invalidate(projectId);
+    return response;
   }
 }

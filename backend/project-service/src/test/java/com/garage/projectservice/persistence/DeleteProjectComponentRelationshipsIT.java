@@ -9,6 +9,7 @@ import com.garage.projectservice.domain.model.ComponentRelationship;
 import com.garage.projectservice.domain.model.Project;
 import com.garage.projectservice.domain.model.ProjectComponent;
 import com.garage.projectservice.persistence.repository.ComponentRelationshipCrudRepository;
+import com.garage.projectservice.support.JpaTestCacheSupport;
 import com.garage.projectservice.support.PostgresTestContainer;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,7 @@ import org.springframework.context.annotation.Import;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(DeleteProjectComponentService.class)
+@Import({DeleteProjectComponentService.class, JpaTestCacheSupport.class})
 class DeleteProjectComponentRelationshipsIT extends PostgresTestContainer {
 
   @Autowired private TestEntityManager entityManager;
