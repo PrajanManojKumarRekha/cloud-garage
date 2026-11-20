@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.garage.repositoryintegrationservice.api.dto.AuthorizationUrlResponse;
 import com.garage.repositoryintegrationservice.connectintegration.service.AuthorizationStarter;
+import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationCompleter;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +18,8 @@ class IntegrationControllerTest {
         (project, user, provider) ->
             new AuthorizationUrlResponse(
                 "https://github.com/login/oauth/authorize?state=test-state");
-    IntegrationController controller = new IntegrationController(starter);
+    IntegrationCompleter completion = (project, user, provider, request) -> null;
+    IntegrationController controller = new IntegrationController(starter, completion);
 
     AuthorizationUrlResponse response = controller.authorize(projectId, "github", userId);
 

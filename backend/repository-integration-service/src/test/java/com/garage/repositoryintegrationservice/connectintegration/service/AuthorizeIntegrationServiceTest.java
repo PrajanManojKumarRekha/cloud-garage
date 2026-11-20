@@ -12,6 +12,7 @@ import com.garage.repositoryintegrationservice.integrations.providers.Repository
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +45,16 @@ class AuthorizeIntegrationServiceTest {
     public OAuthState save(OAuthState state) {
       saved = state;
       return state;
+    }
+
+    @Override
+    public Optional<OAuthState> findById(String state) {
+      return Optional.ofNullable(saved);
+    }
+
+    @Override
+    public void delete(OAuthState state) {
+      saved = null;
     }
 
     @Override
