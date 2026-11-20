@@ -1,0 +1,46 @@
+package com.garage.repositoryintegrationservice.integrations.projects;
+
+import com.garage.repositoryintegrationservice.shared.exceptions.ProjectServiceUnavailableException;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+/** Calls Project Service instead of reading the database owned by that service. */
+@Component
+public class ProjectServiceClient implements ProjectAccessChecker {
+
+  static final String INTERNAL_SECRET_HEADER = "X-Internal-Secret";
+
+  private final RestClient http;
+  private final String internalSecret;
+
+  public ProjectServiceClient(ProjectServiceProperties properties) {
+    this(RestClient.builder().baseUrl(properties.baseUrl()).build(), properties.internalSecret());
+  }
+
+  ProjectServiceClient(RestClient http, String internalSecret) {
+    this.http = http;
+    this.internalSecret = internalSecret;
+  }
+
+  @Override
+  public boolean canAccess(UUID projectId, UUID userId) {
+    try {
+      ProjectAccessResponse response =
+          http.get()
+              .uri(
+                  uriBuilder ->
+                      uriBuilder
+                          .path("/internal/v1/projects/{projectId}/can-access")
+                          .queryParam("userId", userId)
+                          .build(projectId))
+              .header(INTERNAL_SECRET_HEADER, internalSecret)
+              .retrieve()
+              .body(ProjectAccessResponse.class);
+      return response != null && response.canAccess();
+    } catch (RestClientException exception) {
+      throw new ProjectServiceUnavailableException(exception);
+    }
+  }
+}
