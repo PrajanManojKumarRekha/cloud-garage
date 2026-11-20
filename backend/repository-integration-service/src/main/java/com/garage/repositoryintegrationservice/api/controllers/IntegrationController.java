@@ -5,8 +5,11 @@ import com.garage.repositoryintegrationservice.api.dto.IntegrationResponse;
 import com.garage.repositoryintegrationservice.connectintegration.dto.CallbackRequest;
 import com.garage.repositoryintegrationservice.connectintegration.service.AuthorizationStarter;
 import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationCompleter;
+import com.garage.repositoryintegrationservice.connectintegration.service.IntegrationLister;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -19,11 +22,21 @@ public class IntegrationController {
 
   private final AuthorizationStarter authorization;
   private final IntegrationCompleter completion;
+  private final IntegrationLister listing;
 
   public IntegrationController(
-      AuthorizationStarter authorization, IntegrationCompleter completion) {
+      AuthorizationStarter authorization,
+      IntegrationCompleter completion,
+      IntegrationLister listing) {
     this.authorization = authorization;
     this.completion = completion;
+    this.listing = listing;
+  }
+
+  @GetMapping(version = "1")
+  List<IntegrationResponse> list(
+      @PathVariable UUID projectId, @RequestHeader("X-User-Id") UUID ownerUserId) {
+    return listing.list(projectId, ownerUserId);
   }
 
   @PostMapping(value = "/{provider}/authorize", version = "1")

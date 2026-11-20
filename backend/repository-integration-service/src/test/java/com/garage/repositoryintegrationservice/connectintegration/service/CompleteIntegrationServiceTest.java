@@ -121,6 +121,11 @@ class CompleteIntegrationServiceTest {
     }
 
     @Override
+    public List<ProjectIntegration> findByProjectId(UUID projectId) {
+      return value == null ? List.of() : List.of(value);
+    }
+
+    @Override
     public ProjectIntegration save(ProjectIntegration integration) {
       value = integration;
       return integration;
