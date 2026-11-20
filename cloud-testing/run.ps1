@@ -38,12 +38,16 @@ Workloads:
   stress      rising request rate (project runs above 10/s will return 429s)
   concurrent  constant VUs (LOAD_VUS, default 10) for LOAD_DURATION (default 3m)
 
-Concurrent examples (set LOAD_VUS in the shell; MULTI_USER=true in .env):
-  set LOAD_VUS=10
+Concurrent examples (set MULTI_USER and LOAD_VUS in .env):
+  Add MULTI_USER=true to .env.
+
+  For 10 concurrent virtual users, set LOAD_VUS=10 in .env, then run:
   .\run.ps1 -Service project -Endpoint get-project-context -Workload concurrent -Environment dev-cloud
-  set LOAD_VUS=25
+
+  For 25 concurrent virtual users, change to LOAD_VUS=25 in .env, then run:
   .\run.ps1 -Service project -Endpoint get-project-context -Workload concurrent -Environment dev-cloud
-  set LOAD_VUS=50
+
+  For 50 concurrent virtual users, change to LOAD_VUS=50 in .env, then run:
   .\run.ps1 -Service project -Endpoint get-project-context -Workload concurrent -Environment dev-cloud
 
 Multi-user (optional, from .env):
