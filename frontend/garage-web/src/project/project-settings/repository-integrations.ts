@@ -1,7 +1,8 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { catchError, forkJoin, of, throwError } from 'rxjs';
 
 import { toUserMessage } from '../../core/http/api-error-message';
 import { ErrorPanel } from '../../shared/components/ui/error-panel/error-panel';
@@ -103,7 +104,13 @@ export class RepositoryIntegrationsPage implements OnInit {
     this.loadStatus.set('loading');
     forkJoin({
       integrations: this.api.listIntegrations(this.projectId),
-      repositories: this.api.listRepositories(this.projectId),
+      repositories: this.api.listRepositories(this.projectId).pipe(
+        catchError((error: unknown) =>
+          error instanceof HttpErrorResponse && error.status === 404
+            ? of([])
+            : throwError(() => error),
+        ),
+      ),
     }).subscribe({
       next: ({ integrations, repositories }) => {
         this.integrations.set(integrations);

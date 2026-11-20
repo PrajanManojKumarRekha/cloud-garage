@@ -2,6 +2,7 @@ package com.garage.repositoryintegrationservice.integrations.projects;
 
 import com.garage.repositoryintegrationservice.shared.exceptions.ProjectServiceUnavailableException;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -15,6 +16,7 @@ public class ProjectServiceClient implements ProjectAccessChecker, ProjectMetada
   private final RestClient http;
   private final String internalSecret;
 
+  @Autowired
   public ProjectServiceClient(ProjectServiceProperties properties) {
     this(RestClient.builder().baseUrl(properties.baseUrl()).build(), properties.internalSecret());
   }
