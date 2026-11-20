@@ -1,9 +1,18 @@
 <app-page-header
-  title="Diagnosis history"
-  description="Every bottleneck diagnosis run for this project, newest first."
-/>
+  title="Diagnosis"
+  description="Review previous diagnosis runs for this project."
+  [wide]="true"
+>
+  <a
+    pageHeaderAction
+    class="btn btn--primary btn--diagnosis new-diagnosis"
+    [routerLink]="['/projects', projectId(), 'diagnoses']"
+    >New Diagnosis</a
+  >
+</app-page-header>
 
-<section aria-label="Diagnosis history" [attr.aria-busy]="status() === 'loading'">
+<section aria-labelledby="previous-runs-heading" [attr.aria-busy]="status() === 'loading'">
+  <h2 class="section-title" id="previous-runs-heading">Previous Runs</h2>
   @if (status() === 'idle' || status() === 'loading') {
     <p class="visually-hidden" role="status">Loading diagnosis history…</p>
     <ul class="history-list" aria-hidden="true">
@@ -45,13 +54,16 @@
         @for (run of page.content; track run.id) {
           <li class="history-row">
             <div class="run-time">
-              <time [attr.datetime]="run.createdAt">{{ run.createdAt | date: 'medium' }}</time>
-              @if (run.completedAt) {
-                <span class="muted"> Finished {{ run.completedAt | date: 'shortTime' }} </span>
-              }
               @if (run.goal) {
-                <span class="muted run-goal">{{ run.goal }}</span>
+                <h3 class="run-goal">{{ run.goal }}</h3>
               }
+              <div class="run-metadata">
+                <time [attr.datetime]="run.createdAt">{{ run.createdAt | date: 'medium' }}</time>
+                @if (run.completedAt) {
+                  <span>Finished {{ run.completedAt | date: 'shortTime' }}</span>
+                }
+              </div>
+              <span class="run-id">Run ID: {{ run.id }}</span>
             </div>
             <span class="status-badge" [attr.data-status]="run.status">
               {{ run.status | titlecase }}
@@ -71,10 +83,10 @@
                 }
               }
               <a
-                class="open-link"
+                class="btn btn--secondary btn--sm open-link"
                 [routerLink]="['/projects', projectId(), 'diagnoses']"
                 [queryParams]="{ diagnosis: run.id }"
-                >View results</a
+                >View details</a
               >
             </p>
           </li>

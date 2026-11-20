@@ -93,6 +93,11 @@ describe('application routes', () => {
               .mockReturnValue(
                 of({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, last: true }),
               ),
+            getProjectDiagnosis: vi
+              .fn()
+              .mockImplementation((_projectId: string, diagnosisId: string) =>
+                of({ id: diagnosisId, status: 'FAILED' }),
+              ),
           },
         },
       ],
@@ -214,7 +219,7 @@ describe('application routes', () => {
 
   it.each([
     ['diagnoses', 'Diagnosis', 'Diagnosis | Garage'],
-    ['diagnoses/history', 'Diagnosis history', 'Diagnosis history | Garage'],
+    ['diagnoses/history', 'Diagnosis', 'Diagnosis history | Garage'],
     ['settings', 'General', 'General settings | Garage'],
   ])(
     'renders the project child page %s with the project sidebar',
@@ -228,15 +233,89 @@ describe('application routes', () => {
       expect(shell.tagName).toBe('APP-SHELL');
       expect(shell.querySelector('.shell-content h1')?.textContent).toBe(heading);
       expect(shell.querySelector('app-project-sidebar nav')).not.toBeNull();
-      const activeLink =
-        child === 'diagnoses/history'
-          ? `/projects/${projectId}/diagnoses`
-          : `/projects/${projectId}/${child}`;
-      expect(shell.querySelector('a.active')?.getAttribute('href')).toBe(activeLink);
+      const diagnosisLink = shell.querySelector<HTMLAnchorElement>(
+        `app-project-sidebar a[href="/projects/${projectId}/diagnoses/history"]`,
+      );
+      expect(diagnosisLink?.textContent).toContain('Diagnosis');
+      if (child === 'diagnoses' || child === 'diagnoses/history') {
+        expect(diagnosisLink?.classList.contains('active')).toBe(true);
+      } else {
+        expect(diagnosisLink?.classList.contains('active')).toBe(false);
+      }
+      if (child === 'diagnoses/history') {
+        expect(shell.querySelector('.shell-content h2')?.textContent).toBe('Previous Runs');
+      }
       expect(TestBed.inject(Title).getTitle()).toBe(title);
       expect(TestBed.inject(ProjectService).getProjectContext).toHaveBeenCalledWith(projectId);
     },
   );
+
+  it('preserves project-scoped diagnosis detail URLs and exposes the return link', async () => {
+    const projectId = project.id;
+    const diagnosisId = 'diagnosis-from-direct-link';
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(`/projects/${projectId}/diagnoses?diagnosis=${diagnosisId}`);
+
+    const shell = harness.routeNativeElement!;
+    expect(
+      TestBed.inject(DiagnosisService).getProjectDiagnosis as ReturnType<typeof vi.fn>,
+    ).toHaveBeenCalledWith(projectId, diagnosisId);
+    const returnLink = shell.querySelector<HTMLAnchorElement>('.back-to-diagnoses');
+    expect(returnLink?.textContent).toContain('Back to Diagnoses');
+    expect(returnLink?.getAttribute('href')).toBe(`/projects/${projectId}/diagnoses/history`);
+    expect(
+      shell
+        .querySelector<HTMLAnchorElement>(
+          `app-project-sidebar a[href="/projects/${projectId}/diagnoses/history"]`,
+        )
+        ?.classList.contains('active'),
+    ).toBe(true);
+    expect(TestBed.inject(Router).url).toBe(
+      `/projects/${projectId}/diagnoses?diagnosis=${diagnosisId}`,
+    );
+  });
+
+  it('updates the rendered Diagnosis active state across project routes', async () => {
+    const projectId = project.id;
+    const historyUrl = `/projects/${projectId}/diagnoses/history`;
+    const harness = await RouterTestingHarness.create();
+    const diagnosisLink = () =>
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+        `app-project-sidebar a[href="${historyUrl}"]`,
+      );
+    const expectDiagnosisActive = (expected: boolean) => {
+      expect(diagnosisLink()?.classList.contains('active')).toBe(expected);
+      expect(diagnosisLink()?.getAttribute('aria-current')).toBe(expected ? 'page' : null);
+    };
+
+    await harness.navigateByUrl(historyUrl);
+    expectDiagnosisActive(true);
+
+    await harness.navigateByUrl(`/projects/${projectId}/diagnoses`);
+    expectDiagnosisActive(true);
+
+    await harness.navigateByUrl(
+      `/projects/${projectId}/diagnoses?diagnosis=diagnosis-from-direct-link`,
+    );
+    expectDiagnosisActive(true);
+
+    await harness.navigateByUrl(`/projects/${projectId}`);
+    expectDiagnosisActive(false);
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('app-project-sidebar a.active')
+        ?.getAttribute('href'),
+    ).toBe(`/projects/${projectId}`);
+
+    await harness.navigateByUrl(`/projects/${projectId}/settings`);
+    expectDiagnosisActive(false);
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('app-project-sidebar a.active')
+        ?.getAttribute('href'),
+    ).toBe(`/projects/${projectId}/settings`);
+  });
 
   it('renders the Integrations settings child with the project sidebar and settings navigation', async () => {
     const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
@@ -271,6 +350,10 @@ describe('application routes', () => {
     const nav = harness.routeNativeElement?.querySelector('app-project-sidebar nav');
     expect(nav).not.toBeNull();
     expect(nav?.querySelector('.heading')).toBeNull();
+    expect(nav?.querySelector('a.active')?.textContent).toContain('Overview');
+    expect(nav?.querySelector('a[href$="/diagnoses/history"]')?.classList.contains('active')).toBe(
+      false,
+    );
     expect(
       Array.from(nav?.querySelectorAll('a') ?? []).map((link) => link.textContent?.trim()),
     ).toEqual(['Overview', 'Diagnosis', 'Settings']);

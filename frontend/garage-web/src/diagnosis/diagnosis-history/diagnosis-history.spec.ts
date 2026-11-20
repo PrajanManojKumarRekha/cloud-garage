@@ -151,13 +151,24 @@ describe('DiagnosisHistoryPage', () => {
     expect(dispatch).toHaveBeenLastCalledWith(actions.loadRequested({ projectId, page: 1 }));
   });
 
-  it('shows each run’s goal and links it to its results on the Predeployment page', () => {
+  it('shows each run’s goal and links it to its details on the Predeployment page', () => {
     const { element } = setup({ status: 'success', result: pageOf([run({ id: 'b' })]) });
 
     const row = element.querySelector('.history-row');
     expect(row?.textContent).toContain('Make checkout faster');
+    expect(row?.textContent).toContain('Run ID: b');
+    expect(row?.querySelector('.open-link')?.textContent).toContain('View details');
     expect(row?.querySelector('.open-link')?.getAttribute('href')).toBe(
       `/projects/${projectId}/diagnoses?diagnosis=b`,
+    );
+  });
+
+  it('offers New Diagnosis on the existing project-scoped creation page', () => {
+    const { element } = setup({ status: 'success', result: pageOf([]) });
+
+    expect(element.querySelector('.new-diagnosis')?.textContent).toContain('New Diagnosis');
+    expect(element.querySelector('.new-diagnosis')?.getAttribute('href')).toBe(
+      `/projects/${projectId}/diagnoses`,
     );
   });
 });

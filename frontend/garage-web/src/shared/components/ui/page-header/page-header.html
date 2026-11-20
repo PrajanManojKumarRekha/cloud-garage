@@ -1,7 +1,13 @@
-<header>
+<header [class.wide]="wide()">
   <p class="eyebrow">Cloud diagnostics</p>
-  <h1>{{ title() }}</h1>
-  @if (description()) {
-    <p class="description">{{ description() }}</p>
-  }
+  <div class="page-header-content">
+    <h1>{{ title() }}</h1>
+    <div class="page-header-action">
+      <ng-content select="[pageHeaderAction]"></ng-content>
+    </div>
+    @if (description()) {
+      <p class="description">{{ description() }}</p>
+    }
+  </div>
+  <ng-content select="[pageHeaderBelow]"></ng-content>
 </header>
