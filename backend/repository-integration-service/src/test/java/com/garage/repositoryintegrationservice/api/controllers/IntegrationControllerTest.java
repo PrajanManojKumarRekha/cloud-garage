@@ -24,7 +24,7 @@ class IntegrationControllerTest {
                 "https://github.com/login/oauth/authorize?state=test-state");
     IntegrationCompleter completion = (project, user, provider, request) -> null;
     IntegrationLister listing = (project, user) -> List.of();
-    IntegrationDisconnector disconnection = (project, user, provider) -> {};
+    IntegrationDisconnector disconnection = (project, user, provider) -> doNothing();
     RepositoryLinker repositoryLinking = (project, user, provider, request) -> null;
     IntegrationController controller =
         new IntegrationController(starter, completion, listing, disconnection, repositoryLinking);
@@ -34,4 +34,6 @@ class IntegrationControllerTest {
     assertThat(response.authorizationUrl())
         .isEqualTo("https://github.com/login/oauth/authorize?state=test-state");
   }
+
+  private static void doNothing() {}
 }
