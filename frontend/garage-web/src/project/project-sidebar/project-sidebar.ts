@@ -23,7 +23,8 @@ export class ProjectSidebar {
       {
         kind: 'link',
         label: 'Diagnosis',
-        link: [...base, 'diagnoses'],
+        link: [...base, 'diagnoses', 'history'],
+        activeLink: `/projects/${this.projectId()}/diagnoses`,
         icon: 'pulse',
       },
       { kind: 'divider' },

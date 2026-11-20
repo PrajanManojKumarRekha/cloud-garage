@@ -8,4 +8,5 @@ import { Component, input } from '@angular/core';
 export class PageHeader {
   readonly title = input.required<string>();
   readonly description = input('');
+  readonly wide = input(false);
 }

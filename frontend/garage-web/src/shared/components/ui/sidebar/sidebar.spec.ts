@@ -12,7 +12,13 @@ import { Sidebar, SidebarEntry } from './sidebar';
 class SidebarHost {
   readonly entries: SidebarEntry[] = [
     { kind: 'link', label: 'Overview', link: ['/p', '1'], exact: true, icon: 'grid' },
-    { kind: 'link', label: 'Diagnoses', link: ['/p', '1', 'diagnoses'], icon: 'pulse' },
+    {
+      kind: 'link',
+      label: 'Diagnoses',
+      link: ['/p', '1', 'diagnoses', 'history'],
+      activeLink: '/p/1/diagnoses',
+      icon: 'pulse',
+    },
     { kind: 'divider' },
     { kind: 'link', label: 'Settings', link: ['/p', '1', 'settings'], icon: 'gear' },
   ];
@@ -25,6 +31,7 @@ describe('Sidebar', () => {
         provideRouter([
           { path: 'p/1', component: SidebarHost },
           { path: 'p/1/diagnoses', component: SidebarHost },
+          { path: 'p/1/diagnoses/history', component: SidebarHost },
           { path: 'p/1/settings', component: SidebarHost },
         ]),
       ],
@@ -51,7 +58,7 @@ describe('Sidebar', () => {
     ]);
     expect(
       Array.from(element.querySelectorAll('a')).map((link) => link.getAttribute('href')),
-    ).toEqual(['/p/1', '/p/1/diagnoses', '/p/1/settings']);
+    ).toEqual(['/p/1', '/p/1/diagnoses/history', '/p/1/settings']);
   });
 
   it('marks only the current page as active', async () => {
@@ -85,7 +92,21 @@ describe('Sidebar', () => {
     const links = Array.from(element.querySelectorAll('a'));
     expect(links[0].classList.contains('active')).toBe(false);
     expect(links[0].hasAttribute('aria-current')).toBe(false);
+    expect(links[1].classList.contains('active')).toBe(false);
+    expect(links[1].hasAttribute('aria-current')).toBe(false);
     expect(links[2].classList.contains('active')).toBe(true);
     expect(links[2].getAttribute('aria-current')).toBe('page');
   });
+
+  it.each(['/p/1/diagnoses/history', '/p/1/diagnoses', '/p/1/diagnoses?diagnosis=run-1'])(
+    'keeps Diagnosis active at %s',
+    async (url) => {
+      const element = await render(url);
+      const diagnosis = element.querySelectorAll('a.active');
+      expect(diagnosis).toHaveLength(1);
+      expect(diagnosis[0].textContent).toContain('Diagnoses');
+      expect(diagnosis[0].getAttribute('href')).toBe('/p/1/diagnoses/history');
+      expect(diagnosis[0].getAttribute('aria-current')).toBe('page');
+    },
+  );
 });

@@ -95,9 +95,10 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Checkout API');
   });
 
-  it('opens the diagnosis dialog from the Run diagnosis button', () => {
+  it('opens the diagnosis dialog from the Run Diagnosis button', () => {
     const button = fixture.nativeElement.querySelector('.run-button') as HTMLButtonElement;
 
+    expect(button.textContent).toContain('Run Diagnosis');
     button.click();
     fixture.detectChanges();
 
@@ -399,6 +400,22 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(fixture.componentInstance.selectedDiagnosis()?.id).toBe('past-id');
     expect(getDiagnosisResult).toHaveBeenCalledWith(projectId, 'past-id');
     expect(fixture.nativeElement.textContent).toContain('Find slow queries.');
+  });
+
+  it('shows a project-scoped return link for a directly loaded diagnosis URL', () => {
+    fixture.destroy();
+    getDiagnosis.mockReturnValue(of(diagnosis({ id: 'direct-id', status: 'FAILED' })));
+    queryParams.next(convertToParamMap({ diagnosis: 'direct-id' }));
+
+    fixture = TestBed.createComponent(PredeploymentDiagnosesPage);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedDiagnosis()?.id).toBe('direct-id');
+    const returnLink = fixture.nativeElement.querySelector(
+      '.back-to-diagnoses',
+    ) as HTMLAnchorElement | null;
+    expect(returnLink?.textContent).toContain('Back to Diagnoses');
+    expect(returnLink?.getAttribute('href')).toBe(`/projects/${projectId}/diagnoses/history`);
   });
 
   it('explains when the diagnosis in the address cannot be opened', () => {

@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import {
   catchError,
@@ -48,6 +48,7 @@ import { DiagnosisSummary } from './components/diagnosis-summary/diagnosis-summa
 import { DiagnosisRecentRuns } from './components/diagnosis-recent-runs/diagnosis-recent-runs';
 import { DiagnosisComponentsAnalyzed } from './components/diagnosis-components-analyzed/diagnosis-components-analyzed';
 import { ErrorPanel } from '../../shared/components/ui/error-panel/error-panel';
+import { PageHeader } from '../../shared/components/ui/page-header/page-header';
 import { selectProjectComponents } from '../../project/store/project-details/project-details.selectors';
 import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
 import { toUserMessage } from '../../core/http/api-error-message';
@@ -94,6 +95,8 @@ interface VariantMetricView {
     DiagnosisComponentsAnalyzed,
     DiagnosisWarnings,
     ErrorPanel,
+    PageHeader,
+    RouterLink,
   ],
   templateUrl: './predeployment-diagnoses.html',
   styleUrl: './predeployment-diagnoses.scss',
@@ -118,6 +121,7 @@ export class PredeploymentDiagnosesPage implements OnInit {
   readonly component = signal('');
   readonly sort = signal('rank');
   readonly projectId = signal('');
+  readonly hasDiagnosisSelection = signal(false);
   readonly dialogOpen = signal(false);
   readonly goal = signal('');
   readonly goalTouched = signal(false);
@@ -235,6 +239,7 @@ export class PredeploymentDiagnosesPage implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((diagnosisId) => {
+        this.hasDiagnosisSelection.set(!!diagnosisId);
         if (diagnosisId) {
           this.openDiagnosis(diagnosisId);
         } else if (this.selectedDiagnosis()) {

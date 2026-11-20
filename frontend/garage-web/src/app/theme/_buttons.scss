@@ -44,6 +44,14 @@
   border-color: var(--color-primary-strong);
 }
 
+.btn--diagnosis {
+  border-radius: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+  padding: 0.45rem 0.78rem;
+}
+
 .btn--secondary {
   background: var(--color-surface);
   border-color: var(--color-border);

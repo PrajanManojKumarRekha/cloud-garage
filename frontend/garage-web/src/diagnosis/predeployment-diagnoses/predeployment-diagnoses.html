@@ -1,10 +1,25 @@
-<header class="diagnosis-header">
-  <div class="diagnosis-heading">
-    <h1>Diagnosis</h1>
-    <p class="subtitle">Review findings and run diagnoses for this project.</p>
-  </div>
-  <button class="run-button" type="button" (click)="openDiagnosisDialog()">Run diagnosis</button>
-</header>
+<app-page-header
+  title="Diagnosis"
+  description="Review findings and run diagnoses for this project."
+  [wide]="true"
+>
+  <button
+    pageHeaderAction
+    class="btn btn--primary btn--diagnosis run-button"
+    type="button"
+    (click)="openDiagnosisDialog()"
+  >
+    Run Diagnosis
+  </button>
+  @if (hasDiagnosisSelection()) {
+    <a
+      pageHeaderBelow
+      class="back-to-diagnoses"
+      [routerLink]="['/projects', projectId(), 'diagnoses', 'history']"
+      >Back to Diagnoses</a
+    >
+  }
+</app-page-header>
 
 @if (selectedDiagnosis(); as diagnosis) {
   <main class="diagnosis-dashboard">
