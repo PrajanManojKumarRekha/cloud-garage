@@ -1,7 +1,7 @@
 package com.garage.userservice.identityresolution.cache;
 
 import static org.assertj.core.api.Assertions.assertThatNoException;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -10,7 +10,8 @@ import org.springframework.cache.Cache;
 
 class IdentityCacheErrorHandlerTest {
 
-  private final IdentityCacheErrorHandler handler = new IdentityCacheErrorHandler();
+  private final IdentityCacheInvalidator invalidator = mock(IdentityCacheInvalidator.class);
+  private final IdentityCacheErrorHandler handler = new IdentityCacheErrorHandler(invalidator);
   private final Cache cache = cache();
   private final RuntimeException failure = new IllegalStateException("redis unavailable");
 
@@ -24,10 +25,18 @@ class IdentityCacheErrorHandlerTest {
   }
 
   @Test
-  void evictionAndClearFailuresAreNotSilentlyIgnored() {
-    assertThatThrownBy(() -> handler.handleCacheEvictError(failure, cache, "hashed-key"))
+  void failedEvictionMarksKeyUntrusted() {
+    assertThatNoException()
+        .isThrownBy(() -> handler.handleCacheEvictError(failure, cache, "hashed-key"));
+
+    verify(invalidator).markUntrusted("hashed-key");
+  }
+
+  @Test
+  void clearFailureIsNotSilentlyIgnored() {
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> handler.handleCacheClearError(failure, cache))
         .isSameAs(failure);
-    assertThatThrownBy(() -> handler.handleCacheClearError(failure, cache)).isSameAs(failure);
   }
 
   private static Cache cache() {

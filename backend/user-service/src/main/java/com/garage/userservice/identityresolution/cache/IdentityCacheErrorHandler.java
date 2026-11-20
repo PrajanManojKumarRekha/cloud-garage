@@ -9,6 +9,11 @@ import org.springframework.cache.interceptor.CacheErrorHandler;
 public class IdentityCacheErrorHandler implements CacheErrorHandler {
 
   private static final Logger log = LoggerFactory.getLogger(IdentityCacheErrorHandler.class);
+  private final IdentityCacheInvalidator invalidator;
+
+  public IdentityCacheErrorHandler(IdentityCacheInvalidator invalidator) {
+    this.invalidator = invalidator;
+  }
 
   @Override
   public void handleCacheGetError(RuntimeException exception, Cache cache, Object key) {
@@ -31,8 +36,12 @@ public class IdentityCacheErrorHandler implements CacheErrorHandler {
 
   @Override
   public void handleCacheEvictError(RuntimeException exception, Cache cache, Object key) {
-    log.error("Identity cache eviction failed for cache={} key={}", cache.getName(), key, exception);
-    throw exception;
+    invalidator.markUntrusted(key);
+    log.error(
+        "Identity cache eviction failed for cache={} key={}; PostgreSQL will be used until eviction succeeds",
+        cache.getName(),
+        key,
+        exception);
   }
 
   @Override
