@@ -19,6 +19,26 @@ spring:
                 - Path=/api/v1/projects/*/diagnoses,/api/v1/projects/*/diagnoses/**
               filters:
                 - ResolveUserIdentity
+            - id: repository-integration-service
+              uri: ${REPOSITORY_INTEGRATION_SERVICE_URI:http://repository-integration-service:8080}
+              predicates:
+                - Path=/api/v1/projects/*/integrations,/api/v1/projects/*/integrations/**
+              filters:
+                - ResolveUserIdentity
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@clientIdentityKeyResolver}"
+                    redis-rate-limiter.replenishRate: ${PROJECT_RATE_LIMIT_REPLENISH_RATE:10}
+                    redis-rate-limiter.burstCapacity: ${PROJECT_RATE_LIMIT_BURST_CAPACITY:20}
+                    redis-rate-limiter.requestedTokens: 1
+                - name: Retry
+                  args:
+                    retries: 2
+                    methods: GET
+                    series: SERVER_ERROR
+                    backoff:
+                      firstBackoff: 50ms
+                      maxBackoff: 500ms
             - id: project-service
               uri: ${PROJECT_SERVICE_URI:http://project-service:8080}
               predicates:
