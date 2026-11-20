@@ -1,11 +1,12 @@
 """Gather the repository files a diagnosis can read, within budgets.
 
-Given the Project Service context, a file source and a budget, list each linked repository, pick the
-files most likely to matter (implementation first, taking turns across component source folders),
-read them in batches and return them with plain-language warnings. It never raises: a
-repository that cannot be read becomes a warning and the diagnosis goes on with whatever was read.
+Given the Project Service context, a file source and a budget, list each linked repository (asking the source
+for them unless the context already lists them), pick the files most likely to matter (implementation first,
+taking turns across component source folders), read them in batches and return them with plain-language
+warnings. It never raises: a repository that cannot be read becomes a warning and the diagnosis goes on with
+whatever was read.
 
-No HTTP here. The source is an interface; the Project Service client implements it.
+No HTTP here. The source is an interface; the Repository Integration Service client implements it.
 """
 
 import asyncio
@@ -23,8 +24,8 @@ from app.recommendations.source_selection import goal_terms, relevance_score, so
 logger = logging.getLogger(__name__)
 
 SUPPORTED_PROVIDERS = frozenset({"github", "bitbucket"})
-READ_BATCH_SIZE = 20  # Project Service refuses more paths than this in one read
-MAX_FILE_BYTES = 100 * 1024  # Project Service skips larger files, so they are never requested
+READ_BATCH_SIZE = 20  # the Repository Integration Service refuses more paths than this in one read
+MAX_FILE_BYTES = 100 * 1024  # the Repository Integration Service skips larger files, so they are never requested
 MAX_SETUP_FILES = 10  # read instead of code when no component names a source folder
 CODE_EXTENSIONS = frozenset({
     ".py", ".java", ".kt", ".kts", ".scala", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
@@ -77,6 +78,8 @@ class FileContents:
 
 
 class RepositoryFileSource(Protocol):
+    async def list_repositories(self, project_id: str, owner_id: str) -> list[dict]: ...
+
     async def list_files(self, project_id: str, repository_id: str, owner_id: str) -> FileListing: ...
 
     async def read_files(
@@ -234,6 +237,8 @@ _WARNINGS = {
     "so the analysis uses project details only.",
 }
 _STOP_ALL = frozenset({UNAVAILABLE, NOT_CONFIGURED})  # every later repository would fail the same way
+_LISTING_WARNINGS = {NOT_CONFIGURED: _WARNINGS[NOT_CONFIGURED], UNAVAILABLE: _WARNINGS[UNAVAILABLE]}
+LISTING_FAILED = "The project's linked repositories could not be listed, so the analysis uses project details only."
 
 
 async def gather_repository_files(
@@ -275,12 +280,26 @@ async def _gather(
     goal: str = "",
 ) -> None:
     context = context if isinstance(context, dict) else {}
+    deadline = monotonic() + budget.max_seconds
+    if "repositories" not in context:
+        # Project Service's context no longer lists repositories (SCRUM-115), so ask the source for them.
+        try:
+            linked = await _within(deadline, lambda: source.list_repositories(project_id, owner_id))
+        except FileSourceError as error:
+            warnings.append(_LISTING_WARNINGS.get(error.kind, LISTING_FAILED))
+            return
+        except _OutOfTime:
+            warnings.append(
+                f"Stopped reading repository files after {budget.max_seconds:g} seconds, "
+                "so the analysis uses project details only."
+            )
+            return
+        context = dict(context, repositories=linked)
     repositories = _repositories_to_read(context, budget, warnings)
     if not repositories and not warnings:
         warnings.append("The project has no linked repository, so the analysis uses project details only.")
         return
 
-    deadline = monotonic() + budget.max_seconds
     prefix_with_id = len(repositories) > 1  # paths from different repositories could clash
     requested = 0
     unusable = 0

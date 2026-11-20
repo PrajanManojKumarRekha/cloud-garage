@@ -27,4 +27,4 @@ class SourceNotFound(Exception):
 
 
 class SourceUnavailable(Exception):
-    """The repository source (Project Service or the provider behind it) could not be reached."""
+    """The repository source (the Repository Integration Service or the provider behind it) could not be reached."""

@@ -30,7 +30,7 @@ import pytest
 from sqlalchemy import text
 
 from app.api import dependencies
-from app.api.dependencies import get_db, get_job_runner, get_project_service
+from app.api.dependencies import get_db, get_job_runner, get_project_service, get_repository_service
 from app.config import Settings
 from app.jobs import InProcessJobRunner
 from app.llm.client import LlmClient
@@ -44,7 +44,8 @@ from app.spec import validate_spec
 from app.spec.extraction import extract_reply
 from app.storage.database import create_session_factory
 from test_real_benchmark_e2e import (  # noqa: F401
-    BASE, OWNER, PROJECT, TARGET, Model, Source, check_the_index_fix_is_measured, project_service, wait_for,
+    BASE, OWNER, PROJECT, TARGET, Model, Source, check_the_index_fix_is_measured, project_service,
+    repository_service, wait_for,
 )
 from test_remote_benchmark_e2e import REAL_CONNECT, REAL_CONNECT_EX, free_port, serve
 from test_storage import database  # noqa: F401  (module-scoped PostgreSQL fixture)
@@ -82,6 +83,7 @@ def service_on_azure(database, monkeypatch, model):  # noqa: F811
     app.dependency_overrides[get_db] = real_db
     app.dependency_overrides[get_job_runner] = lambda: jobs
     app.dependency_overrides[get_project_service] = project_service
+    app.dependency_overrides[get_repository_service] = repository_service
     service, service_thread = serve(app, port)
     try:
         yield httpx.Client(base_url=f"http://127.0.0.1:{port}", headers={"X-User-Id": OWNER}, timeout=30), sessions

@@ -8,7 +8,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from jsonschema import ValidationError
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db, get_job_runner, get_project_service, get_session_factory
+from app.api.dependencies import (
+    get_db, get_job_runner, get_project_service, get_repository_service, get_session_factory,
+)
 from app.api.identity import current_owner
 from app.api.schemas import CreateDiagnosisRequest, DiagnosisPage, DiagnosisResponse, DiagnosisSummary, JobStatusResponse
 from app.api.project_service import ServiceUnavailableException
@@ -261,6 +263,7 @@ async def confirm_spec(
     owner_id: str = Depends(current_owner),
     db: Session = Depends(get_db),
     project_service=Depends(get_project_service),
+    repository_service=Depends(get_repository_service),
     runner=Depends(get_job_runner),
 ):
     """Confirm the drafted spec: save the project context, lock the spec and start the experiment.
@@ -315,9 +318,10 @@ async def confirm_spec(
     except ProjectContextUnusable as error:
         raise HTTPException(status_code=422, detail=str(error))
 
-    # 2b. Repository code for the analysis. It never raises: whatever cannot be read becomes a warning,
-    # and the diagnosis goes on with project details only. Done before the lock, like the call above.
-    gathered = await gather_repository_files(context, project_service, project_id, owner_id, goal=goal)
+    # 2b. Repository code for the analysis, from the Repository Integration Service. It never raises:
+    # whatever cannot be read becomes a warning, and the diagnosis goes on with project details only.
+    # Done before the lock, like the call above.
+    gathered = await gather_repository_files(context, repository_service, project_id, owner_id, goal=goal)
     analysis_context.update(files=gathered.files, filesRead=gathered.files_read, warnings=gathered.warnings)
     try:
         coverage = source_coverage(project_context_from_json(goal, analysis_context))
