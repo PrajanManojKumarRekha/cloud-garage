@@ -30,4 +30,6 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
 # Required: DIAGNOSIS_GEMINI_API_KEY, DIAGNOSIS_OPENAI_API_KEY (non-empty, service fails at startup if missing).
 # Optional: DIAGNOSIS_GEMINI_MODEL, DIAGNOSIS_OPENAI_MODEL, DIAGNOSIS_ENVIRONMENT, DIAGNOSIS_APP_NAME.
 # Needed for diagnoses: DIAGNOSIS_DATABASE_URL (PostgreSQL) and PROJECT_SERVICE_URI (default http://project-service:8080).
+# Needed for repository code: REPOSITORY_SERVICE_URI (default http://repository-integration-service:8080)
+# and INTERNAL_API_SECRET (the same value on the Repository Integration Service).
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

@@ -64,8 +64,9 @@ repository root** (note the final `.`), because the image includes the shared
 points at it) and the database migrations (`alembic.ini`, `migrations/`). Its ignore
 rules are in `backend/diagnosis-service/Dockerfile.dockerignore`. Any deployment
 pipeline that builds this image must use the same context. Diagnoses also need
-`DIAGNOSIS_DATABASE_URL` (PostgreSQL) and `PROJECT_SERVICE_URI`; the example above sets
-neither, so it only shows `/health`.
+`DIAGNOSIS_DATABASE_URL` (PostgreSQL) and `PROJECT_SERVICE_URI`, and repository code needs
+`REPOSITORY_SERVICE_URI` and `INTERNAL_API_SECRET`; the example above sets none of them, so it only
+shows `/health`.
 
 Pass `DIAGNOSIS_ENVIRONMENT=prod` instead to disable API documentation. Both
 environments retain `/health` as liveness only. The Docker health check requests
@@ -119,7 +120,8 @@ This Compose stack is local-only: Diagnosis uses a dedicated PostgreSQL 17 datab
 database used in cloud development. Three services start in order: `diagnosis-postgres` (development
 credentials only, like `project-postgres`), then
 `diagnosis-migrate` (runs once, `python -m alembic upgrade head`, then exits), then `diagnosis-service`
-(`DIAGNOSIS_DATABASE_URL`, and `PROJECT_SERVICE_URI` pointing at `http://project-service:8080`). The database is
+(`DIAGNOSIS_DATABASE_URL`, `PROJECT_SERVICE_URI` pointing at `http://project-service:8080` and
+`REPOSITORY_SERVICE_URI` pointing at `http://repository-integration-service:8080`). The database is
 not published to the host. `docker compose down` stops the stack while preserving the database volume.
 Do not add `-v` when existing local data must be retained: `docker compose down -v` deletes the
 volume and every stored diagnosis. Both model API keys are still required; the service refuses to
@@ -410,7 +412,7 @@ Confirm the drafted spec: save the project context, lock the spec and start the 
 3. The answer is packaged as `analysis_context` = `{"files": [], "project": <the Project Service answer, unchanged>}`,
    the shape the job reads. A project with no components, or more than 50, or an answer in an unexpected form,
    gets **422** with a message saying what to fix; nothing is locked.
-4. The repository code the analysis needs is read through Project Service (see *Repository files* below,
+4. The repository code the analysis needs is read through the Repository Integration Service (see *Repository files* below,
    at most 40 files and 20 seconds, so this step can make the call slower). It never fails the confirm: what
    cannot be read becomes a `warnings` entry. `files`, `filesRead` (repository id and paths) and `warnings`
    are added to `analysis_context`.
@@ -424,7 +426,8 @@ Confirm the drafted spec: save the project context, lock the spec and start the 
 single-diagnosis `GET` for progress. `analysis_context` is stored for the job to read and is **not** part of
 any response.
 
-Confirming twice returns 409. The database connection is released before the Project Service calls.
+Confirming twice returns 409. The database connection is released before the Project Service and Repository
+Integration Service calls.
 Not done: an invalid stored draft (not expected, since the
 compiler checks it) would surface as a server error.
 
@@ -533,9 +536,15 @@ run were not verified.
 it once, before the diagnosis is locked, and stores the result in `analysis_context`.
 
 `gather_repository_files(context, source, project_id, owner_id, budget)` takes the Project Service
-`/context` answer and a *file source* (an object with `list_files` and `read_files`; the Project
-Service client will implement it) and returns `files` (`[{path, content}]`) plus plain-language
+`/context` answer and a *file source* (an object with `list_repositories`, `list_files` and `read_files`;
+`RepositoryServiceClient` implements it) and returns `files` (`[{path, content}]`) plus plain-language
 `warnings`. It never raises.
+
+- **The linked repositories:** Project Service's context no longer lists them (they moved to the
+  Repository Integration Service in SCRUM-115), so the gatherer asks the source with `list_repositories`.
+  A context that already has a `repositories` key, as some tests pass, is used as it is. If the listing
+  fails, the diagnosis gets one warning and goes on with project details only; the listing counts
+  against the same time budget as the file calls.
 
 - **Which repositories:** the ones components point at first, then the rest. Only GitHub and
   Bitbucket are read; any other provider becomes a warning.
@@ -569,12 +578,14 @@ Service client will implement it) and returns `files` (`[{path, content}]`) plus
   Reads go in batches of at most 20 paths.
 - **Budgets (`FetchBudget`):** at most 40 files, 60 seconds and 3 repositories per diagnosis, shared
   across all requests. A call that hangs is cut off when the time runs out.
-- **The real source:** `ProjectServiceClient.list_files` and `read_files` call Project Service
-  `/internal/v1/projects/{p}/repositories/{r}/files` and `.../files/content?path=...` with the caller's
-  `X-User-Id` and the shared `X-Internal-Secret`. File calls are not retried (the shared time budget
-  already bounds them) and wait at most 25 seconds. Their answers become these outcomes:
+- **The real source:** `RepositoryServiceClient` (`app/api/repository_service.py`) calls the Repository
+  Integration Service at `REPOSITORY_SERVICE_URI`: `/internal/v1/projects/{p}/repositories` (the linked
+  repositories), `.../repositories/{r}/files` and `.../files/content?path=...`, with the caller's
+  `X-User-Id` and the shared `X-Internal-Secret`. That service checks with Project Service that the caller
+  owns the project. Calls are not retried (the shared time budget already bounds them) and wait at most
+  25 seconds. Their answers become these outcomes:
 
-  | Project Service answers | Outcome |
+  | Repository Integration Service answers | Outcome |
   |---|---|
   | 200 | the files (a malformed body counts as *unavailable*) |
   | 401, or 503 titled "Internal access refused" | not configured (secret missing or wrong) |
@@ -635,14 +646,15 @@ three routes are disabled. This setting does not add authentication or change
 diagnosis behavior. Invalid settings cause a validation error and prevent startup.
 Unrecognized environment variable names do not override these settings.
 
-### Project Service settings
+### Project Service and Repository Integration Service settings
 
-These two are plain names, without the `DIAGNOSIS_` prefix, and are read when a request needs them.
+These are plain names, without the `DIAGNOSIS_` prefix, and are read when a request needs them.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `PROJECT_SERVICE_URI` | `http://project-service:8080` | Where Project Service is reached inside the network |
-| `INTERNAL_API_SECRET` | unset | Shared secret sent as `X-Internal-Secret` on Project Service `/internal` calls (repository files). Set the **same** value on Project Service. Generate one with `openssl rand -hex 32`; never commit it. Unset means repository files are not read and the diagnosis gets a warning. |
+| `PROJECT_SERVICE_URI` | `http://project-service:8080` | Where Project Service is reached inside the network (the project and its context) |
+| `REPOSITORY_SERVICE_URI` | `http://repository-integration-service:8080` | Where the Repository Integration Service is reached inside the network (linked repositories, their files and archives). In Azure Container Apps use the app name without a port, as Terraform does. |
+| `INTERNAL_API_SECRET` | unset | Shared secret sent as `X-Internal-Secret` on the Repository Integration Service's `/internal` calls. Set the **same** value on the Repository Integration Service and on Project Service (which it calls to check ownership). Generate one with `openssl rand -hex 32`; never commit it. Unset means repository files are not read and the diagnosis gets a warning. |
 
 ### LLM provider settings (required)
 
@@ -1057,7 +1069,7 @@ the job retries them like any other step. With no repository files the model is 
   folders and anything reached through a symbolic link are never edited. A variant whose patches do not all apply
   (or that holds a rank with no code change) is `patchDidNotApply` with a detail naming the recommendation and the
   problem, and its copy is removed; the other variants are unaffected and the snapshot never changes.
-- Not done yet: downloading the archive needs Project Service's repository archive endpoint (Himson's ticket).
+- Not done yet: downloading the archive needs the Repository Integration Service's archive endpoint (SCRUM-147).
 
 ### Benchmark harness (`app/harness`, `harness/Dockerfile`)
 
@@ -1163,11 +1175,12 @@ cores 0-1 stay with the engine), and only one variant is built and measured at a
 across diagnoses (see "Measurement accuracy" below). A start that fails removes what it made; `stop` removes
 everything labelled `garage.sandbox=<ref>`. The results token is only in the harness's environment.
 
-**Repository source (`app/sandbox/project_source.py`).** Downloads
-`GET {PROJECT_SERVICE_URI}/internal/v1/projects/{projectId}/repositories/{repositoryId}/archive?ref=` with
+**Repository source (`app/sandbox/repository_source.py`).** Downloads
+`GET {REPOSITORY_SERVICE_URI}/internal/v1/projects/{projectId}/repositories/{repositoryId}/archive?ref=` with
 `X-User-Id` and `X-Internal-Secret` (`INTERNAL_API_SECRET`), streamed and stopped at 50 MB. A 4xx is final, no
-answer or a 5xx is retried. **Project Service does not have this endpoint yet** (Himson's ticket), so until it
-does a diagnosis with a sandbox target fails as `sandbox_failed` ("the repository could not be downloaded").
+answer or a 5xx is retried. **The Repository Integration Service does not have this endpoint yet** (SCRUM-147),
+so until it does a diagnosis with a sandbox target fails as `sandbox_failed` ("the repository could not be
+downloaded").
 
 **Running it locally** (development machines only: the service gets the Docker socket, which is root-equivalent
 on the host):
@@ -1198,7 +1211,8 @@ cores the same image measured 52.5 to 56.5 ms (within 7%), and the index fix sho
 **End-to-end test** (`tests/test_real_benchmark_e2e.py`, docker and storage markers, about 3.5 minutes): a whole
 diagnosis of `samples/slow-orders-api` through the real HTTP API, job runner, PostgreSQL, Docker sandboxes and
 k6, with the harnesses reporting through the real internal endpoint. Only the model (scripted, including one real
-fix: an index on `orders.customer_id`) and Project Service (the sample's context and files) are fakes. It checks
+fix: an index on `orders.customer_id`), Project Service (the sample's context) and the Repository Integration
+Service (its files) are fakes. It checks
 that every variant is scored with `source: "sandbox"`, that every correctness check passed, that the variant
 holding the index fix wins with p95 under half the baseline's, and, as a fairness check, that variants running
 the same code as the baseline measure within 25% of it. Latest run (p95 medians): baseline 113.5 ms, sandboxA
@@ -1649,8 +1663,9 @@ after publishing the repair.
 
 `tests/test_diagnosis_end_to_end.py` drives one diagnosis through the HTTP API with the real job runner and
 PostgreSQL: create, the draft spec, confirm-spec, recommendations, then the "not measured" result and the history
-list. Only the model (scripted replies) and Project Service (a fixed context answer with one table whose foreign
-key has no index, and one repository file that queries inside a loop) are fakes. It checks that the project
+list. Only the model (scripted replies), Project Service (a fixed context answer with one table whose foreign
+key has no index) and the Repository Integration Service (one repository file that queries inside a loop) are
+fakes. It checks that the project
 context and the file reach the model's prompt, that recommendations citing those two findings are saved with their
 evidence, that the stored code is removed after the run, and that citing something the checks did not find fails
 the diagnosis with `recommendations_failed` after the retries. It is storage-marked, so it needs
@@ -1687,8 +1702,8 @@ the spec), confirm-spec (reads the project context and runs the experiment), the
 result. Recommendations are grounded in the project's components, relationships and tables and cite the findings
 our own checks produced. With `DIAGNOSIS_SANDBOX_BACKEND=docker` and a `sandbox` target on the diagnosis, each
 recommendation becomes a code change and the variants are built and load-tested in Docker sandboxes (SCRUM-103);
-otherwise the result is "not measured". Downloading a project's repository needs Project Service's archive
-endpoint, which does not exist yet. The stateless `POST /scoring/score` (SCRUM-101) remains for scoring supplied
+otherwise the result is "not measured". Downloading a project's repository needs the Repository Integration
+Service's archive endpoint (SCRUM-147), which does not exist yet. The stateless `POST /scoring/score` (SCRUM-101) remains for scoring supplied
 runs; requesting `/` returns 404. The service runs in Docker Compose behind the gateway; it is not deployed to
 Azure yet, and Azure sandboxes are not built.
 

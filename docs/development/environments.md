@@ -282,6 +282,11 @@ The Repository Integration Service is internal-only (no public gateway route) an
 Postgres database as Project Service and User Service. It has its own `repository_integration` schema,
 which is created automatically by Flyway on startup.
 
+Since SCRUM-140 the Diagnosis Service reads linked repositories and their files from it
+(`REPOSITORY_SERVICE_URI=http://repository-integration-service`), and it checks project ownership
+with Project Service (`PROJECT_SERVICE_URI=http://project-service`). Terraform gives it the same
+`internal-api-secret` Key Vault secret as the other two services, through the shared `apps` identity.
+
 When deploying a new Repository Integration Service version, include its `repository_integration_service_image_tag`
 in the Terraform plan command:
 
@@ -333,10 +338,11 @@ database and migrations are ready, verify an authenticated project diagnosis rou
 project owned by the signed-in user. LLM-backed drafting additionally requires usable Gemini and
 OpenAI credentials.
 
-Repository-file retrieval also requires `INTERNAL_API_SECRET` to be configured on both services.
-Project Service currently disables its `/internal` endpoints when that secret is absent; this
-deployment does not change Project Service authentication. Sandbox execution is disabled by
-default and needs the separate SCRUM-146 work; its archive endpoint is not implemented. Diagnosis
+Repository-file retrieval also requires the same `INTERNAL_API_SECRET` on the Diagnosis Service,
+the Repository Integration Service and Project Service. The latter two refuse every `/internal`
+call when it is absent, and the Diagnosis Service then reads no repository files (each diagnosis
+gets a warning instead). Sandbox execution is disabled by default and needs the separate
+SCRUM-146 work; its archive endpoint (SCRUM-147) is not implemented. Diagnosis
 jobs run in-process rather than through a durable queue, so interruptions can affect running jobs.
 Keep the default minimum replica count at one for initial validation; zero replicas can introduce
 cold starts and is not recommended while validating background-job behavior.

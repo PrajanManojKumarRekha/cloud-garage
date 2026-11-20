@@ -6,7 +6,9 @@ Service. It is being split out of Project Service under SCRUM-113.
 
 The skeleton (SCRUM-116) has database connectivity and container packaging (SCRUM-121) and the
 data model (SCRUM-120). SCRUM-138 moved in the GitHub and Bitbucket provider clients and token
-storage. The endpoints and file reads arrive in SCRUM-139–141.
+storage. SCRUM-140 added the [internal endpoints](#internal-endpoints-for-the-diagnosis-service)
+the Diagnosis Service reads repositories and files through. The OAuth connect and linking
+endpoints arrive in SCRUM-139, and the gateway route in SCRUM-141.
 
 ## Requirements
 
@@ -23,7 +25,10 @@ HTTP request -> controller -> feature service -> feature repository/integration
 
 - Controllers contain HTTP concerns only and never call repositories or integrations.
 - External systems live under `integrations`, grouped by job: `config`, `providers`,
-  `credentials` and `models` (`files` arrives in SCRUM-140).
+  `credentials`, `files` (listing and reading repository files), `projects` (ownership checks
+  against Project Service) and `models`.
+- Data access shared by several features (linked repositories, project integrations) lives in
+  `persistence.repository`; a feature's own queries stay in its feature package.
 - JPA entities live in `domain.model` and depend on no controller, service, repository or
   integration.
 
@@ -47,6 +52,48 @@ Flyway migrations in `src/main/resources/db/migration` own the `repository_integ
   constraints). Rows are meant to be updated, not replaced: disconnecting marks the integration
   `INACTIVE` and relinking updates the repository row, so their ids stay stable (SCRUM-139).
 - Tokens are not stored in this database. See [Token storage](#token-storage).
+
+## Internal endpoints for the Diagnosis Service
+
+Paths under `/internal` have no API gateway route, so only other Garage services inside the
+network can reach them. Every call needs:
+
+- `X-Internal-Secret`: the shared `INTERNAL_API_SECRET`. With none configured, `/internal` answers
+  `503` titled "Internal access refused"; a missing or wrong secret answers `401`.
+- `X-User-Id`: the user the call is made for. Before anything else, the service asks Project
+  Service (`GET /internal/v1/projects/{projectId}/can-access?userId=...`) whether that user owns
+  the project.
+
+| Call | Returns |
+| --- | --- |
+| `GET /internal/v1/projects/{projectId}/repositories` | `{"repositories": [{id, name, repositoryUrl, provider, defaultBranch}]}`, oldest link first; `provider` is lower-case |
+| `GET /internal/v1/projects/{projectId}/repositories/{repositoryId}/files` | `{ref, truncated, files: [{path, size}]}` for the default branch: paths and sizes only |
+| `GET /internal/v1/projects/{projectId}/repositories/{repositoryId}/files/content?path=a&path=b` | `{files: [{path, content}], skipped: [{path, reason}]}` |
+
+- Reads take 1 to 20 distinct paths, each a repeated `path` parameter (so a comma stays part of a
+  path). Paths that are absolute, contain `..`, backslashes or control characters are refused.
+- Limits: 2,000 listed files, 100 KB per file, 400 KB per response and 20 seconds per call. A file
+  left out is listed under `skipped` with a reason: `not_found`, `too_large`, `binary`,
+  `time_limit`, `response_limit` or `provider_error`. After a provider failure the remaining paths
+  are skipped rather than tried.
+- Bitbucket tokens about to expire are renewed first (see [Token storage](#token-storage)).
+
+Errors are RFC 9457 problem responses. The Diagnosis Service turns each status into a warning:
+
+| Status | Title | Cause |
+| --- | --- | --- |
+| 400 | Invalid request | Unsafe or too many paths, a missing header, or an id that is not a UUID |
+| 401 | Internal access refused | Missing or wrong `X-Internal-Secret` |
+| 404 | Project not found | The project is missing, deleted or someone else's (not told apart) |
+| 404 | Repository not found | No repository with that id is linked to the project |
+| 409 | Repository credential unavailable | No active integration or stored token, or the provider rejected or would not renew it: reconnect the repository |
+| 502 | Provider unavailable | GitHub or Bitbucket failed or was too slow |
+| 503 | Internal access refused | No `INTERNAL_API_SECRET` configured here |
+| 503 | Project Service unavailable | The ownership check could not be made |
+| 503 | Credential store unavailable | Key Vault could not be reached |
+
+The repository archive for sandbox benchmarking (`.../repositories/{repositoryId}/archive`) will
+be added here by SCRUM-147; the Diagnosis Service already calls this path.
 
 ## Configuration
 
@@ -75,6 +122,17 @@ on that database (`create-schemas: true`).
 `PROJECT_DB_PASSWORD` with no credential defaults. `dev-cloud` reuses the same
 `repository_integration` schema settings and keeps the Hikari pool small for hosted PostgreSQL
 (`maximum-pool-size: 5`, `minimum-idle: 1`).
+
+### Internal access and Project Service
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `INTERNAL_API_SECRET` | empty | Shared secret for `/internal`, both ways: the Diagnosis Service sends it here and this service sends it to Project Service. Use the same value on all three (`openssl rand -hex 32`; never commit it). Empty switches `/internal` off. |
+| `PROJECT_SERVICE_URI` | `http://project-service:8080` | Where Project Service's ownership check is. In Azure Container Apps use the app name without a port, as Terraform does. |
+
+The ownership check waits at most 2 seconds to connect and 3 seconds for an answer, and is not
+retried: it runs before a file read's 20-second budget, and the Diagnosis Service waits 25 seconds
+for the whole call.
 
 ### GitHub and Bitbucket OAuth
 
@@ -132,8 +190,16 @@ port **8083** → container **8080**, and waits for `project-postgres` to become
 starting. It uses the same `garage_project` database as Project Service; only the
 `repository_integration` schema is owned by this service.
 
-Compose passes the GitHub and Bitbucket client IDs and secrets through from the repository-root
-`.env`. The GitHub redirect URI keeps its localhost default.
+Compose passes the GitHub and Bitbucket client IDs and secrets and `INTERNAL_API_SECRET` through
+from the repository-root `.env`, and sets `PROJECT_SERVICE_URI` to `http://project-service:8080`.
+The GitHub redirect URI keeps its localhost default.
+
+To try an internal call from the host (the secret must match `.env`):
+
+```bash
+curl -H "X-Internal-Secret: $INTERNAL_API_SECRET" -H "X-User-Id: <user id>" \
+  http://localhost:8083/internal/v1/projects/<project id>/repositories
+```
 
 Health and readiness (host):
 
