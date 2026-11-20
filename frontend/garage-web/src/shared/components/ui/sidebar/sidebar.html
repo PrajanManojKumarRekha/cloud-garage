@@ -8,9 +8,8 @@
         <li>
           <a
             [routerLink]="entry.link"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{ exact: entry.exact ?? false }"
-            ariaCurrentWhenActive="page"
+            [class.active]="isActive(entry)"
+            [attr.aria-current]="isActive(entry) ? 'page' : null"
           >
             @switch (entry.icon) {
               @case ('grid') {
