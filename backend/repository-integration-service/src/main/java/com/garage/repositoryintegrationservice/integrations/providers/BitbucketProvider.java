@@ -190,23 +190,32 @@ class BitbucketProvider implements RepositoryProvider {
           .header(HttpHeaders.AUTHORIZATION, "Bearer " + credential.accessToken())
           .exchange(
               (request, response) -> {
-                HttpStatusCode status = response.getStatusCode();
-                if (status.value() == 404) {
-                  return RemoteFiles.Content.skipped(RemoteFiles.NOT_FOUND);
+                try {
+                  HttpStatusCode status = response.getStatusCode();
+                  if (status.value() == 404) {
+                    return RemoteFiles.Content.skipped(RemoteFiles.NOT_FOUND);
+                  }
+                  if (status.is3xxRedirection()) {
+                    // Bitbucket redirects Git LFS files to another host; they are not source text.
+                    return RemoteFiles.Content.skipped(RemoteFiles.BINARY);
+                  }
+                  if (status.is4xxClientError()) {
+                    throw ProviderFiles.rejection(status);
+                  }
+                  if (!status.is2xxSuccessful()) {
+                    throw new ProviderCommunicationException("Bitbucket file read failed", null);
+                  }
+                  return ProviderFiles.readText(
+                      response.getBody(),
+                      response.getHeaders().getContentLength(),
+                      limits,
+                      deadline);
+                } finally {
+                  // Not Spring's own close: it would drain a stalled body on this thread.
+                  ProviderFiles.closeInBackground(response);
                 }
-                if (status.is3xxRedirection()) {
-                  // Bitbucket redirects Git LFS files to another host; they are not source text.
-                  return RemoteFiles.Content.skipped(RemoteFiles.BINARY);
-                }
-                if (status.is4xxClientError()) {
-                  throw ProviderFiles.rejection(status);
-                }
-                if (!status.is2xxSuccessful()) {
-                  throw new ProviderCommunicationException("Bitbucket file read failed", null);
-                }
-                return ProviderFiles.readText(
-                    response.getBody(), response.getHeaders().getContentLength(), limits, deadline);
-              });
+              },
+              false);
     } catch (RestClientException exception) {
       throw new ProviderCommunicationException("Bitbucket file read failed", exception);
     }

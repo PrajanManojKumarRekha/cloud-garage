@@ -11,8 +11,15 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.client.ClientHttpResponse;
 
 /** Checks and download helpers shared by the providers' file reading. */
 public final class ProviderFiles {
@@ -24,6 +31,10 @@ public final class ProviderFiles {
   public static final int MAX_LIST_BYTES = 8 * 1024 * 1024;
 
   private static final int CHUNK = 8 * 1024;
+
+  // Every blocking read of a provider body runs here, so the caller can stop waiting the moment
+  // the time budget runs out instead of when the stream or the HTTP client's read timeout says so.
+  private static final ExecutorService READS = Executors.newVirtualThreadPerTaskExecutor();
 
   private ProviderFiles() {}
 
@@ -109,10 +120,8 @@ public final class ProviderFiles {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     byte[] buffer = new byte[CHUNK];
     int read;
-    while ((read = body.read(buffer)) != -1) {
-      if (expired(deadline)) {
-        throw new ProviderCommunicationException("Reading the file list took too long", null);
-      }
+    while ((read = readWithin(body, buffer, deadline, "Reading the file list took too long"))
+        != -1) {
       if (bytes.size() + read > maxBytes) {
         throw new ProviderCommunicationException("The file list was larger than expected", null);
       }
@@ -134,10 +143,7 @@ public final class ProviderFiles {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     byte[] buffer = new byte[CHUNK];
     int read;
-    while ((read = body.read(buffer)) != -1) {
-      if (expired(deadline)) {
-        throw new ProviderCommunicationException("Reading the file took too long", null);
-      }
+    while ((read = readWithin(body, buffer, deadline, "Reading the file took too long")) != -1) {
       if (bytes.size() + read > limits.maxFileBytes()) {
         return RemoteFiles.Content.skipped(RemoteFiles.TOO_LARGE);
       }
@@ -160,5 +166,52 @@ public final class ProviderFiles {
     } catch (CharacterCodingException exception) {
       return RemoteFiles.Content.skipped(RemoteFiles.BINARY);
     }
+  }
+
+  /**
+   * One read of the body that waits no longer than the time left. The deadline is checked after
+   * every read, the end of the stream included, so a body that ends late is still too slow.
+   */
+  private static int readWithin(InputStream body, byte[] buffer, long deadline, String tooSlow)
+      throws IOException {
+    long remaining = deadline - System.nanoTime();
+    if (remaining <= 0) {
+      throw new ProviderCommunicationException(tooSlow, null);
+    }
+    Future<Integer> pending = READS.submit(() -> body.read(buffer));
+    try {
+      int read = pending.get(remaining, TimeUnit.NANOSECONDS);
+      if (expired(deadline)) {
+        throw new ProviderCommunicationException(tooSlow, null);
+      }
+      return read;
+    } catch (TimeoutException exception) {
+      // Interrupting a virtual thread blocked on a socket read closes that socket, so the stalled
+      // connection is dropped rather than left for Spring to drain.
+      pending.cancel(true);
+      throw new ProviderCommunicationException(tooSlow, null);
+    } catch (InterruptedException exception) {
+      pending.cancel(true);
+      Thread.currentThread().interrupt();
+      throw new ProviderCommunicationException(tooSlow, null);
+    } catch (ExecutionException exception) {
+      Throwable cause = exception.getCause();
+      if (cause instanceof IOException io) {
+        throw io;
+      }
+      if (cause instanceof RuntimeException runtime) {
+        throw runtime;
+      }
+      throw new IOException(cause);
+    }
+  }
+
+  /**
+   * Closes a provider response off the caller's thread. Spring's close first reads whatever is left
+   * of the body, which on a stalled connection would hold the caller until the HTTP client's own
+   * 10-second read timeout, past the time budget a timed-out read just enforced.
+   */
+  public static void closeInBackground(ClientHttpResponse response) {
+    Thread.startVirtualThread(response::close);
   }
 }

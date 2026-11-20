@@ -8,6 +8,7 @@ import com.garage.repositoryintegrationservice.shared.exceptions.ProviderCommuni
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,49 @@ class ProviderFilesTest {
 
   private static final RemoteFiles.Limits LIMITS =
       new RemoteFiles.Limits(10, 100, Duration.ofSeconds(5));
+
+  private static final RemoteFiles.Limits SHORT =
+      new RemoteFiles.Limits(10, 100, Duration.ofMillis(100));
+
+  // Well past SHORT's 100 ms budget, well short of the stalls below.
+  private static final Duration GAVE_UP_IN_TIME = Duration.ofMillis(1_000);
+
+  /** A body that answers `data` at once, then waits `stall` before every later read. */
+  private static InputStream stallingAfter(byte[] data, Duration stall) {
+    return new InputStream() {
+      private final InputStream rest = new ByteArrayInputStream(data);
+
+      @Override
+      public int read() throws IOException {
+        byte[] one = new byte[1];
+        return read(one, 0, 1) == -1 ? -1 : one[0] & 0xFF;
+      }
+
+      @Override
+      public int read(byte[] buffer, int offset, int length) throws IOException {
+        if (rest.available() == 0) {
+          try {
+            Thread.sleep(stall);
+          } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException();
+          }
+        }
+        return rest.read(buffer, offset, length);
+      }
+    };
+  }
+
+  private static void assertGivesUpInTime(ThrowingRead read) {
+    long start = System.nanoTime();
+    assertThatThrownBy(read::run).isInstanceOf(ProviderCommunicationException.class);
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(GAVE_UP_IN_TIME);
+  }
+
+  @FunctionalInterface
+  private interface ThrowingRead {
+    void run() throws IOException;
+  }
 
   private static RemoteFiles.Content read(byte[] data, long declaredLength) throws IOException {
     return ProviderFiles.readText(
@@ -121,5 +165,48 @@ class ProviderFilesTest {
     assertThatThrownBy(
             () -> ProviderFiles.readText(slow, -1, instant, ProviderFiles.deadline(instant) - 1))
         .isInstanceOf(ProviderCommunicationException.class);
+  }
+
+  @Test
+  void readTextStopsWaitingForAStalledRead() {
+    InputStream stalled = stallingAfter(new byte[0], Duration.ofSeconds(5));
+    assertGivesUpInTime(
+        () -> ProviderFiles.readText(stalled, -1, SHORT, ProviderFiles.deadline(SHORT)));
+  }
+
+  @Test
+  void readTextFailsWhenTheEndOfTheFileArrivesLate() {
+    // Data at once, then the end of the stream only after 1.5 s, against a 100 ms budget.
+    InputStream endsLate =
+        stallingAfter("abc".getBytes(StandardCharsets.UTF_8), Duration.ofMillis(1_500));
+    assertGivesUpInTime(
+        () -> ProviderFiles.readText(endsLate, -1, SHORT, ProviderFiles.deadline(SHORT)));
+  }
+
+  @Test
+  void readAllStopsWaitingForAStalledRead() {
+    InputStream stalled = stallingAfter(new byte[0], Duration.ofSeconds(5));
+    assertGivesUpInTime(() -> ProviderFiles.readAll(stalled, 100, ProviderFiles.deadline(SHORT)));
+  }
+
+  @Test
+  void readAllFailsWhenTheEndOfTheBodyArrivesLate() {
+    InputStream endsLate =
+        stallingAfter("abc".getBytes(StandardCharsets.UTF_8), Duration.ofMillis(1_500));
+    assertGivesUpInTime(() -> ProviderFiles.readAll(endsLate, 100, ProviderFiles.deadline(SHORT)));
+  }
+
+  @Test
+  void passesOnAReadErrorFromTheBody() {
+    InputStream broken =
+        new InputStream() {
+          @Override
+          public int read() throws IOException {
+            throw new IOException("connection reset");
+          }
+        };
+    assertThatThrownBy(() -> ProviderFiles.readAll(broken, 100, ProviderFiles.deadline(LIMITS)))
+        .isInstanceOf(IOException.class)
+        .hasMessage("connection reset");
   }
 }

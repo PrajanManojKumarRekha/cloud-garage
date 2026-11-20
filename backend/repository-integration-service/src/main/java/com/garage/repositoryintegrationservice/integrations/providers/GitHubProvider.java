@@ -145,19 +145,25 @@ class GitHubProvider implements RepositoryProvider {
               .accept(MediaType.parseMediaType("application/vnd.github+json"))
               .exchange(
                   (request, response) -> {
-                    HttpStatusCode status = response.getStatusCode();
-                    if (status.is4xxClientError()) {
-                      throw ProviderFiles.rejection(status);
+                    try {
+                      HttpStatusCode status = response.getStatusCode();
+                      if (status.is4xxClientError()) {
+                        throw ProviderFiles.rejection(status);
+                      }
+                      if (!status.is2xxSuccessful()) {
+                        throw new ProviderCommunicationException("GitHub file list failed", null);
+                      }
+                      // Read under the time budget, then parse.
+                      byte[] bytes =
+                          ProviderFiles.readAll(
+                              response.getBody(), ProviderFiles.MAX_LIST_BYTES, deadline);
+                      return JSON.readValue(bytes, new TypeReference<Map<String, Object>>() {});
+                    } finally {
+                      // Not Spring's own close: it would drain a stalled body on this thread.
+                      ProviderFiles.closeInBackground(response);
                     }
-                    if (!status.is2xxSuccessful()) {
-                      throw new ProviderCommunicationException("GitHub file list failed", null);
-                    }
-                    // Read under the time budget, then parse: a slow response cannot hang the call.
-                    byte[] bytes =
-                        ProviderFiles.readAll(
-                            response.getBody(), ProviderFiles.MAX_LIST_BYTES, deadline);
-                    return JSON.readValue(bytes, new TypeReference<Map<String, Object>>() {});
-                  });
+                  },
+                  false);
       if (body == null || !(body.get("tree") instanceof List<?> tree)) {
         throw new ProviderCommunicationException("GitHub returned an empty file list", null);
       }
@@ -205,19 +211,28 @@ class GitHubProvider implements RepositoryProvider {
           .accept(MediaType.parseMediaType("application/vnd.github.raw+json"))
           .exchange(
               (request, response) -> {
-                HttpStatusCode status = response.getStatusCode();
-                if (status.value() == 404) {
-                  return RemoteFiles.Content.skipped(RemoteFiles.NOT_FOUND);
+                try {
+                  HttpStatusCode status = response.getStatusCode();
+                  if (status.value() == 404) {
+                    return RemoteFiles.Content.skipped(RemoteFiles.NOT_FOUND);
+                  }
+                  if (status.is4xxClientError()) {
+                    throw ProviderFiles.rejection(status);
+                  }
+                  if (!status.is2xxSuccessful()) {
+                    throw new ProviderCommunicationException("GitHub file read failed", null);
+                  }
+                  return ProviderFiles.readText(
+                      response.getBody(),
+                      response.getHeaders().getContentLength(),
+                      limits,
+                      deadline);
+                } finally {
+                  // Not Spring's own close: it would drain a stalled body on this thread.
+                  ProviderFiles.closeInBackground(response);
                 }
-                if (status.is4xxClientError()) {
-                  throw ProviderFiles.rejection(status);
-                }
-                if (!status.is2xxSuccessful()) {
-                  throw new ProviderCommunicationException("GitHub file read failed", null);
-                }
-                return ProviderFiles.readText(
-                    response.getBody(), response.getHeaders().getContentLength(), limits, deadline);
-              });
+              },
+              false);
     } catch (RestClientException exception) {
       throw new ProviderCommunicationException("GitHub file read failed", exception);
     }
