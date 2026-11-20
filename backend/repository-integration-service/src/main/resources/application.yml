@@ -42,6 +42,9 @@ garage:
   internal:
     # Shared secret other Garage services send as X-Internal-Secret; empty switches /internal off.
     secret: ${INTERNAL_API_SECRET:}
+  project-service:
+    # Asked whether a user owns a project (GET /internal/v1/projects/{id}/can-access).
+    uri: ${PROJECT_SERVICE_URI:http://project-service:8080}
   integrations:
     github:
       client-id: ${GITHUB_OAUTH_CLIENT_ID:}
