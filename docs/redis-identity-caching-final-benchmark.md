@@ -373,3 +373,7 @@ Complete this section after all controlled reruns finish.
 ## Conclusion
 
 The completed 1 req/s set shows lower median latency after Redis caching. The 4 req/s set is inconclusive because two of three runs suffered HTTP 503 responses and severe tail-latency spikes. Two 8 req/s runs have completed, with one additional run required for a median. PostgreSQL counter snapshots are also required before making a final database-query reduction claim.
+
+## Related development report
+
+The implementation process, investigation decisions, verification evidence, and learning outcomes are documented in [the SCRUM-127 curiosity report](ai-dev-reports/curiosity-report-Komal-SCRUM-127-2026-11-20.md). The evidence-based rubric assessment is available in [the corresponding curiosity grade](ai-dev-reports/curiosity-grade-Komal-SCRUM-127-2026-11-20.md).
