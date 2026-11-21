@@ -278,9 +278,12 @@ consider that workflow operational as part of this deployment.
 
 ### Repository Integration Service
 
-The Repository Integration Service is internal-only (no public gateway route) and uses the same
-Postgres database as Project Service and User Service. It has its own `repository_integration` schema,
-which is created automatically by Flyway on startup.
+The Repository Integration Service keeps internal-only ingress (`external_enabled = false`). Browsers
+reach its `/api/v1/projects/{projectId}/integrations/**` endpoints only through the API Gateway
+(SCRUM-141), which calls it at `REPOSITORY_INTEGRATION_SERVICE_URI=http://repository-integration-service`.
+The gateway never routes its `/internal` endpoints. It uses the same Postgres database as Project
+Service and User Service, with its own `repository_integration` schema, which Flyway creates on
+startup.
 
 Since SCRUM-140 the Diagnosis Service reads linked repositories and their files from it
 (`REPOSITORY_SERVICE_URI=http://repository-integration-service`), and it checks project ownership
