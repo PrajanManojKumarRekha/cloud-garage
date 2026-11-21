@@ -7,8 +7,9 @@ Service. It is being split out of Project Service under SCRUM-113.
 The skeleton (SCRUM-116) has database connectivity and container packaging (SCRUM-121) and the
 data model (SCRUM-120). SCRUM-138 moved in the GitHub and Bitbucket provider clients and token
 storage. SCRUM-140 added the [internal endpoints](#internal-endpoints-for-the-diagnosis-service)
-the Diagnosis Service reads repositories and files through. The OAuth connect and linking
-endpoints arrive in SCRUM-139, and the gateway route in SCRUM-141.
+the Diagnosis Service reads repositories and files through. SCRUM-139 added the
+[OAuth connect and linking endpoints](#public-endpoints-through-the-api-gateway), and SCRUM-141
+routes them through the API Gateway.
 
 ## Requirements
 
@@ -52,6 +53,27 @@ Flyway migrations in `src/main/resources/db/migration` own the `repository_integ
   constraints). Rows are meant to be updated, not replaced: disconnecting marks the integration
   `INACTIVE` and relinking updates the repository row, so their ids stay stable (SCRUM-139).
 - Tokens are not stored in this database. See [Token storage](#token-storage).
+
+## Public endpoints (through the API Gateway)
+
+The browser reaches these only through the gateway, which sends
+`/api/v1/projects/*/integrations/**` here ahead of its general Project Service route. The gateway
+validates the JWT and replaces any client-sent `X-User-Id` with the resolved Garage user id; it
+retries GETs only, so an OAuth callback is never sent twice. Every call checks with Project
+Service that the user owns the project, and answers `404` when they don't.
+
+`{provider}` is `github` or `bitbucket`. Paths are under `/api/v1/projects/{projectId}/integrations`.
+
+| Call | Returns |
+| --- | --- |
+| `GET /` | `[{id, integrationType, provider, externalResourceId, status}]`; `status` is `active` or `inactive` |
+| `POST /{provider}/authorize` | `{authorizationUrl}` to send the browser to |
+| `POST /{provider}/callback` with `{code, state}` | The connected integration, same shape as the list |
+| `PUT /{provider}/repository` with `{fullName: "owner/repository"}` | `{id, name, url, provider, defaultBranch}` |
+| `DELETE /{provider}` | `204`; the integration is marked `inactive`, not deleted |
+
+The gateway reaches this service as `REPOSITORY_INTEGRATION_SERVICE_URI`; Diagnosis Service uses
+`REPOSITORY_SERVICE_URI`. Both point at the same service.
 
 ## Internal endpoints for the Diagnosis Service
 
