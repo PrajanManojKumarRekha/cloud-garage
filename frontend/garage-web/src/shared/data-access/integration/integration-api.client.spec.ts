@@ -3,13 +3,20 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
-import { IntegrationDto } from '../project/project.types';
+import { IntegrationDto, RepositoryDto } from '../project/project.types';
 import { IntegrationApiClient } from './integration-api.client';
 import { LinkedRepository } from './integration.types';
 
 describe('IntegrationApiClient', () => {
   const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
   const base = `/api/v1/projects/${projectId}/integrations`;
+  const repository: RepositoryDto = {
+    id: '5e0a4d2c-8f0b-4c55-9a51-3f3f0ad3b8f1',
+    name: 'project1',
+    repositoryUrl: 'https://github.com/example/project1',
+    provider: 'github',
+    defaultBranch: 'master',
+  };
   const integration: IntegrationDto = {
     id: 'b6f1c1de-8c55-4a43-9a43-6a2f3e1c9d10',
     integrationType: 'source_control',
@@ -41,10 +48,10 @@ describe('IntegrationApiClient', () => {
 
   it('lists the project repositories', async () => {
     const result = firstValueFrom(client.listRepositories(projectId));
-    const request = http.expectOne(`/api/v1/projects/${projectId}/repositories`);
+    const request = http.expectOne(`${base}/repositories`);
     expect(request.request.method).toBe('GET');
-    request.flush([]);
-    await expect(result).resolves.toEqual([]);
+    request.flush({ repositories: [repository] });
+    await expect(result).resolves.toEqual([repository]);
   });
 
   it('starts authorization and returns the provider URL', async () => {

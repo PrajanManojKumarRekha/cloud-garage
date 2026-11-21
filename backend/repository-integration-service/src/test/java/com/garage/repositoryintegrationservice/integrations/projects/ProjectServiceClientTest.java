@@ -3,10 +3,8 @@ package com.garage.repositoryintegrationservice.integrations.projects;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.HttpMethod.GET;
-import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
@@ -69,29 +67,5 @@ class ProjectServiceClientTest {
 
     assertThatThrownBy(() -> client.canAccess(PROJECT_ID, USER_ID))
         .isInstanceOf(ProjectServiceUnavailableException.class);
-  }
-
-  @Test
-  void sendsLinkedRepositoryMetadataToProjectService() {
-    UUID repositoryId = UUID.randomUUID();
-    server
-        .expect(
-            requestTo(
-                "http://project-service:8080/internal/v1/projects/"
-                    + PROJECT_ID
-                    + "/repositories/"
-                    + repositoryId))
-        .andExpect(method(PUT))
-        .andExpect(header("X-Internal-Secret", "test-secret"))
-        .andExpect(jsonPath("$.name").value("garage"))
-        .andExpect(jsonPath("$.provider").value("github"))
-        .andRespond(withSuccess());
-
-    client.saveRepository(
-        PROJECT_ID,
-        new RepositoryMetadata(
-            repositoryId, "garage", "https://github.com/example/garage", "github", "main"));
-
-    server.verify();
   }
 }

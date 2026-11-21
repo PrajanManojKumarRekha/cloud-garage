@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of } from 'rxjs';
 
+import { IntegrationApiClient } from '../integration/integration-api.client';
 import { ProjectApiClient } from './project-api.client';
 import {
   ComponentRelationshipDto,
@@ -18,6 +19,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class ProjectService {
   private readonly api = inject(ProjectApiClient);
+  private readonly integrations = inject(IntegrationApiClient);
 
   createProject(draft: ProjectDraft): Observable<Project> {
     return this.api.createProject(draft);
@@ -35,8 +37,15 @@ export class ProjectService {
     return this.api.getProjectById(id);
   }
 
+  /**
+   * Project Service no longer knows linked repositories (SCRUM-115), so they come from Repository
+   * Integration Service. If that call fails the project still loads, just without repositories.
+   */
   getProjectContext(id: string): Observable<ProjectContextResponse> {
-    return this.api.getProjectContext(id);
+    return forkJoin({
+      context: this.api.getProjectContext(id),
+      repositories: this.integrations.listRepositories(id).pipe(catchError(() => of([]))),
+    }).pipe(map(({ context, repositories }) => ({ ...context, repositories })));
   }
 
   createComponent(

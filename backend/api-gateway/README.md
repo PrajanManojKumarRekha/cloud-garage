@@ -87,10 +87,12 @@ Profiles: `dev-local` (Docker Compose or Minikube; `dev` is still accepted as an
 `dev-cloud` (Azure Container Apps), and `prod`. Both development profiles replace the forwarded
 `X-User-Id` with a fixed development user ID after the JWT is validated; `prod` does not.
 
-Each route resolves its target `uri` from an environment variable with a Compose default,
-for example `PROJECT_SERVICE_URI` (defaults to `http://project-service:8080`) or
-`DIAGNOSIS_SERVICE_URI` (defaults to `http://diagnosis-service:8080`). Cloud
-deployments can override these variables to use their ingress addresses.
+Each route resolves its target `uri` from an environment variable with a Compose default:
+`PROJECT_SERVICE_URI` (defaults to `http://project-service:8080`), `DIAGNOSIS_SERVICE_URI`
+(defaults to `http://diagnosis-service:8080`) and `REPOSITORY_INTEGRATION_SERVICE_URI`
+(defaults to `http://repository-integration-service:8080`). Cloud deployments can override
+these variables to use their ingress addresses; in Azure Container Apps that is the app name on
+port 80, for example `http://repository-integration-service`.
 
 ## Build and quality checks
 

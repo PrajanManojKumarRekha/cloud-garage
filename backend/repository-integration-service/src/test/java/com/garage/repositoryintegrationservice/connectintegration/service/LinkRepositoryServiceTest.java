@@ -13,8 +13,6 @@ import com.garage.repositoryintegrationservice.domain.model.SourceControlProvide
 import com.garage.repositoryintegrationservice.integrations.credentials.CredentialProvider;
 import com.garage.repositoryintegrationservice.integrations.credentials.RepositoryCredential;
 import com.garage.repositoryintegrationservice.integrations.models.RemoteRepository;
-import com.garage.repositoryintegrationservice.integrations.projects.ProjectMetadataStore;
-import com.garage.repositoryintegrationservice.integrations.projects.RepositoryMetadata;
 import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviderStub;
 import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviders;
 import com.garage.repositoryintegrationservice.shared.exceptions.IntegrationNotFoundException;
@@ -30,15 +28,14 @@ class LinkRepositoryServiceTest {
   private static final UUID USER_ID = UUID.randomUUID();
 
   @Test
-  void fetchesSavesAndPublishesRepositoryMetadata() {
+  void fetchesAndSavesTheRepository() {
     ProjectIntegration integration =
         new ProjectIntegration(PROJECT_ID, SourceControlProvider.GITHUB);
     FixedIntegrations integrations = new FixedIntegrations(integration);
     CapturingRepositories repositories = new CapturingRepositories();
-    CapturingProjectMetadata metadata = new CapturingProjectMetadata();
     CredentialProvider credentials =
         (integrationId, provider) -> new RepositoryCredential("github", "access-token", null, null);
-    LinkRepositoryService service = service(integrations, credentials, repositories, metadata);
+    LinkRepositoryService service = service(integrations, credentials, repositories);
 
     LinkedRepositoryResponse response =
         service.link(
@@ -47,8 +44,7 @@ class LinkRepositoryServiceTest {
     assertThat(response.name()).isEqualTo("cloud-garage");
     assertThat(response.url()).isEqualTo("https://github.com/example/cloud-garage");
     assertThat(repositories.saved.getProvider()).isEqualTo(SourceControlProvider.GITHUB);
-    assertThat(metadata.saved.name()).isEqualTo("cloud-garage");
-    assertThat(metadata.saved.defaultBranch()).isEqualTo("main");
+    assertThat(repositories.saved.getDefaultBranch()).isEqualTo("main");
   }
 
   @Test
@@ -61,8 +57,7 @@ class LinkRepositoryServiceTest {
                 service(
                         new FixedIntegrations(inactive),
                         (id, provider) -> null,
-                        new CapturingRepositories(),
-                        new CapturingProjectMetadata())
+                        new CapturingRepositories())
                     .link(
                         PROJECT_ID,
                         USER_ID,
@@ -74,15 +69,13 @@ class LinkRepositoryServiceTest {
   private static LinkRepositoryService service(
       ProjectIntegrationStore integrations,
       CredentialProvider credentials,
-      RepositoryLinkStore repositories,
-      ProjectMetadataStore metadata) {
+      RepositoryLinkStore repositories) {
     return new LinkRepositoryService(
         new ProjectAccessGuard((project, user) -> true),
         new RepositoryProviders(List.of(new StubProvider())),
         integrations,
         credentials,
-        repositories,
-        metadata);
+        repositories);
   }
 
   private static final class FixedIntegrations implements ProjectIntegrationStore {
@@ -122,15 +115,6 @@ class LinkRepositoryServiceTest {
     public CodeRepository save(CodeRepository repository) {
       saved = repository;
       return repository;
-    }
-  }
-
-  private static final class CapturingProjectMetadata implements ProjectMetadataStore {
-    private RepositoryMetadata saved;
-
-    @Override
-    public void saveRepository(UUID projectId, RepositoryMetadata repository) {
-      saved = repository;
     }
   }
 

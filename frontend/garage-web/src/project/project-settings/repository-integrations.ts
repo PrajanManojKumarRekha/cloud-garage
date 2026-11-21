@@ -104,13 +104,15 @@ export class RepositoryIntegrationsPage implements OnInit {
     this.loadStatus.set('loading');
     forkJoin({
       integrations: this.api.listIntegrations(this.projectId),
-      repositories: this.api.listRepositories(this.projectId).pipe(
-        catchError((error: unknown) =>
-          error instanceof HttpErrorResponse && error.status === 404
-            ? of([])
-            : throwError(() => error),
+      repositories: this.api
+        .listRepositories(this.projectId)
+        .pipe(
+          catchError((error: unknown) =>
+            error instanceof HttpErrorResponse && error.status === 404
+              ? of([])
+              : throwError(() => error),
+          ),
         ),
-      ),
     }).subscribe({
       next: ({ integrations, repositories }) => {
         this.integrations.set(integrations);
