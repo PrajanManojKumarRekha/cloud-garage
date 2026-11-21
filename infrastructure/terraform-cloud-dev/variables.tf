@@ -69,7 +69,7 @@ variable "diagnosis_service_min_replicas" {
 }
 
 variable "diagnosis_service_bus_concurrency" {
-  description = "Number of concurrent diagnosis-job Service Bus receivers."
+  description = "Maximum number of Service Bus diagnosis messages the worker can process concurrently."
   type        = number
   default     = 1
   nullable    = false
