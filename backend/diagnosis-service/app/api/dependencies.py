@@ -102,3 +102,8 @@ def build_job_runner(application) -> InProcessJobRunner:
 
 def get_job_runner(request: Request) -> InProcessJobRunner:
     return build_job_runner(request.app)
+
+
+def get_job_dispatcher(request: Request):
+    """Return the optional Service Bus dispatcher; None selects the SCRUM-88 local runner."""
+    return getattr(request.app.state, "job_dispatcher", None)
