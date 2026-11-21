@@ -24,7 +24,7 @@ import uvicorn
 from sqlalchemy import text
 
 from app.api import dependencies
-from app.api.dependencies import get_db, get_job_runner, get_project_service
+from app.api.dependencies import get_db, get_job_runner, get_project_service, get_repository_service
 from app.config import Settings
 from app.jobs import InProcessJobRunner
 from app.sandbox.docker_backend import AUTO, DockerBackend
@@ -36,6 +36,7 @@ from app.sandbox.runner import SandboxBenchmarkRunner
 from app.storage.database import create_session_factory
 from test_real_benchmark_e2e import (  # noqa: F401
     HARNESS, OWNER, PROJECT, Model, Source, check_the_index_fix_is_measured, project_service,
+    repository_service,
 )
 from test_storage import database  # noqa: F401  (module-scoped PostgreSQL fixture)
 
@@ -120,6 +121,7 @@ def remote_server(database, monkeypatch):  # noqa: F811
     app.dependency_overrides[get_db] = real_db
     app.dependency_overrides[get_job_runner] = lambda: jobs
     app.dependency_overrides[get_project_service] = project_service
+    app.dependency_overrides[get_repository_service] = repository_service
     service, service_thread = serve(app, port)
     yield httpx.Client(base_url=f"http://127.0.0.1:{port}", headers={"X-User-Id": OWNER}, timeout=30), sessions, \
         report_sizes

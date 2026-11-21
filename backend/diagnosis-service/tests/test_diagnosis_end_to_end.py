@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.api import dependencies
-from app.api.dependencies import get_db, get_job_runner, get_project_service
+from app.api.dependencies import get_db, get_job_runner, get_project_service, get_repository_service
 from app.api.repository_file_gatherer import FileContents, FileListing, ListedFile
 from app.config import Settings
 from app.jobs import InProcessJobRunner
@@ -127,8 +127,9 @@ def client_for(sessions, model: ScriptedModel, monkeypatch) -> TestClient:
     project_service = MagicMock()
     project_service.get_project = AsyncMock(return_value={"id": PROJECT})
     project_service.get_project_context = AsyncMock(return_value=PROJECT_CONTEXT)
-    project_service.list_files = AsyncMock(return_value=FileListing([ListedFile(CODE_PATH, len(CODE))]))
-    project_service.read_files = AsyncMock(return_value=FileContents({CODE_PATH: CODE}, {}))
+    repository_service = MagicMock()
+    repository_service.list_files = AsyncMock(return_value=FileListing([ListedFile(CODE_PATH, len(CODE))]))
+    repository_service.read_files = AsyncMock(return_value=FileContents({CODE_PATH: CODE}, {}))
     # Removing the stored code after a run uses the shared session factory, not the request's session.
     monkeypatch.setattr(dependencies, "_session_factory", sessions)
 
@@ -142,6 +143,7 @@ def client_for(sessions, model: ScriptedModel, monkeypatch) -> TestClient:
     app.dependency_overrides[get_db] = real_db
     app.dependency_overrides[get_job_runner] = lambda: runner
     app.dependency_overrides[get_project_service] = lambda: project_service
+    app.dependency_overrides[get_repository_service] = lambda: repository_service
     # Background jobs run inside each request, so every call below sees the job already settled.
     return TestClient(app, headers={"X-User-Id": OWNER})
 

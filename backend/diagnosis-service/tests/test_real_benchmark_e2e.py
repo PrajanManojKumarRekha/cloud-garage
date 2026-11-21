@@ -26,7 +26,7 @@ import uvicorn
 from sqlalchemy import text
 
 from app.api import dependencies
-from app.api.dependencies import get_db, get_job_runner, get_project_service
+from app.api.dependencies import get_db, get_job_runner, get_project_service, get_repository_service
 from app.api.repository_file_gatherer import FileContents, FileListing, ListedFile
 from app.config import Settings
 from app.jobs import InProcessJobRunner
@@ -99,7 +99,7 @@ def sample_files() -> dict[str, str]:
 
 
 class Source:
-    """Plays Project Service's archive endpoint with the sample folder, as GitHub would serve it."""
+    """Plays the Repository Integration Service's archive endpoint with the sample folder, as GitHub would serve it."""
 
     async def fetch_archive(self, project_id, repository_id, owner_id, ref):
         buffer = io.BytesIO()
@@ -113,10 +113,15 @@ class Source:
 
 
 def project_service():
-    files = sample_files()
     fake = MagicMock()
     fake.get_project = AsyncMock(return_value={"id": PROJECT})
     fake.get_project_context = AsyncMock(return_value=CONTEXT)
+    return fake
+
+
+def repository_service():
+    files = sample_files()
+    fake = MagicMock()
     fake.list_files = AsyncMock(return_value=FileListing([ListedFile(p, len(c)) for p, c in files.items()]))
     fake.read_files = AsyncMock(side_effect=lambda project_id, repository_id, owner_id, paths: FileContents(
         {p: files[p] for p in paths}, {}))
@@ -155,6 +160,7 @@ def server(database, monkeypatch):  # noqa: F811
     app.dependency_overrides[get_db] = real_db
     app.dependency_overrides[get_job_runner] = lambda: jobs
     app.dependency_overrides[get_project_service] = project_service
+    app.dependency_overrides[get_repository_service] = repository_service
     uv = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, log_level="warning", lifespan="off"))
     thread = threading.Thread(target=uv.run, daemon=True)
     thread.start()

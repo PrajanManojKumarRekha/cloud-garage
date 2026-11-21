@@ -67,6 +67,12 @@ resource "azurerm_container_app" "diagnosis_service" {
         value = "http://${azurerm_container_app.project_service.name}"
       }
 
+      # Linked repositories, their files and archives come from here since SCRUM-140.
+      env {
+        name  = "REPOSITORY_SERVICE_URI"
+        value = "http://${azurerm_container_app.repository_integration_service.name}"
+      }
+
       env {
         name        = "DIAGNOSIS_DATABASE_URL"
         secret_name = "diagnosis-database-url"

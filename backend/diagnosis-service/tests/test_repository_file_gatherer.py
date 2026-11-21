@@ -4,6 +4,7 @@ import pytest
 
 from app.api.repository_file_gatherer import (
     CREDENTIAL_UNAVAILABLE,
+    LISTING_FAILED,
     MAX_FILE_BYTES,
     NOT_CONFIGURED,
     NOT_FOUND,
@@ -25,8 +26,9 @@ OWNER = "11111111-1111-1111-1111-111111111111"
 class FakeSource:
     """Answers from a dict: repository id -> {path: text}. Records what was asked."""
 
-    def __init__(self, repositories, sizes=None, errors=None, skipped=None, truncated=(), delay=0.0):
+    def __init__(self, repositories, sizes=None, errors=None, skipped=None, truncated=(), delay=0.0, linked=()):
         self.repositories = repositories
+        self.linked = list(linked)  # what list_repositories answers when the context lists no repositories
         self.sizes = sizes or {}
         self.errors = errors or {}  # (operation, repository id) -> error kind, or an exception
         self.skipped = skipped or {}  # path -> reason
@@ -42,6 +44,12 @@ class FakeSource:
             raise error
         if error:
             raise FileSourceError(error)
+
+    async def list_repositories(self, project_id, owner_id):
+        assert (project_id, owner_id) == (PROJECT, OWNER)
+        self.listed.append("repositories")
+        await self._pause("repositories", None)
+        return list(self.linked)
 
     async def list_files(self, project_id, repository_id, owner_id):
         assert (project_id, owner_id) == (PROJECT, OWNER)
@@ -621,7 +629,9 @@ async def test_a_project_with_no_usable_repository_gets_one_clear_warning(ctx):
 
     assert result.files == []
     assert result.warnings == ["The project has no linked repository, so the analysis uses project details only."]
-    assert source.listed == []
+    # Only a context without a repositories key makes the gatherer ask the source for the list.
+    listed_in_context = isinstance(ctx, dict) and "repositories" in ctx
+    assert source.listed == ([] if listed_in_context else ["repositories"])
 
 
 @pytest.mark.asyncio
@@ -697,3 +707,57 @@ async def test_nothing_read_means_nothing_reported():
     result = await gather(context([repo("r1")]), source)
 
     assert result.files == [] and result.files_read == []
+
+
+# --- repositories listed by the source (Project Service's context no longer has them) ---
+
+
+@pytest.mark.asyncio
+async def test_without_repositories_in_the_context_the_source_lists_them():
+    source = FakeSource({"a": src("app.py")}, linked=[repo("a", "shop")])
+
+    result = await gather({"project": {"name": "shop"}, "components": [component("a")]}, source)
+
+    assert paths(result) == ["src/app.py"]
+    assert result.warnings == []
+    assert source.listed == ["repositories", "a"]
+
+
+@pytest.mark.asyncio
+async def test_repositories_already_in_the_context_are_used_and_the_source_is_not_asked():
+    source = FakeSource({"a": src("app.py")}, linked=[repo("other")])
+
+    result = await gather(context([repo("a")]), source)
+
+    assert paths(result) == ["src/app.py"]
+    assert source.listed == ["a"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind, warning", [
+    (NOT_CONFIGURED, "Reading repository files is not set up on this server, so the analysis uses project details only."),
+    (UNAVAILABLE, "Repository files could not be read right now because the service is unavailable, "
+                  "so the analysis uses project details only."),
+    (NOT_FOUND, LISTING_FAILED),
+    (NOT_READABLE, LISTING_FAILED),
+    (CREDENTIAL_UNAVAILABLE, LISTING_FAILED),
+])
+async def test_a_failed_repository_listing_is_one_warning_and_no_file_is_asked_for(kind, warning):
+    source = FakeSource({}, errors={("repositories", None): kind})
+
+    result = await gather({"components": []}, source)
+
+    assert result.files == [] and result.warnings == [warning]
+    assert source.listed == ["repositories"]
+
+
+@pytest.mark.asyncio
+async def test_a_repository_listing_that_outlasts_the_budget_stops_the_reading():
+    source = FakeSource({"a": src("app.py")}, linked=[repo("a")], delay=0.5)
+
+    result = await gather({"components": [component("a")]}, source, max_seconds=0.05)
+
+    assert result.files == []
+    assert result.warnings == [
+        "Stopped reading repository files after 0.05 seconds, so the analysis uses project details only."
+    ]

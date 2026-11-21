@@ -1,9 +1,10 @@
-"""Download a repository archive from Project Service, which holds the user's repository credentials.
+"""Download a repository archive from the Repository Integration Service, which holds the user's repository
+credentials.
 
 GET /internal/v1/projects/{projectId}/repositories/{repositoryId}/archive?ref=<ref> with X-User-Id and the shared
-X-Internal-Secret (the same one the repository-file reads use) answers a .tar.gz. This endpoint is Project
-Service's side of SCRUM-103's plan and does not exist yet; until it does, every download is refused and a
-diagnosis with a sandbox target fails as sandbox_failed ("the repository could not be downloaded").
+X-Internal-Secret (the same one the repository-file reads use) answers a .tar.gz. That endpoint is SCRUM-147's
+work and does not exist yet; until it does, every download is refused and a diagnosis with a sandbox target fails
+as sandbox_failed ("the repository could not be downloaded").
 
 A refusal (4xx) is final; no answer or a 5xx may pass. The download is streamed and stopped at `max_bytes`.
 The shared secret is never put in an error.
@@ -19,7 +20,7 @@ from app.sandbox.errors import SourceNotFound, SourceUnavailable
 DEFAULT_TIMEOUT_SECONDS = 60.0
 
 
-class ProjectServiceArchiveSource:
+class RepositoryServiceArchiveSource:
     def __init__(
         self,
         base_url: str,
@@ -45,9 +46,9 @@ class ProjectServiceArchiveSource:
             async with httpx.AsyncClient(timeout=self.timeout, transport=self._transport) as client:
                 async with client.stream("GET", url, headers=headers, params=params) as response:
                     if response.status_code >= 500:
-                        raise SourceUnavailable(f"Project Service answered {response.status_code}")
+                        raise SourceUnavailable(f"the Repository Integration Service answered {response.status_code}")
                     if response.status_code != 200:
-                        raise SourceNotFound(f"Project Service refused the download ({response.status_code})")
+                        raise SourceNotFound(f"the Repository Integration Service refused the download ({response.status_code})")
                     data = bytearray()
                     async for chunk in response.aiter_bytes():
                         data += chunk
@@ -55,4 +56,4 @@ class ProjectServiceArchiveSource:
                             raise SourceNotFound(f"the archive is larger than {self.max_bytes} bytes")
                     return bytes(data)
         except httpx.RequestError:
-            raise SourceUnavailable("Project Service could not be reached") from None
+            raise SourceUnavailable("the Repository Integration Service could not be reached") from None

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.identity import current_owner
 from app.api.project_service import ProjectServiceClient
+from app.api.repository_service import DEFAULT_REPOSITORY_SERVICE_URI, RepositoryServiceClient
 from app.jobs import InProcessJobRunner
 from app.sandbox.setup import build_sandbox_runner
 from app.storage.database import create_database_engine, create_session_factory
@@ -70,8 +71,20 @@ async def get_project_service() -> ProjectServiceClient:
         "PROJECT_SERVICE_URI",
         "http://project-service:8080"
     )
-    return ProjectServiceClient(
-        base_url=base_url, timeout=5.0, internal_secret=os.getenv("INTERNAL_API_SECRET")
+    return ProjectServiceClient(base_url=base_url, timeout=5.0)
+
+
+async def get_repository_service() -> RepositoryServiceClient:
+    """
+    Provide a Repository Integration Service client for the request: the source of a project's linked
+    repositories and their files.
+
+    REPOSITORY_SERVICE_URI says where it is; INTERNAL_API_SECRET is the shared secret its /internal
+    endpoints require (without it no repository is read and the diagnosis gets a warning).
+    """
+    return RepositoryServiceClient(
+        base_url=os.getenv("REPOSITORY_SERVICE_URI") or DEFAULT_REPOSITORY_SERVICE_URI,
+        internal_secret=os.getenv("INTERNAL_API_SECRET"),
     )
 
 

@@ -5,13 +5,18 @@ import com.garage.repositoryintegrationservice.integrations.config.OAuthProvider
 import com.garage.repositoryintegrationservice.integrations.config.ProviderHttpClients;
 import com.garage.repositoryintegrationservice.integrations.credentials.RepositoryCredential;
 import com.garage.repositoryintegrationservice.integrations.credentials.TokenResponses;
+import com.garage.repositoryintegrationservice.integrations.files.ProviderFiles;
+import com.garage.repositoryintegrationservice.integrations.files.RemoteFiles;
 import com.garage.repositoryintegrationservice.integrations.models.RemoteRepository;
 import com.garage.repositoryintegrationservice.shared.exceptions.InvalidRequestException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProviderCommunicationException;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -28,6 +33,9 @@ class BitbucketProvider implements RepositoryProvider {
   private static final String AUTHORIZE_URL = "https://bitbucket.org/site/oauth2/authorize";
   private static final String TOKEN_URL = "https://bitbucket.org/site/oauth2/access_token";
   private static final String API_URL = "https://api.bitbucket.org/2.0";
+  // Bitbucket answers 555 if max_depth is too large, so the listing walks a bounded depth.
+  private static final int LIST_DEPTH = 10;
+  private static final int LIST_PAGE_SIZE = 100;
 
   private final ProviderSettings settings;
   private final RestClient http;
@@ -100,6 +108,131 @@ class BitbucketProvider implements RepositoryProvider {
     } catch (RestClientException exception) {
       throw new ProviderCommunicationException("Bitbucket repository lookup failed", exception);
     }
+  }
+
+  @Override
+  public RemoteFiles.Listing listFiles(
+      RepositoryCredential credential,
+      String repositoryUrl,
+      String branch,
+      RemoteFiles.Limits limits) {
+    ProviderFiles.Coordinates repository = ProviderFiles.coordinates(repositoryUrl);
+    // The trailing empty segment gives the trailing slash Bitbucket needs for the root folder.
+    URI next =
+        UriComponentsBuilder.fromUriString(API_URL)
+            .pathSegment("repositories", repository.owner(), repository.name(), "src", branch)
+            .path("/")
+            .queryParam("max_depth", LIST_DEPTH)
+            .queryParam("pagelen", LIST_PAGE_SIZE)
+            .build()
+            .encode()
+            .toUri();
+    long deadline = ProviderFiles.deadline(limits);
+    List<RemoteFiles.Entry> files = new ArrayList<>();
+    boolean truncated = false;
+    try {
+      while (next != null) {
+        if (ProviderFiles.expired(deadline)) {
+          truncated = true;
+          break;
+        }
+        Map<String, Object> body =
+            ProviderHttpClients.jsonBody(
+                http.get()
+                    .uri(next)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + credential.accessToken())
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve());
+        if (body == null || !(body.get("values") instanceof List<?> values)) {
+          throw new ProviderCommunicationException("Bitbucket returned an empty file list", null);
+        }
+        for (Object item : values) {
+          if (item instanceof Map<?, ?> entry
+              && "commit_file".equals(entry.get("type"))
+              && entry.get("path") instanceof String path
+              && !isLinkOrSubrepository(entry.get("attributes"))) {
+            if (files.size() >= limits.maxFiles()) {
+              return new RemoteFiles.Listing(files, true);
+            }
+            long size = entry.get("size") instanceof Number number ? number.longValue() : 0L;
+            files.add(new RemoteFiles.Entry(path, size));
+          }
+        }
+        next = followableNext(body.get("next"));
+      }
+      return new RemoteFiles.Listing(files, truncated);
+    } catch (HttpClientErrorException exception) {
+      throw ProviderFiles.rejection(exception.getStatusCode());
+    } catch (RestClientException exception) {
+      throw new ProviderCommunicationException("Bitbucket file list failed", exception);
+    }
+  }
+
+  @Override
+  public RemoteFiles.Content readFile(
+      RepositoryCredential credential,
+      String repositoryUrl,
+      String branch,
+      String path,
+      RemoteFiles.Limits limits) {
+    ProviderFiles.Coordinates repository = ProviderFiles.coordinates(repositoryUrl);
+    URI uri =
+        UriComponentsBuilder.fromUriString(API_URL)
+            .pathSegment("repositories", repository.owner(), repository.name(), "src", branch)
+            .pathSegment(ProviderFiles.pathSegments(path))
+            .build()
+            .encode()
+            .toUri();
+    long deadline = ProviderFiles.deadline(limits);
+    try {
+      return http.get()
+          .uri(uri)
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + credential.accessToken())
+          .exchange(
+              (request, response) -> {
+                try {
+                  HttpStatusCode status = response.getStatusCode();
+                  if (status.value() == 404) {
+                    return RemoteFiles.Content.skipped(RemoteFiles.NOT_FOUND);
+                  }
+                  if (status.is3xxRedirection()) {
+                    // Bitbucket redirects Git LFS files to another host; they are not source text.
+                    return RemoteFiles.Content.skipped(RemoteFiles.BINARY);
+                  }
+                  if (status.is4xxClientError()) {
+                    throw ProviderFiles.rejection(status);
+                  }
+                  if (!status.is2xxSuccessful()) {
+                    throw new ProviderCommunicationException("Bitbucket file read failed", null);
+                  }
+                  return ProviderFiles.readText(
+                      response.getBody(),
+                      response.getHeaders().getContentLength(),
+                      limits,
+                      deadline);
+                } finally {
+                  // Not Spring's own close: it would drain a stalled body on this thread.
+                  ProviderFiles.closeInBackground(response);
+                }
+              },
+              false);
+    } catch (RestClientException exception) {
+      throw new ProviderCommunicationException("Bitbucket file read failed", exception);
+    }
+  }
+
+  /** Symbolic links and submodules are listed as files but their content is not source code. */
+  private static boolean isLinkOrSubrepository(Object attributes) {
+    return attributes instanceof List<?> list
+        && (list.contains("link") || list.contains("subrepository"));
+  }
+
+  /** Only follows a next-page link that stays on Bitbucket's API host. */
+  private static URI followableNext(Object next) {
+    if (next instanceof String link && link.startsWith(API_URL + "/")) {
+      return URI.create(link);
+    }
+    return null;
   }
 
   private RepositoryCredential requestToken(

@@ -6,9 +6,9 @@ import pytest
 
 from app.sandbox.docker_backend import DockerBackend
 from app.sandbox import setup
-from app.sandbox.project_source import ProjectServiceArchiveSource
 from app.sandbox.remote.backend import RemoteBackend
 from app.sandbox.remote.transport import MemoryTransport
+from app.sandbox.repository_source import RepositoryServiceArchiveSource
 from app.sandbox.runner import SandboxBenchmarkRunner
 from app.sandbox.setup import build_sandbox_runner
 
@@ -23,15 +23,14 @@ def test_real_benchmarking_is_off_unless_asked_for(env):
 
 def test_the_docker_backend_uses_the_defaults():
     runner = build_sandbox_runner(SESSIONS, {"DIAGNOSIS_SANDBOX_BACKEND": "docker",
-                                             "PROJECT_SERVICE_URI": "http://project-service:8080",
                                              "INTERNAL_API_SECRET": "configured"})
 
     assert isinstance(runner, SandboxBenchmarkRunner) and runner.sessions is SESSIONS
     assert isinstance(runner.backend, DockerBackend)
     assert (runner.backend.harness_image, runner.backend.results_network) == ("garage/sandbox-harness:dev", None)
     assert runner.results_base_url == "http://diagnosis-service:8080"
-    assert isinstance(runner.source, ProjectServiceArchiveSource)
-    assert runner.source.base_url == "http://project-service:8080"
+    assert isinstance(runner.source, RepositoryServiceArchiveSource)
+    assert runner.source.base_url == "http://repository-integration-service:8080"
     assert runner.workdir is None
     assert runner.backend.cpu_sets == "auto"
 
@@ -40,11 +39,13 @@ def test_every_setting_can_be_changed():
     runner = build_sandbox_runner(SESSIONS, {
         "DIAGNOSIS_SANDBOX_BACKEND": "Docker", "DIAGNOSIS_SANDBOX_HARNESS_IMAGE": "registry/harness:7",
         "DIAGNOSIS_SANDBOX_RESULTS_URL": "http://host.docker.internal:8000/",
-        "DIAGNOSIS_SANDBOX_RESULTS_NETWORK": "garage-local", "DIAGNOSIS_SANDBOX_WORKDIR": "/tmp/sandboxes"})
+        "DIAGNOSIS_SANDBOX_RESULTS_NETWORK": "garage-local", "DIAGNOSIS_SANDBOX_WORKDIR": "/tmp/sandboxes",
+        "REPOSITORY_SERVICE_URI": "http://repositories.internal:9000"})
 
     assert (runner.backend.harness_image, runner.backend.results_network) == ("registry/harness:7", "garage-local")
     assert runner.results_base_url == "http://host.docker.internal:8000"
     assert runner.workdir == Path("/tmp/sandboxes")
+    assert runner.source.base_url == "http://repositories.internal:9000"
 
 
 def test_core_pinning_can_be_turned_off():
@@ -86,7 +87,7 @@ def factory(monkeypatch):
     return fake
 
 
-REMOTE = {"DIAGNOSIS_SANDBOX_BACKEND": "remote", "PROJECT_SERVICE_URI": "http://project-service:8080"}
+REMOTE = {"DIAGNOSIS_SANDBOX_BACKEND": "remote", "REPOSITORY_SERVICE_URI": "http://repository-integration-service:8080"}
 
 
 def test_the_remote_backend_connects_with_the_machines_azure_identity(factory):
@@ -98,7 +99,7 @@ def test_the_remote_backend_connects_with_the_machines_azure_identity(factory):
     assert isinstance(runner, SandboxBenchmarkRunner) and isinstance(runner.backend, RemoteBackend)
     assert runner.backend.transport is factory.transport
     assert runner.results_base_url == "https://diagnosis.example"
-    assert isinstance(runner.source, ProjectServiceArchiveSource)
+    assert isinstance(runner.source, RepositoryServiceArchiveSource)
 
 
 def test_the_remote_backend_can_be_built_from_a_connection_string_for_local_use(factory):

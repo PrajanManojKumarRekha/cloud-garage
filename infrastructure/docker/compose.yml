@@ -53,6 +53,8 @@ services:
       DIAGNOSIS_OPENAI_MODEL: ${DIAGNOSIS_OPENAI_MODEL:-gpt-6.1-sol}
       DIAGNOSIS_DATABASE_URL: postgresql+psycopg://garage:garage@diagnosis-postgres:5432/garage_diagnosis
       PROJECT_SERVICE_URI: http://project-service:8080
+      # Linked repositories, their files and archives (SCRUM-140); same INTERNAL_API_SECRET as below.
+      REPOSITORY_SERVICE_URI: http://repository-integration-service:8080
       INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
     depends_on:
       diagnosis-migrate:
@@ -138,6 +140,8 @@ services:
       GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
       BITBUCKET_OAUTH_CLIENT_ID: ${BITBUCKET_OAUTH_CLIENT_ID:-}
       BITBUCKET_OAUTH_CLIENT_SECRET: ${BITBUCKET_OAUTH_CLIENT_SECRET:-}
+      # Asked whether a user owns a project before any repository is read.
+      PROJECT_SERVICE_URI: http://project-service:8080
       INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
     ports:
       - "8083:8080"

@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from unittest.mock import AsyncMock, MagicMock
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_db, get_job_runner, get_project_service
+from app.api.dependencies import get_db, get_job_runner, get_project_service, get_repository_service
 from app.config import Settings
 from app.api.project_service import ServiceUnavailableException
 from app.api.job_context import stored_warnings
@@ -118,13 +118,22 @@ def project_service():
 
 
 @pytest.fixture
-def wired(app, db, runner, project_service):
+def repository_service():
+    """The Repository Integration Service: by default the project has no linked repository."""
+    fake = MagicMock()
+    fake.list_repositories = AsyncMock(return_value=[])
+    return fake
+
+
+@pytest.fixture
+def wired(app, db, runner, project_service, repository_service):
     async def fake_get_db():
         yield db
 
     app.dependency_overrides[get_db] = fake_get_db
     app.dependency_overrides[get_job_runner] = lambda: runner
     app.dependency_overrides[get_project_service] = lambda: project_service
+    app.dependency_overrides[get_repository_service] = lambda: repository_service
 
 
 def _confirm(client, project_id, diagnosis_id, owner_id=None):
@@ -348,15 +357,23 @@ def test_too_many_components_is_422(client, wired, project_service, runner, owne
 # --- repository files, warnings and clean-up ---
 
 REPO = "33333333-3333-4333-8333-333333333333"
-CONTEXT_WITH_REPOSITORY = dict(
-    CONTEXT,
-    repositories=[{"id": REPO, "name": "shop", "provider": "github"}],
-    components=[dict(c, repositoryId=REPO, sourcePath="src") for c in CONTEXT["components"]],
-)
+LINKED = [{"id": REPO, "name": "shop", "repositoryUrl": "https://github.com/acme/shop", "provider": "github",
+           "defaultBranch": "main"}]
+# Project Service's context as it is now: components point at REPO, but repositories are not listed; the
+# Repository Integration Service lists them.
+CONTEXT_WITH_REPOSITORY = {
+    **{key: value for key, value in CONTEXT.items() if key != "repositories"},
+    "components": [dict(c, repositoryId=REPO, sourcePath="src") for c in CONTEXT["components"]],
+}
 
 
-def serve_files(project_service, files, events=None):
-    """Make the fake Project Service answer file calls from {path: text}."""
+def serve_files(repository_service, files, events=None):
+    """Make the fake Repository Integration Service link REPO and answer file calls from {path: text}."""
+    async def list_repositories(project_id, owner_id):
+        if events is not None:
+            events.append("repositories")
+        return LINKED
+
     async def list_files(project_id, repository_id, owner_id):
         if events is not None:
             events.append("list")
@@ -367,15 +384,16 @@ def serve_files(project_service, files, events=None):
             events.append("read")
         return FileContents({path: files[path] for path in paths}, {})
 
-    project_service.list_files = AsyncMock(side_effect=list_files)
-    project_service.read_files = AsyncMock(side_effect=read_files)
+    repository_service.list_repositories = AsyncMock(side_effect=list_repositories)
+    repository_service.list_files = AsyncMock(side_effect=list_files)
+    repository_service.read_files = AsyncMock(side_effect=read_files)
 
 
 def test_confirm_stores_the_repository_code_for_the_run_and_keeps_only_the_paths_in_the_answer(
-    client, wired, project_service, diagnosis, owner_id, project_id, diagnosis_id
+    client, wired, project_service, repository_service, diagnosis, owner_id, project_id, diagnosis_id
 ):
     project_service.get_project_context.return_value = CONTEXT_WITH_REPOSITORY
-    serve_files(project_service, {"src/app.py": "print('hi')", "README.md": "outside the source folder"})
+    serve_files(repository_service, {"src/app.py": "print('hi')", "README.md": "outside the source folder"})
 
     response = _confirm(client, project_id, diagnosis_id, owner_id)
 
@@ -387,14 +405,16 @@ def test_confirm_stores_the_repository_code_for_the_run_and_keeps_only_the_paths
     assert stored["project"] == CONTEXT_WITH_REPOSITORY
     assert response.json()["warnings"] == []
     assert "print('hi')" not in response.text and "filesRead" not in response.text
-    project_service.list_files.assert_awaited_once_with(project_id, REPO, owner_id)
+    repository_service.list_repositories.assert_awaited_once_with(project_id, owner_id)
+    repository_service.list_files.assert_awaited_once_with(project_id, REPO, owner_id)
 
 
 def test_a_repository_that_needs_reconnecting_is_a_warning_and_the_diagnosis_still_goes_ahead(
-    client, wired, runner, project_service, diagnosis, owner_id, project_id, diagnosis_id
+    client, wired, runner, project_service, repository_service, diagnosis, owner_id, project_id, diagnosis_id
 ):
     project_service.get_project_context.return_value = CONTEXT_WITH_REPOSITORY
-    project_service.list_files = AsyncMock(side_effect=FileSourceError(CREDENTIAL_UNAVAILABLE))
+    repository_service.list_repositories.return_value = LINKED
+    repository_service.list_files = AsyncMock(side_effect=FileSourceError(CREDENTIAL_UNAVAILABLE))
 
     response = _confirm(client, project_id, diagnosis_id, owner_id)
 
@@ -406,10 +426,11 @@ def test_a_repository_that_needs_reconnecting_is_a_warning_and_the_diagnosis_sti
 
 
 def test_an_unexpected_failure_while_reading_files_never_blocks_the_confirm(
-    client, wired, runner, project_service, diagnosis, owner_id, project_id, diagnosis_id
+    client, wired, runner, project_service, repository_service, diagnosis, owner_id, project_id, diagnosis_id
 ):
     project_service.get_project_context.return_value = CONTEXT_WITH_REPOSITORY
-    project_service.list_files = AsyncMock(side_effect=RuntimeError("boom"))
+    repository_service.list_repositories.return_value = LINKED
+    repository_service.list_files = AsyncMock(side_effect=RuntimeError("boom"))
 
     response = _confirm(client, project_id, diagnosis_id, owner_id)
 
@@ -421,17 +442,17 @@ def test_an_unexpected_failure_while_reading_files_never_blocks_the_confirm(
 
 
 def test_files_are_read_before_the_diagnosis_is_locked(
-    client, wired, runner, project_service, owner_id, project_id, diagnosis_id
+    client, wired, runner, project_service, repository_service, owner_id, project_id, diagnosis_id
 ):
     events = []
     project_service.get_project_context.side_effect = lambda *a: (events.append("context"), CONTEXT_WITH_REPOSITORY)[1]
-    serve_files(project_service, {"src/app.py": "x = 1"}, events)
+    serve_files(repository_service, {"src/app.py": "x = 1"}, events)
     original = runner.confirm_spec.side_effect
     runner.confirm_spec.side_effect = lambda session, diagnosis_id: (events.append("lock"), original(session, diagnosis_id))[1]
 
     _confirm(client, project_id, diagnosis_id, owner_id)
 
-    assert events == ["context", "list", "read", "lock"]
+    assert events == ["context", "repositories", "list", "read", "lock"]
 
 
 def test_the_stored_code_is_removed_right_after_the_run(

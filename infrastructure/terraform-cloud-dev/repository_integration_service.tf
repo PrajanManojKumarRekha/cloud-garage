@@ -23,6 +23,14 @@ resource "azurerm_container_app" "repository_integration_service" {
     name                = "db-password"
   }
 
+  # The shared secret for /internal calls, both ways: the Diagnosis Service sends it here, and this
+  # service sends it to Project Service's ownership check.
+  secret {
+    identity            = data.azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = local.internal_api_secret_id
+    name                = "internal-api-secret"
+  }
+
   template {
     min_replicas = 0
     max_replicas = 1
@@ -61,6 +69,16 @@ resource "azurerm_container_app" "repository_integration_service" {
       env {
         name  = "REPO_CREDENTIALS_VAULT_URI"
         value = data.azurerm_key_vault.repo_credentials.vault_uri
+      }
+
+      env {
+        name  = "PROJECT_SERVICE_URI"
+        value = "http://${azurerm_container_app.project_service.name}"
+      }
+
+      env {
+        name        = "INTERNAL_API_SECRET"
+        secret_name = "internal-api-secret"
       }
 
       # Tells DefaultAzureCredential which user-assigned identity to sign in as.
@@ -115,6 +133,7 @@ resource "azurerm_container_app" "repository_integration_service" {
   depends_on = [
     azapi_update_resource.cloud_dev_environment_mode,
     time_sleep.db_password_rbac,
+    time_sleep.diagnosis_secrets_rbac,
     azurerm_role_assignment.apps_repo_credentials_officer,
   ]
 }

@@ -1,8 +1,8 @@
 """The whole repository-files flow, on real storage and the real app: create, draft, confirm with code, run,
 complete, and the clean-up of the stored code, including an interrupted run and a restart.
 
-Only the HTTP calls to Project Service are faked (and the fake checks the shared secret the way the Java
-service does); the model is scripted. PostgreSQL only (storage marker, see test_storage.py).
+Only the HTTP calls to Project Service and the Repository Integration Service are faked (and the fake checks
+the shared secret the way the Java service does); the model is scripted. PostgreSQL only (storage marker, see test_storage.py).
 """
 
 import logging
@@ -25,7 +25,8 @@ from test_storage import database  # noqa: F401  (module-scoped PostgreSQL fixtu
 
 pytestmark = pytest.mark.storage
 
-BASE = "http://project-service:8080"
+PROJECT_BASE = "http://project-service:8080"
+REPOSITORY_BASE = "http://repository-integration-service:8080"
 SECRET = "flow-test-shared-secret"
 OWNER = str(uuid4())
 PROJECT = str(uuid4())
@@ -40,7 +41,6 @@ MARKERS = ["CODE-MARKER", "def checkout(items)", "hunter22x", "abc123abc123", "T
 
 CONTEXT = {
     "project": {"name": "Shop", "description": "Online store", "architectureType": "microservices"},
-    "repositories": [{"id": REPO, "name": "shop", "provider": "github", "defaultBranch": "main"}],
     "components": [
         {"id": DB, "name": "orders-db", "componentType": "DATABASE", "repositoryId": REPO, "sourcePath": "src"},
         {"id": API, "name": "checkout-api", "componentType": "SERVICE", "repositoryId": REPO, "sourcePath": "src"},
@@ -65,35 +65,44 @@ class RecordingLlm(LlmClient):
         return next(p for p in self.prompts if "<components>" in p)
 
 
-class FakeProjectService:
-    """Answers like Project Service over HTTP, including its shared-secret check on /internal."""
+LINKED = [{"id": REPO, "name": "shop", "repositoryUrl": "https://github.com/acme/shop", "provider": "github",
+           "defaultBranch": "main"}]
+
+
+class FakeServices:
+    """Answers like Project Service (project and context, which no longer lists repositories) and the
+    Repository Integration Service (linked repositories and files, behind the shared-secret check on /internal)."""
 
     def __init__(self, internal_status=200):
         self.internal_status = internal_status
-        self.requests = []  # (path, headers, params)
+        self.requests = []  # (url, headers, params)
 
     @staticmethod
     def _reply(status, body, url):
         return httpx.Response(status, json=body, request=httpx.Request("GET", url))
 
     async def get(self, url, headers=None, params=None):
-        path, headers = url.removeprefix(BASE), headers or {}
-        self.requests.append((path, headers, params))
-        project = f"/api/v1/projects/{PROJECT}"
-        internal = f"/internal/v1/projects/{PROJECT}/repositories/{REPO}/files"
-        if path == project:
+        headers = headers or {}
+        self.requests.append((url, headers, params))
+        project = f"{PROJECT_BASE}/api/v1/projects/{PROJECT}"
+        if url == project:
             return self._reply(200, {"id": PROJECT}, url)
-        if path == f"{project}/context":
+        if url == f"{project}/context":
             return self._reply(200, CONTEXT, url)
-        if path.startswith("/internal/"):
+        if url.startswith(f"{REPOSITORY_BASE}/internal/"):
             if headers.get("X-Internal-Secret") != SECRET:
                 return self._reply(401, {"title": "Internal access refused"}, url)
+            repositories = f"{REPOSITORY_BASE}/internal/v1/projects/{PROJECT}/repositories"
+            files = f"{repositories}/{REPO}/files"
+            if url == repositories:
+                return self._reply(200, {"repositories": LINKED}, url)
+            # Like a stored credential that stopped working: listing repositories still works, files do not.
             if self.internal_status != 200:
                 return self._reply(self.internal_status, {"title": "refused"}, url)
-            if path == internal:
+            if url == files:
                 return self._reply(200, {"ref": "main", "truncated": False,
                                          "files": [{"path": p, "size": len(t)} for p, t in FILES.items()]}, url)
-            if path == f"{internal}/content":
+            if url == f"{files}/content":
                 wanted = [value for _, value in params]
                 return self._reply(200, {"files": [{"path": p, "content": FILES[p]} for p in wanted if p in FILES],
                                          "skipped": [{"path": p, "reason": "not_found"} for p in wanted if p not in FILES]}, url)
@@ -101,7 +110,11 @@ class FakeProjectService:
 
     @property
     def internal_requests(self):
-        return [r for r in self.requests if r[0].startswith("/internal/")]
+        return [r for r in self.requests if r[0].startswith(f"{REPOSITORY_BASE}/internal/")]
+
+    @property
+    def project_service_requests(self):
+        return [r for r in self.requests if r[0].startswith(PROJECT_BASE)]
 
     @property
     def paths_read(self):
@@ -113,10 +126,11 @@ def stack(database, monkeypatch):  # noqa: F811
     engine, _ = database
     # conftest clears DIAGNOSIS_* variables, so take the URL from the engine the fixture already built.
     monkeypatch.setenv("DIAGNOSIS_DATABASE_URL", engine.url.render_as_string(hide_password=False))
-    monkeypatch.setenv("PROJECT_SERVICE_URI", BASE)
+    monkeypatch.setenv("PROJECT_SERVICE_URI", PROJECT_BASE)
+    monkeypatch.setenv("REPOSITORY_SERVICE_URI", REPOSITORY_BASE)
     monkeypatch.setenv("INTERNAL_API_SECRET", SECRET)
     monkeypatch.setattr(dependencies, "_session_factory", None)
-    fake = FakeProjectService()
+    fake = FakeServices()
     monkeypatch.setattr(httpx.AsyncClient, "get", lambda self, url, headers=None, params=None: fake.get(url, headers, params))
     factory = create_session_factory(engine)
     yield fake, engine, factory
@@ -204,6 +218,9 @@ def test_a_diagnosis_reads_the_code_it_needs_runs_and_leaves_no_raw_code_behind(
 
     # 2. Only the needed files were asked for, with the identity and the shared secret.
     assert sorted(fake.paths_read) == ["src/checkout.py", "src/settings.py"]  # not README.md, not src/.env
+    # Repositories and files come only from the Repository Integration Service, never from Project Service.
+    assert all("/internal/" not in url for url, _, _ in fake.project_service_requests)
+    assert fake.internal_requests[0][0] == f"{REPOSITORY_BASE}/internal/v1/projects/{PROJECT}/repositories"
     assert fake.internal_requests and all(
         h.get("X-Internal-Secret") == SECRET and h.get("X-User-Id") == OWNER for _, h, _ in fake.internal_requests
     )

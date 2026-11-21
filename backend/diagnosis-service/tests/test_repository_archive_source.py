@@ -1,4 +1,4 @@
-"""Downloading a repository archive from Project Service's internal endpoint."""
+"""Downloading a repository archive from the Repository Integration Service's internal endpoint."""
 
 from uuid import UUID
 
@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app.sandbox.errors import SourceNotFound, SourceUnavailable
-from app.sandbox.project_source import ProjectServiceArchiveSource
+from app.sandbox.repository_source import RepositoryServiceArchiveSource
 
 PROJECT = UUID("11111111-1111-4111-8111-111111111111")
 OWNER = UUID("22222222-2222-4222-8222-222222222222")
@@ -14,9 +14,9 @@ REPO = "33333333-3333-4333-8333-333333333333"
 SHARED = "shared-internal-value"
 
 
-def source(handler, secret=SHARED, limit=1000) -> ProjectServiceArchiveSource:
-    return ProjectServiceArchiveSource("http://project-service:8080/", secret, max_bytes=limit,
-                                       transport=httpx.MockTransport(handler))
+def source(handler, secret=SHARED, limit=1000) -> RepositoryServiceArchiveSource:
+    return RepositoryServiceArchiveSource("http://repository-integration-service:8080/", secret, max_bytes=limit,
+                                          transport=httpx.MockTransport(handler))
 
 
 @pytest.mark.asyncio
@@ -31,8 +31,8 @@ async def test_the_archive_is_downloaded_for_the_user_at_the_ref():
 
     assert data == b"\x1f\x8barchive"
     request = seen[0]
-    assert str(request.url) == (f"http://project-service:8080/internal/v1/projects/{PROJECT}/repositories/{REPO}"
-                                "/archive?ref=main")
+    assert str(request.url) == (f"http://repository-integration-service:8080/internal/v1/projects/{PROJECT}"
+                                f"/repositories/{REPO}/archive?ref=main")
     assert (request.headers["X-User-Id"], request.headers["X-Internal-Secret"]) == (str(OWNER), SHARED)
 
 
@@ -64,7 +64,7 @@ async def test_a_server_error_may_pass(status):
 
 
 @pytest.mark.asyncio
-async def test_an_unreachable_project_service_may_pass():
+async def test_an_unreachable_repository_service_may_pass():
     def handler(request):
         raise httpx.ConnectError("refused")
 
