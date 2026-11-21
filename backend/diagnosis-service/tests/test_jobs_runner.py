@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.jobs import runner as runner_module
 from app.jobs.benchmark import SimulatedBenchmarkRunner
+from app.jobs.messages import JobMessage
 from app.jobs.runner import InProcessJobRunner, JobRefused
 from app.llm.client import LlmClient
 from app.llm.fallback import LlmServiceUnavailable
@@ -354,6 +355,48 @@ async def test_a_finished_job_is_left_alone(factory):
     state = await runner.run_job(job_id)
 
     assert (state.status, state.attempt_count) == ("COMPLETED", 1)
+
+
+@pytest.mark.asyncio
+async def test_repeated_delivery_of_a_completed_job_does_not_repeat_work(factory):
+    diagnosis_id = new_diagnosis(factory)
+    runner, _ = runner_for(factory, SPEC_REPLY)
+    message = enqueue(factory, runner, diagnosis_id)
+
+    await runner.validate_message(message)
+    await runner.run_until_settled(message.job_id)
+    await runner.validate_message(message)
+    state = await runner.run_until_settled(message.job_id)
+
+    assert (state.status, state.attempt_count) == ("COMPLETED", 1)
+
+
+def test_pending_messages_recover_persisted_queue_entries(factory):
+    diagnosis_id = new_diagnosis(factory)
+    runner, _ = runner_for(factory, SPEC_REPLY)
+    original = enqueue(factory, runner, diagnosis_id)
+
+    assert runner.pending_messages() == [original]
+
+
+@pytest.mark.asyncio
+async def test_queue_message_cannot_run_a_different_diagnosis(factory):
+    diagnosis_id = new_diagnosis(factory)
+    runner, _ = runner_for(factory, SPEC_REPLY)
+    message = enqueue(factory, runner, diagnosis_id)
+
+    with pytest.raises(JobRefused, match="does not match"):
+        await runner.validate_message(JobMessage(message.job_id, uuid4(), message.kind))
+
+
+@pytest.mark.asyncio
+async def test_queue_message_kind_must_match_an_active_job(factory):
+    diagnosis_id = new_diagnosis(factory)
+    runner, _ = runner_for(factory, SPEC_REPLY)
+    message = enqueue(factory, runner, diagnosis_id)
+
+    with pytest.raises(JobRefused, match="kind does not match"):
+        await runner.validate_message(JobMessage(message.job_id, diagnosis_id, "runExperiment"))
 
 
 def stuck_retrying_job(factory, **diagnosis_values):

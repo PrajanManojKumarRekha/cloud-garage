@@ -1,7 +1,9 @@
 """Isolate unit tests from developer credentials and external providers."""
 
+import ipaddress
 import os
 import socket
+import threading
 
 import pytest
 
@@ -35,8 +37,41 @@ def isolated_service(monkeypatch):
     def block_network(*args, **kwargs):
         raise AssertionError("Unit tests must not open network connections")
 
-    monkeypatch.setattr(socket.socket, "connect", block_network)
-    monkeypatch.setattr(socket.socket, "connect_ex", block_network)
+    original_connect = socket.socket.connect
+    original_connect_ex = socket.socket.connect_ex
+    original_socketpair = socket.socketpair
+    socketpair_state = threading.local()
+
+    def is_socketpair_loopback(address):
+        if not getattr(socketpair_state, "active", False):
+            return False
+        host = address[0] if isinstance(address, tuple) and address else None
+        try:
+            return ipaddress.ip_address(host).is_loopback
+        except (TypeError, ValueError):
+            return False
+
+    def isolated_connect(sock, address):
+        if is_socketpair_loopback(address):
+            return original_connect(sock, address)
+        return block_network()
+
+    def isolated_connect_ex(sock, address):
+        if is_socketpair_loopback(address):
+            return original_connect_ex(sock, address)
+        return block_network()
+
+    def isolated_socketpair(*args, **kwargs):
+        was_active = getattr(socketpair_state, "active", False)
+        socketpair_state.active = True
+        try:
+            return original_socketpair(*args, **kwargs)
+        finally:
+            socketpair_state.active = was_active
+
+    monkeypatch.setattr(socket.socket, "connect", isolated_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", isolated_connect_ex)
+    monkeypatch.setattr(socket, "socketpair", isolated_socketpair)
 
     from app.llm import factory
 
