@@ -24,6 +24,7 @@ from app.storage.models import (
     DiagnosisResultRecord, LockedSpecRecord, RecommendationRecord, VariantCodeChangeRecord,
     VariantRecommendationRecord, VariantRecord,
 )
+from app.spec.contracts import load_validator
 from app.storage.recommendations import get_recommendations
 from test_storage import database  # noqa: F401  (module-scoped PostgreSQL fixture)
 
@@ -164,6 +165,7 @@ def test_a_diagnosis_runs_from_goal_to_a_not_measured_result_backed_by_evidence(
     assert (drafted["status"], drafted["draft_spec_payload"], drafted["job"]["status"]) == (
         "SPEC_DRAFT", SPEC, "COMPLETED")
     assert client.get(f"{BASE}/{diagnosis_id}/result").status_code == 409
+    assert client.get(f"{BASE}/{diagnosis_id}/evidence").status_code == 409
 
     confirmed = client.post(f"{BASE}/{diagnosis_id}/confirm-spec")
     assert (confirmed.status_code, confirmed.json()["status"]) == (200, "SPEC_LOCKED")
@@ -189,6 +191,23 @@ def test_a_diagnosis_runs_from_goal_to_a_not_measured_result_backed_by_evidence(
         stored = session.get(Diagnosis, UUID(diagnosis_id)).analysis_context
     assert (saved[0]["evidence"], saved[1]["evidence"]) == ([FINDING], [CODE_FINDING])
     assert stored["files"] == []  # the raw code is removed once the run is over
+
+    # The evidence endpoint still explains the cited findings after the code is gone, and agrees with the result.
+    evidence = client.get(f"{BASE}/{diagnosis_id}/evidence")
+    assert evidence.status_code == 200
+    body = evidence.json()
+    load_validator("diagnosis-evidence.schema.json").validate(body)
+    assert {f["key"]: f["kind"] for f in body["findings"]} == {FINDING: "unindexedForeignKey",
+                                                               CODE_FINDING: "queryInLoop"}
+    assert all(f["detail"] for f in body["findings"])
+    assert body["recorded"] == {"findings": True, "codeChanges": False}
+    assert body["measuredWith"]["source"] == "none"
+    assert [(r["rank"], r["citedFindings"]) for r in body["recommendations"][:3]] == [
+        (1, [FINDING]), (2, [CODE_FINDING]), (3, [])]
+    assert [r["evidenceStatus"]["level"] for r in body["recommendations"]] == ["limited", "limited", "none", "none", "none"]
+    assert {v["id"]: (v["disposition"], v["runs"]) for v in body["variants"]} == {
+        v["variantId"]: (v["disposition"], []) for v in result.json()["variants"]}
+    assert client.get(f"/api/v1/projects/{uuid4()}/diagnoses/{diagnosis_id}/evidence").status_code == 404
 
     history = client.get(BASE).json()["content"]
     assert [(row["id"], row["status"], row["finding_count"], row["top_bottleneck_type"]) for row in history] == [
