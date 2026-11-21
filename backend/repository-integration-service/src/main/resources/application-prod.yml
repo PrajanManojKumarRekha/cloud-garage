@@ -4,10 +4,6 @@ logging:
     com.garage.repositoryintegrationservice: INFO
 
 garage:
-  project-service:
-    uri: ${PROJECT_SERVICE_URI}
-  internal:
-    secret: ${INTERNAL_API_SECRET}
   credentials:
     store: key-vault
     key-vault:

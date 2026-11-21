@@ -46,7 +46,7 @@ public class ProjectServiceClient implements ProjectAccessChecker, ProjectMetada
       return response != null && response.canAccess();
     } catch (RestClientException exception) {
       throw new ProjectServiceUnavailableException(
-          "Project Service could not answer the access check", exception);
+          "Project Service could not verify project access", exception);
     }
   }
 
@@ -64,7 +64,7 @@ public class ProjectServiceClient implements ProjectAccessChecker, ProjectMetada
           .toBodilessEntity();
     } catch (RestClientException exception) {
       throw new ProjectServiceUnavailableException(
-          "Project Service could not store repository metadata", exception);
+          "Project Service could not save the linked repository", exception);
     }
   }
 }
