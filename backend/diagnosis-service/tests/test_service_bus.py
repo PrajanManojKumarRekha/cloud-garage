@@ -6,6 +6,8 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
+
 from app.config import Settings
 from app.jobs.messages import JobMessage
 from app.jobs.service_bus import (
@@ -13,7 +15,6 @@ from app.jobs.service_bus import (
     ServiceBusJobWorker,
     create_service_bus_client,
 )
-from pydantic import ValidationError
 
 
 def _settings(**overrides):
@@ -65,6 +66,7 @@ def test_service_bus_queue_and_concurrency_load_from_environment(monkeypatch):
     monkeypatch.delenv("DIAGNOSIS_SERVICE_BUS_NAMESPACE", raising=False)
     monkeypatch.setenv("DIAGNOSIS_SERVICE_BUS_QUEUE_NAME", "custom-diagnosis-jobs")
     monkeypatch.setenv("DIAGNOSIS_SERVICE_BUS_CONCURRENCY", "3")
+    monkeypatch.setenv("DIAGNOSIS_SERVICE_BUS_LOCK_RENEWAL_SECONDS", "1800")
 
     settings = Settings(
         _env_file=None,
@@ -76,6 +78,7 @@ def test_service_bus_queue_and_concurrency_load_from_environment(monkeypatch):
 
     assert settings.service_bus_queue_name == "custom-diagnosis-jobs"
     assert settings.service_bus_concurrency == 3
+    assert settings.service_bus_lock_renewal_seconds == 1800
 
 
 def test_service_bus_client_uses_configured_authentication(monkeypatch):

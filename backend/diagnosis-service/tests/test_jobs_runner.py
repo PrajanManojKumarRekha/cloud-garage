@@ -187,6 +187,20 @@ async def test_the_draft_job_stores_the_draft_and_waits_for_confirmation(factory
 
 
 @pytest.mark.asyncio
+async def test_duplicate_delivery_of_a_completed_job_does_not_start_another_attempt(factory):
+    diagnosis_id = new_diagnosis(factory)
+    runner, _ = runner_for(factory, SPEC_REPLY)
+    message = enqueue(factory, runner, diagnosis_id)
+
+    first = await runner.run_until_settled(message.job_id)
+    duplicate = await runner.run_until_settled(message.job_id)
+
+    _, jobs = load(factory, diagnosis_id)
+    assert first.status == duplicate.status == "COMPLETED"
+    assert jobs[0].attempt_count == 1
+
+
+@pytest.mark.asyncio
 async def test_confirm_locks_the_draft_and_queues_the_experiment(factory):
     diagnosis_id = new_diagnosis(factory)
     runner, _ = runner_for(factory, SPEC_REPLY)

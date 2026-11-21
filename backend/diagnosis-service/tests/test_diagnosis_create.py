@@ -1,12 +1,18 @@
 """Tests for POST /projects/{projectId}/diagnoses (create a diagnosis and queue its draft job)."""
 
-import pytest
-from uuid import UUID, uuid4
 from unittest.mock import AsyncMock, MagicMock
+from uuid import UUID, uuid4
+
+import pytest
 from fastapi.testclient import TestClient
 
+from app.api.dependencies import (
+    get_db,
+    get_job_dispatcher,
+    get_job_runner,
+    get_project_service,
+)
 from app.api.project_service import ServiceUnavailableException
-from app.api.dependencies import get_project_service, get_db, get_job_dispatcher, get_job_runner
 from app.config import Settings
 from app.jobs import JobMessage, JobRefused
 from app.jobs.service_bus import JobPublicationError
@@ -113,7 +119,9 @@ def test_create_queues_a_job_then_starts_it_after_commit(client, wired, db, runn
     runner.run_until_settled.assert_awaited_once()
 
 
-def test_create_publishes_to_service_bus_when_configured(client, wired, app, runner, owner_id, project_id):
+def test_create_publishes_to_service_bus_when_configured(
+    client, wired, app, runner, owner_id, project_id
+):
     dispatcher = MagicMock()
     dispatcher.publish = AsyncMock()
     app.dependency_overrides[get_job_dispatcher] = lambda: dispatcher
@@ -122,11 +130,16 @@ def test_create_publishes_to_service_bus_when_configured(client, wired, app, run
 
     assert response.status_code == 201
     dispatcher.publish.assert_awaited_once()
-    assert dispatcher.publish.await_args.args[0].diagnosis_id == UUID(response.json()["id"])
+    assert (
+        dispatcher.publish.await_args.args[0].diagnosis_id
+        == UUID(response.json()["id"])
+    )
     runner.run_until_settled.assert_not_awaited()
 
 
-def test_create_reports_pending_delivery_when_publication_fails(client, wired, app, runner, owner_id, project_id):
+def test_create_reports_pending_delivery_when_publication_fails(
+    client, wired, app, runner, owner_id, project_id
+):
     dispatcher = MagicMock()
     dispatcher.publish = AsyncMock(side_effect=JobPublicationError("unavailable"))
     app.dependency_overrides[get_job_dispatcher] = lambda: dispatcher
@@ -135,7 +148,10 @@ def test_create_reports_pending_delivery_when_publication_fails(client, wired, a
 
     assert response.status_code == 201
     assert response.json()["job"]["status"] == "QUEUED"
-    assert any("worker-queue delivery is pending" in warning for warning in response.json()["warnings"])
+    assert any(
+        "worker-queue delivery is pending" in warning
+        for warning in response.json()["warnings"]
+    )
     runner.run_until_settled.assert_not_awaited()
 
 

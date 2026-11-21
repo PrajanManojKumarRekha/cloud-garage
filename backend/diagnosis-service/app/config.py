@@ -31,10 +31,14 @@ class Settings(BaseSettings):
 
     @field_validator("service_bus_connection_string")
     @classmethod
-    def validate_service_bus_connection_string(cls, value: SecretStr | None) -> SecretStr | None:
+    def validate_service_bus_connection_string(
+        cls, value: SecretStr | None
+    ) -> SecretStr | None:
         if value is not None and not value.get_secret_value().strip():
             raise ValueError("Service Bus connection strings must not be empty.")
-        return SecretStr(value.get_secret_value().strip()) if value is not None else None
+        return (
+            SecretStr(value.get_secret_value().strip()) if value is not None else None
+        )
 
     @field_validator("service_bus_namespace")
     @classmethod
@@ -54,9 +58,13 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_service_bus_authentication(self) -> "Settings":
         if self.service_bus_connection_string and self.service_bus_namespace:
-            raise ValueError("Configure either a Service Bus connection string or namespace, not both.")
+            raise ValueError(
+                "Configure either a Service Bus connection string or namespace, not both."
+            )
         if self.service_bus_connection_string and self.environment != "dev-local":
-            raise ValueError("Service Bus connection strings are only allowed in dev-local.")
+            raise ValueError(
+                "Service Bus connection strings are only allowed in dev-local."
+            )
         return self
 
     @property

@@ -213,9 +213,12 @@ class InProcessJobRunner:
     def pending_messages(self) -> list[JobMessage]:
         """Return persisted queued/retrying jobs for Service Bus dispatch recovery."""
         with self.sessions() as session:
-            jobs = session.scalars(select(DiagnosisJob).where(DiagnosisJob.status.in_(STARTABLE))
-                                   .order_by(DiagnosisJob.queued_at)).all()
-            messages = []
+            jobs = session.scalars(
+                select(DiagnosisJob)
+                .where(DiagnosisJob.status.in_(STARTABLE))
+                .order_by(DiagnosisJob.queued_at)
+            ).all()
+            messages: list[JobMessage] = []
             for job in jobs:
                 diagnosis = session.get(Diagnosis, job.diagnosis_id)
                 kind = _kind_to_resume(diagnosis) if diagnosis is not None else None

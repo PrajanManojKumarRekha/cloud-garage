@@ -8,22 +8,23 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
-from app.config import Settings
-from app.health import router as health_router
-from app.llm.factory import create_llm_client
 from app.api import problems
-from app.scoring.api import router as scoring_router
 from app.api.dependencies import build_job_runner, get_session_factory
+from app.api.internal import router as internal_router
 from app.api.raw_code import keep_sweeping, run_and_clean
 from app.api.routes import router as diagnoses_router
-from app.api.internal import router as internal_router
+from app.config import Settings
+from app.health import router as health_router
 from app.jobs.service_bus import (
     ServiceBusJobDispatcher,
     ServiceBusJobWorker,
     create_service_bus_client,
 )
+from app.llm.factory import create_llm_client
+from app.scoring.api import router as scoring_router
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,9 @@ async def _execute_service_bus_message(application: FastAPI, message):
     runner = build_job_runner(application)
     await runner.validate_message(message)
     if message.kind == "runExperiment":
-        return await run_and_clean(runner, message.job_id, message.diagnosis_id, get_session_factory())
+        return await run_and_clean(
+            runner, message.job_id, message.diagnosis_id, get_session_factory()
+        )
     return await runner.run_until_settled(message.job_id)
 
 
@@ -64,8 +67,11 @@ async def _recover_service_bus_jobs(dispatcher: ServiceBusJobDispatcher) -> None
     while True:
         try:
             await dispatcher.recover_pending()
-        except Exception as error:
-            logger.warning("Diagnosis Service Bus pending-job recovery failed (%s)", type(error).__name__)
+        except SQLAlchemyError as error:
+            logger.warning(
+                "Diagnosis Service Bus pending-job recovery failed (%s)",
+                type(error).__name__,
+            )
         await asyncio.sleep(dispatcher.recovery_interval_seconds)
 
 
@@ -88,7 +94,9 @@ async def _lifespan(application: FastAPI):
 
     if settings.service_bus_enabled:
         if not database_configured:
-            raise RuntimeError("Service Bus diagnosis processing requires DIAGNOSIS_DATABASE_URL.")
+            raise RuntimeError(
+                "Service Bus diagnosis processing requires DIAGNOSIS_DATABASE_URL."
+            )
 
         client, credential = create_service_bus_client(settings)
         try:
