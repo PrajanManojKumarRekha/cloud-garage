@@ -317,15 +317,19 @@ Confirm the Container App revision's startup, liveness, and readiness probes are
 Azure portal. In the logs, verify Flyway created the `repository_integration` schema and applied
 its migrations successfully.
 
-**Deferred acceptance criteria:** The OAuth secret wiring for GitHub and Bitbucket
+**Verified locally (SCRUM-141, 2026-11-21):** with the full Compose stack, GitHub and Bitbucket
+connected through the API Gateway, a repository was linked for each, a component with a source
+path was added, and a diagnosis read that component's files with no "Some repository code wasn't
+used" warning. Every `/integrations` call reached Repository Integration Service, none reached
+Project Service, and `/internal` through the gateway answered `401`.
+
+**Still deferred for cloud-dev:** the GitHub and Bitbucket OAuth secrets
 (`github-oauth-client-id`, `github-oauth-client-secret`, `bitbucket-oauth-client-id`,
-`bitbucket-oauth-client-secret`) was removed from `repository_integration_service.tf` in
-commit 2a6515b because those secrets do not yet exist in `garage-dev-rc-jawa` and the app
-code does not read them. When SCRUM-138–141 (OAuth provider implementation) is picked up,
-re-add the secret definitions and environment variables using the pattern in commit 5cd61c5
-as a reference (the removed block in that commit shows the exact configuration). Verification
-of successful GitHub and Bitbucket repository integration is deferred until that code and
-configuration are deployed.
+`bitbucket-oauth-client-secret`) do not exist in `garage-dev-rc-jawa` yet, and
+`repository_integration_service.tf` does not pass them. `dev-cloud` refuses to start without them.
+Re-add the secret definitions and environment variables using the removed block in commit 5cd61c5
+as the reference, then deploy new Repository Integration Service, Diagnosis Service and API
+Gateway images (the running ones predate SCRUM-140) and repeat the check above against cloud-dev.
 
 ### Diagnosis Service
 
