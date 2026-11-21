@@ -43,6 +43,7 @@ resource "azurerm_container_app" "diagnosis_service" {
   }
 
   template {
+    # The app hosts the queue consumer; without a queue-triggered scaler it must stay running.
     min_replicas = var.diagnosis_service_min_replicas
     max_replicas = 1
 
@@ -60,6 +61,32 @@ resource "azurerm_container_app" "diagnosis_service" {
       env {
         name  = "DIAGNOSIS_ENVIRONMENT"
         value = "dev"
+      }
+
+      # DefaultAzureCredential uses this client ID to select the attached user-assigned identity.
+      env {
+        name  = "AZURE_CLIENT_ID"
+        value = data.azurerm_user_assigned_identity.apps.client_id
+      }
+
+      env {
+        name  = "DIAGNOSIS_SERVICE_BUS_NAMESPACE"
+        value = "${local.diagnosis_service_bus_namespace_name}.servicebus.windows.net"
+      }
+
+      env {
+        name  = "DIAGNOSIS_SERVICE_BUS_QUEUE_NAME"
+        value = local.diagnosis_service_bus_queue_name
+      }
+
+      env {
+        name  = "DIAGNOSIS_SERVICE_BUS_CONCURRENCY"
+        value = tostring(var.diagnosis_service_bus_concurrency)
+      }
+
+      env {
+        name  = "DIAGNOSIS_SERVICE_BUS_LOCK_RENEWAL_SECONDS"
+        value = tostring(var.diagnosis_service_bus_lock_renewal_seconds)
       }
 
       env {
@@ -138,5 +165,7 @@ resource "azurerm_container_app" "diagnosis_service" {
   depends_on = [
     azapi_update_resource.cloud_dev_environment_mode,
     time_sleep.diagnosis_secrets_rbac,
+    azurerm_role_assignment.diagnosis_service_bus_sender,
+    azurerm_role_assignment.diagnosis_service_bus_receiver,
   ]
 }

@@ -206,12 +206,42 @@ class InProcessJobRunner:
                 logger.error("Diagnosis job %s could not be resumed (%s)", job_id, type(error).__name__)
         return states
 
+    async def validate_message(self, message: JobMessage) -> None:
+        """Ensure a queue message refers to the persisted job and diagnosis it claims to run."""
+        await asyncio.to_thread(self._validate_message, message)
+
+    def pending_messages(self) -> list[JobMessage]:
+        """Return persisted queued/retrying jobs for Service Bus dispatch recovery."""
+        with self.sessions() as session:
+            jobs = session.scalars(
+                select(DiagnosisJob)
+                .where(DiagnosisJob.status.in_(STARTABLE))
+                .order_by(DiagnosisJob.queued_at)
+            ).all()
+            messages: list[JobMessage] = []
+            for job in jobs:
+                diagnosis = session.get(Diagnosis, job.diagnosis_id)
+                kind = _kind_to_resume(diagnosis) if diagnosis is not None else None
+                messages.append(JobMessage(job.id, job.diagnosis_id, kind or "draftSpec"))
+            return messages
+
     # Database steps, each one transaction, run in a worker thread.
 
     def _resumable(self) -> list[UUID]:
         with self.sessions() as session:
             return list(session.scalars(select(DiagnosisJob.id).where(DiagnosisJob.status.in_(STARTABLE))
                                         .order_by(DiagnosisJob.queued_at)))
+
+    def _validate_message(self, message: JobMessage) -> None:
+        with self.sessions() as session:
+            job = session.get(DiagnosisJob, message.job_id)
+            if job is None or job.diagnosis_id != message.diagnosis_id:
+                raise JobRefused("the queue message does not match a persisted diagnosis job")
+            diagnosis = session.get(Diagnosis, job.diagnosis_id)
+            if job.status in ACTIVE and diagnosis is not None:
+                expected_kind = _kind_to_resume(diagnosis)
+                if expected_kind is not None and message.kind != expected_kind:
+                    raise JobRefused("the queue message kind does not match the persisted diagnosis state")
 
     def _read(self, job_id: UUID) -> JobState:
         with self.sessions() as session:

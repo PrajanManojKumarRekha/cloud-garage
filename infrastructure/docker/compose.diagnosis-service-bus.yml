@@ -1,0 +1,37 @@
+# Opt-in Azure Service Bus emulator for Diagnosis Service development.
+# Add the required variables to infrastructure/docker/.env; do not commit them.
+services:
+  diagnosis-service:
+    environment:
+      DIAGNOSIS_SERVICE_BUS_CONNECTION_STRING: ${DIAGNOSIS_SERVICE_BUS_CONNECTION_STRING:?Set the local emulator connection string}
+      DIAGNOSIS_SERVICE_BUS_QUEUE_NAME: diagnosis-jobs
+      DIAGNOSIS_SERVICE_BUS_CONCURRENCY: ${DIAGNOSIS_SERVICE_BUS_CONCURRENCY:-1}
+      DIAGNOSIS_SERVICE_BUS_LOCK_RENEWAL_SECONDS: ${DIAGNOSIS_SERVICE_BUS_LOCK_RENEWAL_SECONDS:-3600}
+    depends_on:
+      diagnosis-service-bus:
+        condition: service_started
+
+  diagnosis-service-bus:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
+    volumes:
+      - ./service-bus/Config.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro
+    ports:
+      - "5673:5672"
+      - "5301:5300"
+    environment:
+      ACCEPT_EULA: ${DIAGNOSIS_SERVICE_BUS_ACCEPT_EULA:?Set to Y after accepting both emulator and SQL Server EULAs}
+      SQL_SERVER: diagnosis-service-bus-sql
+      MSSQL_SA_PASSWORD: ${DIAGNOSIS_SERVICE_BUS_SQL_PASSWORD:?Set a strong local-only SQL Server password}
+      EMULATOR_HTTP_PORT: "5300"
+      SQL_WAIT_INTERVAL: "30"
+    depends_on:
+      diagnosis-service-bus-sql:
+        condition: service_started
+    restart: unless-stopped
+
+  diagnosis-service-bus-sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: ${DIAGNOSIS_SERVICE_BUS_ACCEPT_EULA:?Set to Y after accepting both emulator and SQL Server EULAs}
+      MSSQL_SA_PASSWORD: ${DIAGNOSIS_SERVICE_BUS_SQL_PASSWORD:?Set a strong local-only SQL Server password}
+    restart: unless-stopped

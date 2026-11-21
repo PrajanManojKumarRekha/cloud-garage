@@ -32,4 +32,6 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
 # Needed for diagnoses: DIAGNOSIS_DATABASE_URL (PostgreSQL) and PROJECT_SERVICE_URI (default http://project-service:8080).
 # Needed for repository code: REPOSITORY_SERVICE_URI (default http://repository-integration-service:8080)
 # and INTERNAL_API_SECRET (the same value on the Repository Integration Service).
+# Optional Service Bus: use DIAGNOSIS_SERVICE_BUS_CONNECTION_STRING only in dev-local, or
+# DIAGNOSIS_SERVICE_BUS_NAMESPACE with managed identity; queue, concurrency and lock renewal are configurable.
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

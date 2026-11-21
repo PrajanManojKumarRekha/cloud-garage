@@ -57,14 +57,38 @@ variable "diagnosis_service_image_tag" {
 }
 
 variable "diagnosis_service_min_replicas" {
-  description = "Minimum Diagnosis Service replicas. Defaults to one; zero enables scale-to-zero."
+  description = "Minimum Diagnosis Service replicas. Must remain one while the app hosts a Service Bus consumer."
   type        = number
   default     = 1
   nullable    = false
 
   validation {
-    condition     = contains([0, 1], var.diagnosis_service_min_replicas)
-    error_message = "diagnosis_service_min_replicas must be 0 or 1 because max_replicas is fixed at 1."
+    condition     = var.diagnosis_service_min_replicas == 1
+    error_message = "diagnosis_service_min_replicas must be 1 because the Service Bus worker has no queue-triggered scaler."
+  }
+}
+
+variable "diagnosis_service_bus_concurrency" {
+  description = "Maximum number of Service Bus diagnosis messages the worker can process concurrently."
+  type        = number
+  default     = 1
+  nullable    = false
+
+  validation {
+    condition     = var.diagnosis_service_bus_concurrency >= 1 && var.diagnosis_service_bus_concurrency <= 64 && var.diagnosis_service_bus_concurrency == floor(var.diagnosis_service_bus_concurrency)
+    error_message = "diagnosis_service_bus_concurrency must be an integer from 1 to 64."
+  }
+}
+
+variable "diagnosis_service_bus_lock_renewal_seconds" {
+  description = "Maximum seconds to renew a Service Bus message lock while a diagnosis job runs."
+  type        = number
+  default     = 3600
+  nullable    = false
+
+  validation {
+    condition     = var.diagnosis_service_bus_lock_renewal_seconds >= 30 && var.diagnosis_service_bus_lock_renewal_seconds <= 86400 && var.diagnosis_service_bus_lock_renewal_seconds == floor(var.diagnosis_service_bus_lock_renewal_seconds)
+    error_message = "diagnosis_service_bus_lock_renewal_seconds must be an integer from 30 to 86400."
   }
 }
 

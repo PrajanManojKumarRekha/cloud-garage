@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from unittest.mock import AsyncMock, MagicMock
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_db, get_job_runner, get_project_service, get_repository_service
+from app.api.dependencies import get_db, get_job_dispatcher, get_job_runner, get_project_service, get_repository_service
 from app.config import Settings
 from app.api.project_service import ServiceUnavailableException
 from app.api.job_context import stored_warnings
@@ -14,6 +14,7 @@ from app.api.repository_file_gatherer import (
     CREDENTIAL_UNAVAILABLE, FileContents, FileListing, FileSourceError, ListedFile,
 )
 from app.jobs import JobMessage, JobRefused
+from app.jobs.service_bus import JobPublicationError
 from app.storage.models import Diagnosis
 
 A = "11111111-1111-4111-8111-111111111111"
@@ -139,6 +140,35 @@ def wired(app, db, runner, project_service, repository_service):
 def _confirm(client, project_id, diagnosis_id, owner_id=None):
     headers = {"X-User-Id": owner_id} if owner_id else {}
     return client.post(f"/api/v1/projects/{project_id}/diagnoses/{diagnosis_id}/confirm-spec", headers=headers)
+
+
+def test_confirm_publishes_to_service_bus_when_configured(
+    client, wired, app, diagnosis, runner, owner_id, project_id, diagnosis_id
+):
+    dispatcher = MagicMock()
+    dispatcher.publish = AsyncMock()
+    app.dependency_overrides[get_job_dispatcher] = lambda: dispatcher
+
+    response = _confirm(client, project_id, diagnosis_id, owner_id)
+
+    assert response.status_code == 200
+    dispatcher.publish.assert_awaited_once()
+    assert dispatcher.publish.await_args.args[0].kind == "runExperiment"
+    assert runner.run_until_settled.await_count == 0
+
+
+def test_confirm_reports_pending_delivery_when_publication_fails(
+    client, wired, app, diagnosis, owner_id, project_id, diagnosis_id
+):
+    dispatcher = MagicMock()
+    dispatcher.publish = AsyncMock(side_effect=JobPublicationError("unavailable"))
+    app.dependency_overrides[get_job_dispatcher] = lambda: dispatcher
+
+    response = _confirm(client, project_id, diagnosis_id, owner_id)
+
+    assert response.status_code == 200
+    assert response.json()["job"]["status"] == "QUEUED"
+    assert any("worker-queue delivery is pending" in warning for warning in response.json()["warnings"])
 
 
 def test_confirm_locks_the_spec_stores_the_context_internally_and_returns_the_new_state(
