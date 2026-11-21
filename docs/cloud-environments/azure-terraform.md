@@ -132,3 +132,10 @@ root pins the mode to `WorkloadProfiles` with the `azapi` provider, because new 
 this subscription are also created as Express. It also
 grants `garage-dev-apps` **Key Vault Secrets User** on the `db-password` secret only. See
 [../development/environments.md](../development/environments.md).
+
+The cloud-dev root also owns the Diagnosis Service Bus Standard namespace and the `diagnosis-jobs`
+queue. It disables SAS/local authentication and grants the existing `garage-dev-apps` identity
+only queue-scoped Data Sender and Data Receiver roles. This uses the shared identity but does not
+modify the shared platform resources. Standard Service Bus is billed separately; check current
+regional pricing and subscription availability before applying. The Diagnosis Service must keep
+one minimum replica because no queue-triggered Container Apps scaler is configured.

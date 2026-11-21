@@ -1230,10 +1230,20 @@ Interleaving the runs of all variants (run 1 of each, then run 2 of each, ...) w
 
 ## Diagnosis jobs (SCRUM-88)
 
-`app/jobs` runs a diagnosis end to end in-process, on top of the storage helpers. The model calls, the spec, the
-recommendations, the variant plan and the saved result are real. **Nothing measures the variants yet**: pass
-`None` as the benchmark runner and the diagnosis completes as "not measured" (see below), with no numbers.
+`app/jobs` runs a diagnosis end to end on top of the storage helpers. The model calls, the spec, the
+recommendations, the variant plan and the saved result are real. Without Service Bus configuration, the
+existing in-process runner remains the default. When Service Bus is configured, the API publishes the persisted
+job message and the worker invokes that same runner. **Nothing measures the variants yet**: pass `None` as the
+benchmark runner and the diagnosis completes as "not measured" (see below), with no numbers.
 `SimulatedBenchmarkRunner` still exists for tests, and its numbers are made up.
+
+Service Bus is opt-in. `DIAGNOSIS_SERVICE_BUS_CONNECTION_STRING` is accepted only in `dev-local`; Azure uses
+`DIAGNOSIS_SERVICE_BUS_NAMESPACE` with `DefaultAzureCredential` and the attached managed identity. The queue
+name, receiver concurrency, and maximum lock-renewal duration are configured with the
+`DIAGNOSIS_SERVICE_BUS_QUEUE_NAME`, `DIAGNOSIS_SERVICE_BUS_CONCURRENCY`, and
+`DIAGNOSIS_SERVICE_BUS_LOCK_RENEWAL_SECONDS` settings. The default queue is `diagnosis-jobs`. API publication
+failures leave the committed job eligible for periodic recovery. Delivery is at-least-once, not exactly-once;
+the persisted job state prevents a completed job from starting another attempt.
 
 **Two jobs, because the user confirms the spec in between:**
 
@@ -1246,7 +1256,7 @@ a final job failure --> job FAILED, diagnosis FAILED
 
 The job's kind follows the diagnosis: `draftSpec` while it is `SPEC_DRAFT` with no draft yet, `runExperiment` once
 it is `SPEC_LOCKED`. The message a queue carries is `contracts/diagnosis-job.schema.json`
-(`{jobId, diagnosisId, kind}`), so a Service Bus worker (SCRUM-91) can carry the same message later.
+(`{jobId, diagnosisId, kind}`); the optional Service Bus worker (SCRUM-91) uses this same contract.
 
 **How SCRUM-33's endpoints call it.** Inside the endpoint's transaction, then start the job after commit:
 
@@ -1262,8 +1272,9 @@ background_tasks.add_task(runner.run_until_settled, message.job_id)
 ```
 
 `JobRefused` (no diagnosis, an active job already, a finished diagnosis, or a confirm without a waiting draft)
-should be returned as `409`. On startup, start `asyncio.create_task(runner.resume_jobs())` to settle queued and
-retrying jobs; do not await it there, because it waits out retry delays.
+should be returned as `409`. In in-process mode, start `asyncio.create_task(runner.resume_jobs())` on startup to
+settle queued and retrying jobs; do not await it there, because it waits out retry delays. Service Bus mode instead
+periodically republishes persisted `QUEUED`/`RETRYING` jobs not published by the current process.
 
 **What the job reads**, written when the diagnosis is created: the goal is `request_payload["goal"]` (a non-empty
 string), and `analysis_context` is `{"files": [{"path", "content"}], "project": <context>}`, where `<context>` is
@@ -1311,7 +1322,7 @@ normal suite. The runner tests (`tests/test_jobs_runner.py`) need PostgreSQL and
 - The endpoints (SCRUM-33) start the jobs, and confirm-spec writes `analysis_context`, including the repository
   files it could read (SCRUM-32), so `queryInLoop` findings come from the project's own Python files.
 - A job left `RUNNING` by a stopped process is not recovered; it needs a timeout or a heartbeat.
-- No Service Bus (SCRUM-91) and no real sandboxes (SCRUM-103+); jobs run inside the service process.
+- No real sandboxes (SCRUM-103+); without the optional Service Bus transport, jobs run inside the service process.
 
 ## Diagnosis storage design (SCRUM-31)
 

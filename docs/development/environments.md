@@ -53,6 +53,61 @@ Both use the development build. Auth0 settings, login, and relative API URLs suc
 
 3. Run **Angular: dev-local** and sign in.
 
+### Optional Diagnosis Service Bus emulator
+
+The base Compose stack leaves `DIAGNOSIS_SERVICE_BUS_CONNECTION_STRING` unset, so Diagnosis uses
+the existing in-process runner by default. To opt in to Service Bus, add these values to
+`infrastructure/docker/.env` (gitignored):
+
+- `DIAGNOSIS_SERVICE_BUS_ACCEPT_EULA=Y` only after accepting the Service Bus emulator and SQL
+  Server Linux EULAs.
+- `DIAGNOSIS_SERVICE_BUS_SQL_PASSWORD` set to a strong local-only password.
+- `DIAGNOSIS_SERVICE_BUS_CONNECTION_STRING` set to the emulator's documented development
+  connection string, with `diagnosis-service-bus` as the endpoint host. Do not use an Azure
+  namespace connection string here. The emulator's published development key is not an Azure
+  credential; keep the connection string in the ignored `.env` file.
+- Optionally, `DIAGNOSIS_SERVICE_BUS_CONCURRENCY` and
+  `DIAGNOSIS_SERVICE_BUS_LOCK_RENEWAL_SECONDS` (default `1` and `3600`).
+
+The opt-in Compose file is
+[`compose.diagnosis-service-bus.yml`](../../infrastructure/docker/compose.diagnosis-service-bus.yml).
+Its `Config.json` declares the fixed emulator namespace `sbemulatorns` and the `diagnosis-jobs`
+queue. The queue uses a five-minute lock, one-hour TTL, dead-lettering on expiration, and a
+maximum delivery count of ten. The emulator container listens on AMQP port 5672 internally and
+host port 5673 externally, avoiding the existing RabbitMQ port 5672; its health endpoint is
+available at host port 5301.
+
+Start Diagnosis and its dependencies from the repository root:
+
+```powershell
+docker compose --env-file infrastructure\docker\.env -f infrastructure\docker\compose.yml -f infrastructure\docker\compose.diagnosis-service-bus.yml up --build -d diagnosis-service
+Invoke-RestMethod http://localhost:5301/health
+docker compose --env-file infrastructure\docker\.env -f infrastructure\docker\compose.yml -f infrastructure\docker\compose.diagnosis-service-bus.yml logs -f diagnosis-service diagnosis-service-bus
+```
+
+In the local application, create a diagnosis, confirm its draft, and verify that it reaches its
+results state; the service logs should show worker activity. Stop only the Diagnosis Service and
+emulator containers with:
+
+```powershell
+docker compose --env-file infrastructure\docker\.env -f infrastructure\docker\compose.yml -f infrastructure\docker\compose.diagnosis-service-bus.yml stop diagnosis-service diagnosis-service-bus diagnosis-service-bus-sql
+```
+
+The emulator requires Docker Desktop/WSL on Windows and both EULAs accepted. It is for sequential
+development testing only (allow at least 2 GB RAM and 5 GB disk): it does not support Microsoft
+Entra ID and its queue/entity data does not persist across emulator restarts. The emulator allows
+at most ten concurrent namespace connections, so keep local worker concurrency low. Delivery is
+at-least-once, not exactly-once: a send with an ambiguous acknowledgement can be published again,
+while the persisted job state prevents a completed job from starting another attempt. A Diagnosis
+Service restart re-publishes persisted
+`QUEUED`/`RETRYING` jobs, but a broker-only restart does not trigger that recovery until the
+Diagnosis Service restarts. Messages expire to the DLQ after one hour. A dead-lettered or expired
+message does not itself update a nonterminal database job; inspect the DLQ and restart the service
+to invoke pending-job recovery for `QUEUED`/`RETRYING` jobs. `RUNNING` jobs left by a process crash
+are not recovered automatically.
+See Microsoft's [emulator setup and limitations](https://learn.microsoft.com/azure/service-bus-messaging/test-locally-with-service-bus-emulator)
+and [emulator overview](https://learn.microsoft.com/azure/service-bus-messaging/overview-emulator).
+
 ## `dev-cloud`
 
 Using an already-deployed cloud-dev only requires **Angular: dev-cloud**. The steps below are
@@ -60,11 +115,28 @@ for deploying a new backend version.
 
 ### Prerequisites
 
-- `az login` to the Garage subscription, plus Docker and Terraform 1.14+.
+- `az login` to the Garage subscription, Docker, and Terraform 1.14+. Set
+  `ARM_SUBSCRIPTION_ID` from the selected Azure CLI account rather than storing a subscription
+  ID in `.tfvars`:
+
+  ```powershell
+  $env:ARM_SUBSCRIPTION_ID = (az account show --query id -o tsv)
+  ```
+
 - Permission to push to `garagedevacrjawa` (AcrPush, Contributor, or Owner).
 - A first-time cloud-dev setup needs permission to create role assignments on the Key Vault
   (Owner or User Access Administrator). SCRUM-122 reuses the existing assignments and must not
   add or change them.
+- The cloud-dev Terraform root provisions the Diagnosis Service Bus Standard namespace and
+  `diagnosis-jobs` queue, with `Azure Service Bus Data Sender` and `Azure Service Bus Data
+  Receiver` roles scoped to that queue for the existing `garage-dev-apps` identity. The
+  Container App selects that user-assigned identity with `AZURE_CLIENT_ID`; it uses no Service
+  Bus key. The deployment operator needs permission to create these queue-scoped role assignments
+  (`Owner`, `User Access Administrator`, or `Role Based Access Control Administrator` at the
+  relevant scope). Role assignments can take up to five minutes to propagate.
+- The worker must stay at one minimum replica because this Container App has no Service Bus
+  queue-triggered scaler. Standard Service Bus is billed; check current regional pricing and
+  Azure for Students eligibility rather than assuming this resource is free.
 - The Key Vault secret `db-password` in `garage-dev-kv-jawa` holds the Supabase password. To
   rotate it:
 
@@ -150,6 +222,7 @@ Quote arguments that contain `=` or `.` in PowerShell.
 
 ```powershell
 Set-Location infrastructure/terraform-cloud-dev
+$env:ARM_SUBSCRIPTION_ID = (az account show --query id -o tsv)
 terraform init '-backend-config=environments/dev.backend.hcl'
 # Reuse the verified current ACR tags. A Diagnosis-only deployment does not rebuild User Service.
 $gatewayTag = '0f6fe39'
@@ -174,15 +247,21 @@ terraform apply 'cloud-dev.tfplan'
 terraform output api_gateway_url
 terraform output user_service_internal_fqdn
 terraform output diagnosis_service_internal_fqdn
+terraform output diagnosis_service_bus_namespace_fqdn
+terraform output diagnosis_service_bus_queue_name
 ```
 
 `environments/dev.tfvars` supplies the existing non-secret infrastructure, database, and JWT
-settings. The plan above reuses the verified deployed tags; if deploying a newly built image,
+settings. `ARM_SUBSCRIPTION_ID` is read from the selected Azure CLI account and is not stored in
+that file. The plan above reuses the verified deployed tags; if deploying a newly built image,
 change only that service's Terraform image-tag input to its new ACR tag. Do not change the
 User Service tag for a Diagnosis-only deployment.
 
-Review the saved plan before applying. The Diagnosis Service Container App, its gateway variable,
-and its internal endpoint output are expected for SCRUM-123. Preserve the existing User Service
+Review the saved plan before applying. The Diagnosis Service Container App, its Service Bus
+namespace and queue, its queue-scoped sender/receiver role assignments, its gateway variable,
+and its internal endpoint and namespace outputs are expected. Before applying, verify the planned
+namespace is not already owned by another resource. If it exists, determine its owner and import it
+into the correct state if appropriate; do not create a second unmanaged copy. Preserve the existing User Service
 resource and its gateway variable; do not allow an unexpected deletion or replacement. There
 should be no new Key Vault role assignments and no changes to the shared platform, existing
 Container Apps environment, ACR, managed identity, or Key Vault. Check for unexpected changes to
@@ -201,14 +280,14 @@ line or run migrations on every app restart.
 
 Required new Terraform inputs are `diagnosis_service_image_tag`,
 `diagnosis_database_url_secret_id`, `diagnosis_gemini_api_key_secret_id`, and
-`diagnosis_openai_api_key_secret_id`. `diagnosis_service_min_replicas` defaults to `1` and may be
-set to `0` only when scale-to-zero is intentional. The three secret-ID inputs identify existing
+`diagnosis_openai_api_key_secret_id`. The optional worker settings
+`diagnosis_service_bus_concurrency` and `diagnosis_service_bus_lock_renewal_seconds` default to
+`1` and `3600`; the queue name is `diagnosis-jobs`. `diagnosis_service_min_replicas` must remain
+`1` because the worker has no queue-triggered scaler. The three secret-ID inputs identify existing
 Key Vault secrets; they are not secret values. The cloud-dev apps identity must have
-`Key Vault Secrets User` access scoped to each referenced secret. The existing grant for
-`db-password` does not grant access to these other secrets; this Terraform change deliberately
-does not add role assignments or create secret values. Confirm the secret names, URI versions,
-role grants, ACR image availability, database/schema, and migration privileges with the team
-before applying.
+`Key Vault Secrets User` access scoped to each referenced secret. Confirm the secret names, URI
+versions, role grants, ACR image availability, database/schema, migration privileges, and
+Service Bus subscription/SKU availability and cost with the team before applying.
 
 If `api_gateway_url` ever differs from the target in `frontend/garage-web/proxy.dev-cloud.json`
 (for example, after the environment is recreated), update that file.
@@ -349,10 +428,27 @@ Repository-file retrieval also requires the same `INTERNAL_API_SECRET` on the Di
 the Repository Integration Service and Project Service. The latter two refuse every `/internal`
 call when it is absent, and the Diagnosis Service then reads no repository files (each diagnosis
 gets a warning instead). Sandbox execution is disabled by default and needs the separate
-SCRUM-146 work; its archive endpoint (SCRUM-147) is not implemented. Diagnosis
-jobs run in-process rather than through a durable queue, so interruptions can affect running jobs.
-Keep the default minimum replica count at one for initial validation; zero replicas can introduce
-cold starts and is not recommended while validating background-job behavior.
+SCRUM-146 work; its archive endpoint (SCRUM-147) is not implemented.
+
+In cloud-dev, diagnosis jobs use the `diagnosis-jobs` Service Bus queue. The Container App uses
+the existing `garage-dev-apps` user-assigned identity, selected by `AZURE_CLIENT_ID`, with only
+the queue-scoped `Azure Service Bus Data Sender` and `Azure Service Bus Data Receiver` roles.
+Local authentication is disabled on the namespace. Keep the Diagnosis Service at one minimum
+replica: this Container App has no queue-triggered scaler. The queue's one-hour TTL dead-letters
+expired messages, and the broker dead-letters messages after ten deliveries. The existing
+persisted application retry policy runs up to three attempts with its scheduled delays inside a
+delivery; unexpected execution/settlement failures are abandoned for broker redelivery. Delivery
+is at-least-once, not exactly-once; persisted job state prevents a completed job from starting a
+second attempt. Invalid
+messages are dead-lettered immediately. The application restarts re-publish persisted
+`QUEUED`/`RETRYING` jobs, but `RUNNING` jobs left by a process crash are not recovered
+automatically. Monitor the queue DLQ and the service logs; a dead-lettered/expired queue message
+does not itself update the persisted job status.
+
+Diagnosis Service is not included in the current Minikube manifests, and SCRUM-91 does not add a
+Minikube deployment or Azure Service Bus credentials there. The Minikube environment therefore
+remains unchanged; any future Diagnosis deployment without Service Bus settings will use the
+existing in-process runner.
 
 ### Cold starts
 

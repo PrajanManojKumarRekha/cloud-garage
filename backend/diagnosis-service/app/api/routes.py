@@ -1,6 +1,7 @@
 """HTTP endpoints for diagnosis operations."""
 
 import asyncio
+import logging
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
@@ -9,7 +10,7 @@ from jsonschema import ValidationError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import (
-    get_db, get_job_runner, get_project_service, get_repository_service, get_session_factory,
+    get_db, get_job_dispatcher, get_job_runner, get_project_service, get_repository_service, get_session_factory,
 )
 from app.api.identity import current_owner
 from app.api.schemas import CreateDiagnosisRequest, DiagnosisPage, DiagnosisResponse, DiagnosisSummary, JobStatusResponse
@@ -20,12 +21,30 @@ from app.recommendations.prompting import source_coverage
 from app.api.raw_code import run_and_clean
 from app.api.repository_file_gatherer import gather_repository_files
 from app.jobs import JobRefused
+from app.jobs.service_bus import JobPublicationError
 from app.storage.models import Diagnosis, DiagnosisJob
 from app.storage.recommendations import get_recommendations
 from app.storage.results import ResultStorageError, get_diagnosis_result
 from app.storage.summaries import MAX_PAGE_SIZE, list_diagnosis_summaries
 
 router = APIRouter(prefix="/api/v1/projects", tags=["diagnoses"])
+logger = logging.getLogger(__name__)
+DISPATCH_PENDING_WARNING = (
+    "Diagnosis is saved, but worker-queue delivery is pending; the service will retry automatically."
+)
+
+
+async def _publish_job(dispatcher, message) -> bool:
+    try:
+        await dispatcher.publish(message)
+        return True
+    except JobPublicationError as error:
+        logger.error(
+            "Diagnosis job %s publication failed (%s); persisted job remains eligible for recovery.",
+            message.job_id,
+            type(error.__cause__ or error).__name__,
+        )
+        return False
 
 
 @router.post("/{project_id}/diagnoses", response_model=DiagnosisResponse, status_code=201)
@@ -37,6 +56,7 @@ async def create_diagnosis(
     db: Session = Depends(get_db),
     project_service=Depends(get_project_service),
     runner=Depends(get_job_runner),
+    dispatcher=Depends(get_job_dispatcher),
 ):
     """Create a new diagnosis in SPEC_DRAFT status and start the job that drafts its spec.
 
@@ -122,9 +142,15 @@ async def create_diagnosis(
     except (ValueError, TypeError) as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    background_tasks.add_task(runner.run_until_settled, message.job_id)
+    dispatched = True
+    if dispatcher is None:
+        background_tasks.add_task(runner.run_until_settled, message.job_id)
+    else:
+        dispatched = await _publish_job(dispatcher, message)
     response = DiagnosisResponse.model_validate(diagnosis)
     response.job = JobStatusResponse(status="QUEUED")
+    if not dispatched:
+        response.warnings.append(DISPATCH_PENDING_WARNING)
     return response
 
 
@@ -265,6 +291,7 @@ async def confirm_spec(
     project_service=Depends(get_project_service),
     repository_service=Depends(get_repository_service),
     runner=Depends(get_job_runner),
+    dispatcher=Depends(get_job_dispatcher),
 ):
     """Confirm the drafted spec: save the project context, lock the spec and start the experiment.
 
@@ -362,10 +389,16 @@ async def confirm_spec(
     if problem:
         raise HTTPException(status_code=404 if problem == "Diagnosis not found" else 409, detail=problem)
 
-    # Run the job, then remove the stored code, even if the run fails.
-    background_tasks.add_task(run_and_clean, runner, message.job_id, diagnosis.id, get_session_factory())
+    # Keep the existing local execution/cleanup path unless Service Bus is configured.
+    dispatched = True
+    if dispatcher is None:
+        background_tasks.add_task(run_and_clean, runner, message.job_id, diagnosis.id, get_session_factory())
+    else:
+        dispatched = await _publish_job(dispatcher, message)
     response = DiagnosisResponse.model_validate(diagnosis)
     response.warnings = stored_warnings(diagnosis.analysis_context)
+    if not dispatched:
+        response.warnings.append(DISPATCH_PENDING_WARNING)
     response.source_coverage = stored_source_coverage(diagnosis.analysis_context)
     response.job = JobStatusResponse(status="QUEUED")
     return response

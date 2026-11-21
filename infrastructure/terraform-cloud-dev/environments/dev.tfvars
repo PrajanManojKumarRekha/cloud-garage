@@ -1,8 +1,6 @@
 # Non-secret settings only. The database password stays in Key Vault (db-password).
 # Image tags are passed on the command line: -var="api_gateway_image_tag=<git short sha>".
 
-subscription_id = "7f2d5655-1fdf-4c1b-9837-c2edae40696c"
-
 resource_group_name             = "garage-dev-rg"
 container_app_environment_name  = "garage-cloud-dev-cae"
 acr_name                        = "garagedevacrjawa"

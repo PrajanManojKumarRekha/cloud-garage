@@ -14,6 +14,8 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from app.jobs.lifecycle import JobState
+
 logger = logging.getLogger(__name__)
 
 # A run that has not settled an hour after its last change was interrupted (it never ends up resumed).
@@ -48,10 +50,10 @@ def purge_stale_raw_code(session_factory: Any, now: datetime | None = None) -> i
         return result.rowcount
 
 
-async def run_and_clean(runner: Any, job_id: UUID, diagnosis_id: UUID, session_factory: Any) -> None:
-    """Run the job until it settles, then remove the stored code even if the run raised."""
+async def run_and_clean(runner: Any, job_id: UUID, diagnosis_id: UUID, session_factory: Any) -> JobState:
+    """Run the job until it settles, return its state, and remove stored code even if it raised."""
     try:
-        await runner.run_until_settled(job_id)
+        return await runner.run_until_settled(job_id)
     finally:
         try:
             await asyncio.to_thread(purge_raw_code, session_factory, diagnosis_id)
