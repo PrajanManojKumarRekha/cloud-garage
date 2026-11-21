@@ -155,6 +155,28 @@ class RecommendationRecord(Base):
     diagnosis: Mapped[Diagnosis] = relationship(back_populates="recommendations")
 
 
+class DiagnosisFindingRecord(Base):
+    """A deterministic finding saved while the code was still available; `position` keeps the detected order."""
+
+    __tablename__ = "diagnosis_findings"
+    __table_args__ = (
+        UniqueConstraint("diagnosis_id", "position", name="uq_diagnosis_findings_position"),
+        CheckConstraint("kind IN ('unindexedForeignKey','missingPrimaryKey','queryInLoop')",
+                        name="ck_diagnosis_findings_kind"),
+        CheckConstraint("position >= 0", name="ck_diagnosis_findings_position"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_diagnosis_findings_diagnosis", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    position: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(30))
+    component_id: Mapped[str | None] = mapped_column(String(100))
+    detail: Mapped[str] = mapped_column(Text)
+
+
 class VariantRecord(Base):
     """One experiment choice; recommendation membership is stored in link rows."""
 

@@ -19,8 +19,10 @@ from app.llm.fallback import LlmServiceUnavailable
 from app.spec.contracts import load_validator
 from app.storage.benchmarks import get_benchmark_runs
 from app.storage.database import create_session_factory
+from app.storage.findings import get_findings
 from app.storage.models import (
-    BenchmarkMetricRecord, BenchmarkRunRecord, Diagnosis, DiagnosisJob, DiagnosisResultRecord,
+    BenchmarkMetricRecord, BenchmarkRunRecord, Diagnosis, DiagnosisFindingRecord, DiagnosisJob,
+    DiagnosisResultRecord,
     LockedSpecRecord, RecommendationRecord, VariantRecommendationRecord, VariantRecord,
 )
 from app.storage.recommendations import get_recommendations
@@ -102,7 +104,7 @@ def factory(database):  # noqa: F811
     created: list = []
     yield create_session_factory(engine), created
     with Session(engine) as session, session.begin():
-        for model in (DiagnosisResultRecord, BenchmarkMetricRecord, BenchmarkRunRecord, VariantRecommendationRecord,
+        for model in (DiagnosisFindingRecord, DiagnosisResultRecord, BenchmarkMetricRecord, BenchmarkRunRecord, VariantRecommendationRecord,
                       VariantRecord, RecommendationRecord, LockedSpecRecord, DiagnosisJob):
             session.execute(model.__table__.delete().where(model.diagnosis_id.in_(created)))
         session.execute(Diagnosis.__table__.delete().where(Diagnosis.id.in_(created)))
@@ -254,6 +256,35 @@ async def test_a_full_diagnosis_runs_from_goal_to_saved_result(factory):
     assert len(saved_recommendations["recommendations"]) == 5 and len(variants) == 4 and len(runs) == 12
 
 
+LOOP_CODE = "def checkout(cursor, ids):\n    for item in ids:\n        cursor.execute('select 1')\n"
+
+
+@pytest.mark.asyncio
+async def test_a_completed_diagnosis_saves_the_findings_it_detected(factory):
+    context = {**CONTEXT, "files": [{"path": "app/checkout.py", "content": LOOP_CODE}]}
+    diagnosis_id = new_diagnosis(factory, context=context)
+    runner, _ = runner_for(factory, SPEC_REPLY, recommendations_reply())
+    await runner.run_until_settled(enqueue(factory, runner, diagnosis_id).job_id)
+
+    state = await runner.run_until_settled(confirm(factory, runner, diagnosis_id).job_id)
+
+    with factory[0]() as session:
+        findings = get_findings(session, diagnosis_id)
+    assert state.status == "COMPLETED"
+    assert [(f.key, f.kind) for f in findings] == [("app/checkout.py:3", "queryInLoop")]
+
+
+@pytest.mark.asyncio
+async def test_a_diagnosis_with_nothing_to_find_saves_no_findings(factory):
+    diagnosis_id = new_diagnosis(factory)
+    runner, _ = runner_for(factory, SPEC_REPLY, recommendations_reply())
+    await runner.run_until_settled(enqueue(factory, runner, diagnosis_id).job_id)
+    await runner.run_until_settled(confirm(factory, runner, diagnosis_id).job_id)
+
+    with factory[0]() as session:
+        assert get_findings(session, diagnosis_id) == []
+
+
 @pytest.mark.asyncio
 async def test_a_provider_outage_is_retried_then_completes(factory):
     diagnosis_id = new_diagnosis(factory)
@@ -343,6 +374,7 @@ async def test_storage_refusing_part_of_the_result_saves_none_of_it(factory):
     with factory[0]() as session:
         assert get_recommendations(session, diagnosis_id) is None
         assert get_benchmark_runs(session, diagnosis_id) == []
+        assert get_findings(session, diagnosis_id) == []
     assert (state.status, state.error_code) == ("FAILED", "storage_rejected")
 
 

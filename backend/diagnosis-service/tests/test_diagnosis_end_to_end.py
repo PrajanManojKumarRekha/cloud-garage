@@ -20,8 +20,8 @@ from app.jobs import InProcessJobRunner
 from app.llm.client import LlmClient
 from app.storage.database import create_session_factory
 from app.storage.models import (
-    BenchmarkMetricRecord, BenchmarkRunRecord, Diagnosis, DiagnosisJob, DiagnosisResultRecord,
-    LockedSpecRecord, RecommendationRecord, VariantRecommendationRecord, VariantRecord,
+    BenchmarkMetricRecord, BenchmarkRunRecord, Diagnosis, DiagnosisFindingRecord, DiagnosisJob,
+    DiagnosisResultRecord, LockedSpecRecord, RecommendationRecord, VariantRecommendationRecord, VariantRecord,
 )
 from app.storage.recommendations import get_recommendations
 from test_storage import database  # noqa: F401  (module-scoped PostgreSQL fixture)
@@ -113,8 +113,8 @@ def sessions(database):  # noqa: F811
     yield factory
     with Session(engine) as session, session.begin():
         mine = session.query(Diagnosis.id).filter(Diagnosis.project_id == UUID(PROJECT)).subquery()
-        for model in (DiagnosisResultRecord, BenchmarkMetricRecord, BenchmarkRunRecord, VariantRecommendationRecord,
-                      VariantRecord, RecommendationRecord, LockedSpecRecord, DiagnosisJob):
+        for model in (DiagnosisFindingRecord, DiagnosisResultRecord, BenchmarkMetricRecord, BenchmarkRunRecord,
+                      VariantRecommendationRecord, VariantRecord, RecommendationRecord, LockedSpecRecord, DiagnosisJob):
             session.execute(model.__table__.delete().where(model.diagnosis_id.in_(mine.select())))
         session.execute(Diagnosis.__table__.delete().where(Diagnosis.project_id == UUID(PROJECT)))
 
