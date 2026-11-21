@@ -147,7 +147,11 @@
                 <article class="variant-card">
                   <div class="variant-heading">
                     <h4>{{ variantLabel(variant.variantId) }}</h4>
-                    <span>{{ variant.disposition }}</span>
+                    <span>
+                      {{
+                        variant.disposition === 'notMeasured' ? 'Not measured' : variant.disposition
+                      }}
+                    </span>
                   </div>
                   @if (isVariantNotMeasured(variant, result)) {
                     <p class="not-measured">Not measured yet</p>
@@ -179,28 +183,94 @@
                   recommendation of diagnosis.recommendations ?? [];
                   track recommendation.rank
                 ) {
-                  <article class="recommendation-card">
-                    <div class="recommendation-heading">
-                      <h4>{{ recommendation.title }}</h4>
-                      <span>{{ recommendation.strategy }}</span>
+                  <details
+                    class="recommendation-card"
+                    [open]="expandedRecommendationRanks().has(recommendation.rank)"
+                  >
+                    <summary
+                      class="recommendation-summary"
+                      (click)="toggleRecommendation(recommendation.rank)"
+                    >
+                      <span class="recommendation-summary-main">
+                        <span class="recommendation-rank"
+                          >Recommendation #{{ recommendation.rank }}</span
+                        >
+                        <span class="recommendation-summary-heading">
+                          <span class="recommendation-title">{{ recommendation.title }}</span>
+                          <span class="recommendation-disclosure">
+                            <span class="expand-label">View details</span>
+                            <span class="collapse-label">Hide details</span>
+                            <span class="recommendation-disclosure-icon" aria-hidden="true"></span>
+                          </span>
+                        </span>
+                        <span class="recommendation-meta">
+                          <span class="recommendation-bottleneck">
+                            Bottleneck: {{ recommendation.bottleneck.type }}
+                          </span>
+                          <span>Strategy: {{ recommendation.strategy }}</span>
+                          <span class="estimated-gain">
+                            Estimated gain:
+                            {{ recommendation.expectedGain.estimatedImprovementPercent }}% on
+                            {{ recommendation.expectedGain.metric }}
+                          </span>
+                        </span>
+                      </span>
+                    </summary>
+                    <div class="recommendation-details">
+                      <section>
+                        <h4>Rationale</h4>
+                        <p>{{ recommendation.rationale }}</p>
+                      </section>
+                      <section>
+                        <h4>Proposed change</h4>
+                        <p class="proposed-change">{{ recommendation.proposedChange }}</p>
+                      </section>
+                      <section>
+                        <h4>Bottleneck component ID</h4>
+                        <code>{{ recommendation.bottleneck.componentId }}</code>
+                      </section>
+                      <section>
+                        <h4>Estimated gain</h4>
+                        <p class="estimated-gain">
+                          {{ recommendation.expectedGain.estimatedImprovementPercent }}% on
+                          {{ recommendation.expectedGain.metric }}. This is a model estimate, not a
+                          measured benchmark result.
+                        </p>
+                      </section>
+                      @if (recommendation.synergiesWith.length) {
+                        <section>
+                          <h4>Synergies</h4>
+                          <p>
+                            Works well with recommendation ranks:
+                            {{ recommendation.synergiesWith.join(', ') }}
+                          </p>
+                        </section>
+                      }
+                      @if (recommendation.conflictsWith.length) {
+                        <section>
+                          <h4>Conflicts</h4>
+                          <p>
+                            Should not be applied with recommendation ranks:
+                            {{ recommendation.conflictsWith.join(', ') }}
+                          </p>
+                        </section>
+                      }
+                      <section class="recommendation-evidence">
+                        <h4>Supporting evidence</h4>
+                        @if (recommendationEvidence(recommendation); as evidence) {
+                          @if (evidence.length) {
+                            <ul>
+                              @for (item of evidence; track $index) {
+                                <li>{{ item }}</li>
+                              }
+                            </ul>
+                          } @else {
+                            <p class="evidence-muted">Model judgment — no supporting finding</p>
+                          }
+                        }
+                      </section>
                     </div>
-                    <p>{{ recommendation.rationale }}</p>
-                    <p class="proposed-change">{{ recommendation.proposedChange }}</p>
-                    <p class="estimated-gain">
-                      Estimated gain: {{ recommendation.expectedGain.estimatedImprovementPercent }}%
-                      on {{ recommendation.expectedGain.metric }}
-                    </p>
-                    @if (recommendationEvidence(recommendation).length > 0) {
-                      <p class="recommendation-evidence">
-                        <strong>Backed by:</strong>
-                        {{ recommendationEvidence(recommendation).join('; ') }}
-                      </p>
-                    } @else {
-                      <p class="recommendation-evidence evidence-muted">
-                        Model judgment — no supporting finding
-                      </p>
-                    }
-                  </article>
+                  </details>
                 }
               </div>
             } @else {

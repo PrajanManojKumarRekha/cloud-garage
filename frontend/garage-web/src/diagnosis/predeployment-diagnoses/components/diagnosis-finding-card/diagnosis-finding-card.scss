@@ -47,12 +47,7 @@
 .finding-title {
   font-size: 0.88rem;
   font-weight: 600;
-}
-
-.finding-description {
-  color: var(--color-text-muted);
-  font-size: 0.78rem;
-  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .finding-meta {
@@ -86,6 +81,14 @@
   padding: 0.8rem 0.75rem 0.85rem 2.95rem;
 }
 
+.finding-evidence {
+  grid-column: 1 / -1;
+}
+
+.finding-details code {
+  overflow-wrap: anywhere;
+}
+
 h3 {
   font-size: 0.75rem;
   margin: 0 0 0.35rem;
@@ -97,6 +100,11 @@ p {
   font-size: 0.76rem;
   line-height: 1.45;
   margin: 0;
+}
+
+.finding-details p,
+.finding-details li {
+  overflow-wrap: anywhere;
 }
 
 ul {

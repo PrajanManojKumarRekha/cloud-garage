@@ -816,15 +816,26 @@ describe('PredeploymentDiagnosesPage', () => {
     submitDiagnosis(fixture);
     fixture.detectChanges();
 
+    const statuses = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.variant-heading > span'),
+    );
+    expect(statuses.map((status) => status.textContent?.trim())).toEqual([
+      'Not measured',
+      'Not measured',
+      'Not measured',
+      'Not measured',
+    ]);
     expect(fixture.nativeElement.textContent).toContain('Not measured yet');
     expect(fixture.nativeElement.textContent).not.toContain('completed runs');
   });
 
-  it('labels expected gain as an estimate and shows recommendation evidence', () => {
+  it('keeps recommendation summaries concise until expanded and reveals full details', () => {
     const recommendation = diagnosisRecommendation([
       'public.orders(customer_id)',
       'slow query plan',
     ]);
+    recommendation.synergiesWith = [2];
+    recommendation.conflictsWith = [3];
     createDiagnosis.mockReturnValue(
       of(diagnosis({ status: 'COMPLETED', recommendations: [recommendation] })),
     );
@@ -834,11 +845,39 @@ describe('PredeploymentDiagnosesPage', () => {
     submitDiagnosis(fixture);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Estimated gain: 25% on latencyP95');
-    expect(fixture.nativeElement.textContent).toContain(
-      'Backed by: public.orders(customer_id); slow query plan',
+    const element = fixture.nativeElement as HTMLElement;
+    const card = element.querySelector('.recommendation-card') as HTMLDetailsElement;
+    const summary = card.querySelector('summary') as HTMLElement;
+
+    expect(card.open).toBe(false);
+    expect(summary.textContent).toContain('Recommendation #1');
+    expect(summary.textContent).toContain(recommendation.title);
+    expect(summary.textContent).toContain('Bottleneck: database');
+    expect(summary.textContent).toContain('Strategy: indexing');
+    expect(summary.textContent).toContain('Estimated gain: 25%');
+    expect(summary.textContent).toContain('latencyP95');
+    expect(summary.textContent).not.toContain(recommendation.rationale);
+    expect(summary.textContent).not.toContain(recommendation.proposedChange);
+
+    summary.click();
+    fixture.detectChanges();
+    const details = card.querySelector('.recommendation-details') as HTMLElement;
+
+    expect(card.open).toBe(true);
+    expect(details.textContent).toContain(recommendation.rationale);
+    expect(details.textContent).toContain(recommendation.proposedChange);
+    expect(details.textContent).toContain(recommendation.bottleneck.componentId);
+    expect(details.textContent).toContain('not a measured benchmark result');
+    const relationshipSections = Array.from(details.querySelectorAll('section')).map((section) =>
+      section.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(fixture.nativeElement.textContent).not.toContain('Performance gain: 25%');
+    expect(relationshipSections).toContain('Synergies Works well with recommendation ranks: 2');
+    expect(relationshipSections).toContain(
+      'Conflicts Should not be applied with recommendation ranks: 3',
+    );
+    expect(details.textContent).toContain('public.orders(customer_id)');
+    expect(details.textContent).toContain('slow query plan');
+    expect(details.textContent).not.toContain('Performance gain: 25%');
   });
 
   it('shows a model-judgment fallback for recommendations with empty evidence', () => {
@@ -851,7 +890,103 @@ describe('PredeploymentDiagnosesPage', () => {
     submitDiagnosis(fixture);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Model judgment — no supporting finding');
+    const card = (fixture.nativeElement as HTMLElement).querySelector(
+      '.recommendation-card',
+    ) as HTMLDetailsElement;
+    const summary = card.querySelector('summary') as HTMLElement;
+    summary.click();
+    fixture.detectChanges();
+
+    const details = card.querySelector('.recommendation-details') as HTMLElement;
+    expect(details.textContent).toContain('Model judgment — no supporting finding');
+    expect(details.textContent).not.toContain('Synergies');
+    expect(details.textContent).not.toContain('Conflicts');
+  });
+
+  it('allows multiple recommendations to stay expanded at once', () => {
+    createDiagnosis.mockReturnValue(
+      of(
+        diagnosis({
+          status: 'COMPLETED',
+          recommendations: [
+            diagnosisRecommendation([]),
+            {
+              ...diagnosisRecommendation([]),
+              rank: 2,
+              title: 'Cache the price lookup',
+            },
+          ],
+        }),
+      ),
+    );
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find reliability risks.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+
+    const cards = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.recommendation-card'),
+    ) as HTMLDetailsElement[];
+    cards.forEach((card) => {
+      (card.querySelector('summary') as HTMLElement).click();
+    });
+    fixture.detectChanges();
+
+    expect(cards.map((card) => card.open)).toEqual([true, true]);
+  });
+
+  it('resets recommendation disclosure when the selected diagnosis changes', () => {
+    getDiagnosis.mockImplementation((_projectId: string, id: string) =>
+      of(
+        diagnosis({
+          id,
+          status: 'COMPLETED',
+          request_payload: { goal: `Goal for ${id}` },
+          recommendations: [
+            {
+              ...diagnosisRecommendation([]),
+              title: `Recommendation for ${id}`,
+            },
+          ],
+        }),
+      ),
+    );
+    getDiagnosisResult.mockReturnValue(of(diagnosisResult()));
+    queryParams.next(convertToParamMap({ diagnosis: 'first-run' }));
+    fixture.detectChanges();
+
+    const firstCard = (fixture.nativeElement as HTMLElement).querySelector(
+      '.recommendation-card',
+    ) as HTMLDetailsElement;
+    (firstCard.querySelector('summary') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(firstCard.open).toBe(true);
+
+    queryParams.next(convertToParamMap({ diagnosis: 'second-run' }));
+    fixture.detectChanges();
+
+    const secondCard = (fixture.nativeElement as HTMLElement).querySelector(
+      '.recommendation-card',
+    ) as HTMLDetailsElement;
+    expect(secondCard).toBe(firstCard);
+    expect(secondCard.open).toBe(false);
+    expect(secondCard.querySelector('summary')?.textContent).toContain(
+      'Recommendation for second-run',
+    );
+  });
+
+  it('keeps the empty recommendations state when a completed diagnosis has no recommendations', () => {
+    createDiagnosis.mockReturnValue(of(diagnosis({ status: 'COMPLETED', recommendations: [] })));
+    fixture.componentInstance.openDiagnosisDialog();
+    fixture.detectChanges();
+    setGoal(fixture, 'Find reliability risks.');
+    submitDiagnosis(fixture);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('.recommendation-card')).toHaveLength(0);
+    expect(element.querySelector('.recommendations-unavailable')).not.toBeNull();
   });
 
   it('keeps diagnosis COMPLETED when result retrieval fails', () => {
