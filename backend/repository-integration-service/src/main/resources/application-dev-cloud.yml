@@ -24,8 +24,9 @@ logging:
 
 garage:
   project-service:
-    base-url: ${PROJECT_SERVICE_URL}
-    internal-secret: ${INTERNAL_API_SECRET}
+    uri: ${PROJECT_SERVICE_URI}
+  internal:
+    secret: ${INTERNAL_API_SECRET}
   credentials:
     store: key-vault
     key-vault:

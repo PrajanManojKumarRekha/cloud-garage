@@ -1,5 +1,6 @@
 package com.garage.repositoryintegrationservice.integrations.projects;
 
+import com.garage.repositoryintegrationservice.config.InternalAccessProperties;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProjectServiceUnavailableException;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +18,10 @@ public class ProjectServiceClient implements ProjectAccessChecker, ProjectMetada
   private final String internalSecret;
 
   @Autowired
-  public ProjectServiceClient(ProjectServiceProperties properties) {
-    this(RestClient.builder().baseUrl(properties.baseUrl()).build(), properties.internalSecret());
+  public ProjectServiceClient(
+      ProjectServiceProperties properties, InternalAccessProperties internalAccess) {
+    this(
+        RestClient.builder().baseUrl(properties.uri().toString()).build(), internalAccess.secret());
   }
 
   ProjectServiceClient(RestClient http, String internalSecret) {
@@ -42,7 +45,8 @@ public class ProjectServiceClient implements ProjectAccessChecker, ProjectMetada
               .body(ProjectAccessResponse.class);
       return response != null && response.canAccess();
     } catch (RestClientException exception) {
-      throw new ProjectServiceUnavailableException(exception);
+      throw new ProjectServiceUnavailableException(
+          "Project Service could not answer the access check", exception);
     }
   }
 
@@ -59,7 +63,8 @@ public class ProjectServiceClient implements ProjectAccessChecker, ProjectMetada
           .retrieve()
           .toBodilessEntity();
     } catch (RestClientException exception) {
-      throw new ProjectServiceUnavailableException(exception);
+      throw new ProjectServiceUnavailableException(
+          "Project Service could not store repository metadata", exception);
     }
   }
 }

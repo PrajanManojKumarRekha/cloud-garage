@@ -17,7 +17,7 @@ public class ProjectAccessGuard {
 
   public void requireOwned(UUID projectId, UUID userId) {
     if (!projects.canAccess(projectId, userId)) {
-      throw new ProjectNotFoundException(projectId);
+      throw new ProjectNotFoundException();
     }
   }
 }

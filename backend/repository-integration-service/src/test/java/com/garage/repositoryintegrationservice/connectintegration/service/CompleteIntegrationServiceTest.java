@@ -13,7 +13,7 @@ import com.garage.repositoryintegrationservice.domain.model.SourceControlProvide
 import com.garage.repositoryintegrationservice.integrations.credentials.CredentialStore;
 import com.garage.repositoryintegrationservice.integrations.credentials.RepositoryCredential;
 import com.garage.repositoryintegrationservice.integrations.models.RemoteRepository;
-import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProvider;
+import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviderStub;
 import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviders;
 import com.garage.repositoryintegrationservice.shared.exceptions.InvalidRequestException;
 import java.net.URI;
@@ -151,7 +151,7 @@ class CompleteIntegrationServiceTest {
     }
   }
 
-  private static final class StubProvider implements RepositoryProvider {
+  private static final class StubProvider extends RepositoryProviderStub {
     @Override
     public String name() {
       return "github";

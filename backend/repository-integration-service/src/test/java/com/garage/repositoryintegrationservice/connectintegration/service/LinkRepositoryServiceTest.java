@@ -15,7 +15,7 @@ import com.garage.repositoryintegrationservice.integrations.credentials.Reposito
 import com.garage.repositoryintegrationservice.integrations.models.RemoteRepository;
 import com.garage.repositoryintegrationservice.integrations.projects.ProjectMetadataStore;
 import com.garage.repositoryintegrationservice.integrations.projects.RepositoryMetadata;
-import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProvider;
+import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviderStub;
 import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviders;
 import com.garage.repositoryintegrationservice.shared.exceptions.IntegrationNotFoundException;
 import java.net.URI;
@@ -134,7 +134,7 @@ class LinkRepositoryServiceTest {
     }
   }
 
-  private static final class StubProvider implements RepositoryProvider {
+  private static final class StubProvider extends RepositoryProviderStub {
     @Override
     public String name() {
       return "github";

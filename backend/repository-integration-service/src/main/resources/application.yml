@@ -39,18 +39,12 @@ management:
           include: readinessState,db
 
 garage:
-<<<<<<< HEAD
   internal:
     # Shared secret other Garage services send as X-Internal-Secret; empty switches /internal off.
     secret: ${INTERNAL_API_SECRET:}
   project-service:
     # Asked whether a user owns a project (GET /internal/v1/projects/{id}/can-access).
     uri: ${PROJECT_SERVICE_URI:http://project-service:8080}
-=======
-  project-service:
-    base-url: ${PROJECT_SERVICE_URL:http://project-service:8080}
-    internal-secret: ${INTERNAL_API_SECRET:}
->>>>>>> e6e48c9 (SCRUM-139)
   integrations:
     github:
       client-id: ${GITHUB_OAUTH_CLIENT_ID:}
