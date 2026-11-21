@@ -71,6 +71,7 @@ Service that the user owns the project, and answers `404` when they don't.
 | `POST /{provider}/callback` with `{code, state}` | The connected integration, same shape as the list |
 | `PUT /{provider}/repository` with `{fullName: "owner/repository"}` | `{id, name, url, provider, defaultBranch}` |
 | `DELETE /{provider}` | `204`; the integration is marked `inactive`, not deleted |
+| `GET /repositories` | `{repositories: [{id, name, repositoryUrl, provider, defaultBranch}]}`, the same shape as the internal list below |
 
 The gateway reaches this service as `REPOSITORY_INTEGRATION_SERVICE_URI`; Diagnosis Service uses
 `REPOSITORY_SERVICE_URI`. Both point at the same service.

@@ -10,7 +10,7 @@ import { RepositoryIntegrationsPage } from './repository-integrations';
 describe('RepositoryIntegrationsPage', () => {
   const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
   const integrationsUrl = `/api/v1/projects/${projectId}/integrations`;
-  const repositoriesUrl = `/api/v1/projects/${projectId}/repositories`;
+  const repositoriesUrl = `/api/v1/projects/${projectId}/integrations/repositories`;
   const github: IntegrationDto = {
     id: 'b6f1c1de-8c55-4a43-9a43-6a2f3e1c9d10',
     integrationType: 'source_control',
@@ -69,7 +69,7 @@ describe('RepositoryIntegrationsPage', () => {
 
   function loadPage(integrations: IntegrationDto[], repositories: RepositoryDto[] = []): void {
     http.expectOne(integrationsUrl).flush(integrations);
-    http.expectOne(repositoriesUrl).flush(repositories);
+    http.expectOne(repositoriesUrl).flush({ repositories });
     fixture.detectChanges();
   }
 
@@ -145,7 +145,7 @@ describe('RepositoryIntegrationsPage', () => {
   });
 
   it('shows an error with a retry when the integrations cannot be loaded', () => {
-    http.expectOne(repositoriesUrl).flush([]);
+    http.expectOne(repositoriesUrl).flush({ repositories: [] });
     http.expectOne(integrationsUrl).flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
@@ -161,9 +161,7 @@ describe('RepositoryIntegrationsPage', () => {
 
   it('loads integrations before the project repositories endpoint is available', () => {
     http.expectOne(integrationsUrl).flush([github]);
-    http
-      .expectOne(repositoriesUrl)
-      .flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne(repositoriesUrl).flush(null, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
 
     expect(page().querySelector('app-error-panel')).toBeNull();

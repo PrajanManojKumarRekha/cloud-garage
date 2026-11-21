@@ -1,9 +1,16 @@
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 
+import { IntegrationApiClient } from '../integration/integration-api.client';
 import { ProjectApiClient } from './project-api.client';
 import { ProjectService } from './project.service';
-import { Project, ProjectContextResponse, ProjectDraft, ProjectPage } from './project.types';
+import {
+  Project,
+  ProjectContextResponse,
+  ProjectDraft,
+  ProjectPage,
+  RepositoryDto,
+} from './project.types';
 
 describe('ProjectService', () => {
   const project: Project = {
@@ -40,6 +47,14 @@ describe('ProjectService', () => {
     createComponentRelationship: ReturnType<typeof vi.fn>;
     deleteComponentRelationship: ReturnType<typeof vi.fn>;
   };
+  const repository: RepositoryDto = {
+    id: '5e0a4d2c-8f0b-4c55-9a51-3f3f0ad3b8f1',
+    name: 'project1',
+    repositoryUrl: 'https://github.com/example/project1',
+    provider: 'github',
+    defaultBranch: 'master',
+  };
+  let integrations: { listRepositories: ReturnType<typeof vi.fn> };
   let service: ProjectService;
 
   beforeEach(() => {
@@ -54,7 +69,13 @@ describe('ProjectService', () => {
       createComponentRelationship: vi.fn(),
       deleteComponentRelationship: vi.fn(),
     };
-    TestBed.configureTestingModule({ providers: [{ provide: ProjectApiClient, useValue: api }] });
+    integrations = { listRepositories: vi.fn().mockReturnValue(of([repository])) };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ProjectApiClient, useValue: api },
+        { provide: IntegrationApiClient, useValue: integrations },
+      ],
+    });
     service = TestBed.inject(ProjectService);
   });
 
@@ -90,9 +111,22 @@ describe('ProjectService', () => {
     expect(api.getProjectById).toHaveBeenCalledWith(project.id);
   });
 
-  it('retrieves the project context by project ID', async () => {
-    await expect(firstValueFrom(service.getProjectContext(project.id))).resolves.toEqual(context);
+  it('retrieves the project context with repositories from Repository Integration Service', async () => {
+    await expect(firstValueFrom(service.getProjectContext(project.id))).resolves.toEqual({
+      ...context,
+      repositories: [repository],
+    });
     expect(api.getProjectContext).toHaveBeenCalledWith(project.id);
+    expect(integrations.listRepositories).toHaveBeenCalledWith(project.id);
+  });
+
+  it('still loads the project context when repositories cannot be listed', async () => {
+    integrations.listRepositories.mockReturnValue(throwError(() => new Error('unavailable')));
+
+    await expect(firstValueFrom(service.getProjectContext(project.id))).resolves.toEqual({
+      ...context,
+      repositories: [],
+    });
   });
 
   it('creates a component through the API client', async () => {
