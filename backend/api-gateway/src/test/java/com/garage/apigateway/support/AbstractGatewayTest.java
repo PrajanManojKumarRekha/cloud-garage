@@ -26,14 +26,20 @@ public abstract class AbstractGatewayTest {
 
   protected static final WireMockServer BACKEND =
       new WireMockServer(WireMockConfiguration.options().dynamicPort());
+  protected static final WireMockServer REPOSITORY_BACKEND =
+      new WireMockServer(WireMockConfiguration.options().dynamicPort());
 
   static {
     BACKEND.start();
+    REPOSITORY_BACKEND.start();
   }
 
   @DynamicPropertySource
   static void backendUri(DynamicPropertyRegistry registry) {
     registry.add("PROJECT_SERVICE_URI", () -> "http://localhost:" + BACKEND.port());
+    registry.add(
+        "REPOSITORY_INTEGRATION_SERVICE_URI",
+        () -> "http://localhost:" + REPOSITORY_BACKEND.port());
     registry.add("USER_SERVICE_URI", () -> "http://localhost:" + BACKEND.port());
   }
 
@@ -61,5 +67,6 @@ public abstract class AbstractGatewayTest {
   @AfterEach
   void resetStubs() {
     BACKEND.resetAll();
+    REPOSITORY_BACKEND.resetAll();
   }
 }

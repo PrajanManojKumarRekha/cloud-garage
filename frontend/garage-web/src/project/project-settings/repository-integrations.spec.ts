@@ -159,6 +159,17 @@ describe('RepositoryIntegrationsPage', () => {
     expect(connectButtons().length).toBe(2);
   });
 
+  it('loads integrations before the project repositories endpoint is available', () => {
+    http.expectOne(integrationsUrl).flush([github]);
+    http
+      .expectOne(repositoriesUrl)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+
+    expect(page().querySelector('app-error-panel')).toBeNull();
+    expect(page().querySelector('[data-status="active"]')?.textContent?.trim()).toBe('Connected');
+  });
+
   it('links a repository and shows it', () => {
     loadPage([github]);
 

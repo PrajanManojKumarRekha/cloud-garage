@@ -9,6 +9,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: dev-local
       PROJECT_SERVICE_URI: http://project-service:8080
+      REPOSITORY_INTEGRATION_SERVICE_URI: http://repository-integration-service:8080
       DIAGNOSIS_SERVICE_URI: ${DIAGNOSIS_SERVICE_URI:-http://diagnosis-service:8080}
       USER_SERVICE_URI: http://user-service:8080
       SPRING_DATA_REDIS_HOST: gateway-redis
@@ -21,6 +22,8 @@ services:
       diagnosis-service:
         condition: service_healthy
       project-service:
+        condition: service_healthy
+      repository-integration-service:
         condition: service_healthy
       user-service:
         condition: service_healthy

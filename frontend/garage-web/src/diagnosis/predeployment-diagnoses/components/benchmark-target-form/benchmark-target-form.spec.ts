@@ -144,18 +144,19 @@ describe('BenchmarkTargetForm', () => {
   });
   it('adds and removes requests and parses optional JSON bodies', () => {
     configure();
-    const button = [...fixture.nativeElement.querySelectorAll('button')].find((button: any) =>
-      button.textContent.includes('Add request'),
-    ) as HTMLButtonElement;
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    );
+    const button = buttons.find((button) => button.textContent?.includes('Add request'))!;
     button.click();
     fixture.detectChanges();
     edit('benchmark-request-1-method', 'POST', 'change');
     edit('benchmark-request-1-path', '/orders');
     edit('benchmark-request-1-body', '{"customerId":17}');
     expect(fixture.componentInstance.target()?.requests[1].body).toEqual({ customerId: 17 });
-    const remove = [...fixture.nativeElement.querySelectorAll('button')].find((button: any) =>
-      button.textContent.includes('Remove request 2'),
-    ) as HTMLButtonElement;
+    const remove = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Remove request 2'))!;
     remove.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.target()?.requests.length).toBe(1);

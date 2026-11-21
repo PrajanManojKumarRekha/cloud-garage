@@ -8,5 +8,6 @@ metadata:
 data:
   SPRING_PROFILES_ACTIVE: prod
   PROJECT_SERVICE_URI: http://project-service:8080
+  REPOSITORY_INTEGRATION_SERVICE_URI: http://repository-integration-service:8080
   SPRING_DATA_REDIS_HOST: gateway-redis
   SPRING_DATA_REDIS_PORT: "6379"

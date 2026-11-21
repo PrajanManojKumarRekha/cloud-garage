@@ -1,6 +1,7 @@
 package com.garage.repositoryintegrationservice.api;
 
 import com.garage.repositoryintegrationservice.integrations.credentials.CredentialStoreException;
+import com.garage.repositoryintegrationservice.shared.exceptions.IntegrationNotFoundException;
 import com.garage.repositoryintegrationservice.shared.exceptions.InternalAccessException;
 import com.garage.repositoryintegrationservice.shared.exceptions.InvalidRequestException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProjectNotFoundException;
@@ -9,12 +10,17 @@ import com.garage.repositoryintegrationservice.shared.exceptions.ProviderCommuni
 import com.garage.repositoryintegrationservice.shared.exceptions.RepositoryCredentialUnavailableException;
 import com.garage.repositoryintegrationservice.shared.exceptions.RepositoryNotFoundException;
 import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -34,6 +40,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(ProjectNotFoundException.class)
   ResponseEntity<ProblemDetail> handleProjectNotFound(ProjectNotFoundException exception) {
     return response(HttpStatus.NOT_FOUND, "Project not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(IntegrationNotFoundException.class)
+  ResponseEntity<ProblemDetail> handleIntegrationNotFound(IntegrationNotFoundException exception) {
+    return response(HttpStatus.NOT_FOUND, "Integration not found", exception.getMessage());
   }
 
   @ExceptionHandler(RepositoryNotFoundException.class)
@@ -81,6 +92,29 @@ public class GlobalExceptionHandler {
         "Stored repository credentials could not be read");
   }
 
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException exception) {
+    ProblemDetail problem =
+        problem(HttpStatus.BAD_REQUEST, "Validation failed", "Request validation failed");
+    Map<String, String> errors = new LinkedHashMap<>();
+    for (FieldError error : exception.getBindingResult().getFieldErrors()) {
+      errors.putIfAbsent(error.getField(), safeMessage(error.getDefaultMessage()));
+    }
+    exception
+        .getBindingResult()
+        .getGlobalErrors()
+        .forEach(
+            error ->
+                errors.putIfAbsent(error.getObjectName(), safeMessage(error.getDefaultMessage())));
+    problem.setProperty("errors", errors);
+    return ResponseEntity.badRequest().body(problem);
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  ResponseEntity<ProblemDetail> handleUnreadableBody(HttpMessageNotReadableException exception) {
+    return response(HttpStatus.BAD_REQUEST, "Invalid request", "Request body is not valid JSON");
+  }
+
   // The Diagnosis Service tells "secret not configured" from "service down" by this title.
   @ExceptionHandler(InternalAccessException.class)
   ResponseEntity<ProblemDetail> handleInternalAccess(InternalAccessException exception) {
@@ -116,9 +150,17 @@ public class GlobalExceptionHandler {
 
   private static ResponseEntity<ProblemDetail> response(
       HttpStatus status, String title, String detail) {
+    return ResponseEntity.status(status).body(problem(status, title, detail));
+  }
+
+  private static ProblemDetail problem(HttpStatus status, String title, String detail) {
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
     problem.setTitle(title);
     problem.setType(URI.create("about:blank"));
-    return ResponseEntity.status(status).body(problem);
+    return problem;
+  }
+
+  private static String safeMessage(String message) {
+    return message == null ? "invalid value" : message;
   }
 }
