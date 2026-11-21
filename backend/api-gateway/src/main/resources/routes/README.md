@@ -23,9 +23,10 @@ See [Spring Boot: Merging Complex Types](https://docs.spring.io/spring-boot/refe
 3. Keep specific routes ahead of general routes using explicit order where
    necessary. Routes are evaluated in order: lower order numbers execute first.
    Diagnosis health (order: -1) maps GET `/api/v1/diagnoses/health` to `/health`
-   without identity checks. Project-nested diagnosis routes must come before the
-   general project-service route to ensure `/api/v1/projects/{id}/diagnoses/**`
-   reaches Diagnosis Service instead of Project Service.
+   without identity checks. Project-nested routes must come before the general
+   project-service route: `/api/v1/projects/{id}/diagnoses/**` reaches Diagnosis
+   Service and `/api/v1/projects/{id}/integrations/**` reaches Repository
+   Integration Service instead of Project Service.
 4. Run the gateway tests, including Project Service routing, before merging.
 
 Do not add another imported file defining the same route list. Adding a service

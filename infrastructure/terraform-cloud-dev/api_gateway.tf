@@ -50,6 +50,11 @@ resource "azurerm_container_app" "api_gateway" {
       }
 
       env {
+        name  = "REPOSITORY_INTEGRATION_SERVICE_URI"
+        value = "http://${azurerm_container_app.repository_integration_service.name}"
+      }
+
+      env {
         name  = "SPRING_DATA_REDIS_HOST"
         value = azurerm_container_app.redis.name
       }

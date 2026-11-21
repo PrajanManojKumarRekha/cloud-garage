@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { IntegrationDto, RepositoryDto } from '../project/project.types';
 import { AuthorizationUrlResponse, LinkedRepository, OAuthProvider } from './integration.types';
@@ -9,7 +9,7 @@ import { AuthorizationUrlResponse, LinkedRepository, OAuthProvider } from './int
 export class IntegrationApiClient {
   private readonly http = inject(HttpClient);
 
-  // Integrations live under /api/v1/projects/**, which the gateway routes to the Project Service.
+  // The gateway sends /api/v1/projects/*/integrations/** to Repository Integration Service.
   private readonly baseUrl = '/api/v1/projects';
 
   listIntegrations(projectId: string): Observable<IntegrationDto[]> {
@@ -17,9 +17,9 @@ export class IntegrationApiClient {
   }
 
   listRepositories(projectId: string): Observable<RepositoryDto[]> {
-    return this.http.get<RepositoryDto[]>(
-      `${this.baseUrl}/${encodeURIComponent(projectId)}/repositories`,
-    );
+    return this.http
+      .get<{ repositories: RepositoryDto[] }>(`${this.integrationsUrl(projectId)}/repositories`)
+      .pipe(map((response) => response.repositories));
   }
 
   startAuthorization(

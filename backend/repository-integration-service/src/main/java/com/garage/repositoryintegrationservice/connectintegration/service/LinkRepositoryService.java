@@ -10,8 +10,6 @@ import com.garage.repositoryintegrationservice.domain.model.SourceControlProvide
 import com.garage.repositoryintegrationservice.integrations.credentials.CredentialProvider;
 import com.garage.repositoryintegrationservice.integrations.credentials.RepositoryCredential;
 import com.garage.repositoryintegrationservice.integrations.models.RemoteRepository;
-import com.garage.repositoryintegrationservice.integrations.projects.ProjectMetadataStore;
-import com.garage.repositoryintegrationservice.integrations.projects.RepositoryMetadata;
 import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProvider;
 import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviders;
 import com.garage.repositoryintegrationservice.shared.exceptions.IntegrationNotFoundException;
@@ -27,21 +25,18 @@ public class LinkRepositoryService implements RepositoryLinker {
   private final ProjectIntegrationStore integrations;
   private final CredentialProvider credentials;
   private final RepositoryLinkStore repositories;
-  private final ProjectMetadataStore projectMetadata;
 
   public LinkRepositoryService(
       ProjectAccessGuard projectAccess,
       RepositoryProviders providers,
       ProjectIntegrationStore integrations,
       CredentialProvider credentials,
-      RepositoryLinkStore repositories,
-      ProjectMetadataStore projectMetadata) {
+      RepositoryLinkStore repositories) {
     this.projectAccess = projectAccess;
     this.providers = providers;
     this.integrations = integrations;
     this.credentials = credentials;
     this.repositories = repositories;
-    this.projectMetadata = projectMetadata;
   }
 
   @Override
@@ -73,16 +68,7 @@ public class LinkRepositoryService implements RepositoryLinker {
                         remote.url(),
                         remote.defaultBranch()));
     repository.update(remote.name(), remote.url(), remote.defaultBranch());
-    CodeRepository saved = repositories.save(repository);
-
-    projectMetadata.saveRepository(
-        projectId,
-        new RepositoryMetadata(
-            saved.getRepositoryId(),
-            saved.getName(),
-            saved.getRepositoryUrl(),
-            saved.getProvider().toValue(),
-            saved.getDefaultBranch()));
-    return LinkedRepositoryResponse.from(saved);
+    // Repository data lives only here since SCRUM-115; Project Service keeps just the id.
+    return LinkedRepositoryResponse.from(repositories.save(repository));
   }
 }
