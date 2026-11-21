@@ -10,6 +10,7 @@ from app.jobs.runner import InProcessJobRunner
 from app.sandbox.errors import SandboxFailed, SandboxUnavailable
 from app.sandbox.runner import Measurement
 from app.storage.benchmarks import get_benchmark_runs
+from app.storage.code_changes import get_code_changes
 from app.storage.models import Diagnosis
 from app.storage.specs import get_locked_spec
 from app.spec import verify_lock
@@ -83,9 +84,13 @@ async def test_a_diagnosis_with_a_sandbox_target_is_measured_and_saved(factory):
     with factory[0]() as session:
         result = get_diagnosis_result(session, diagnosis_id)
         saved = get_benchmark_runs(session, diagnosis_id)
+        code_changes = get_code_changes(session, diagnosis_id)
     assert result["source"] == "sandbox"
     assert {v["variantId"]: v.get("notBenchmarkedReason") for v in result["variants"]}["sandboxB"] == "buildFailed"
     assert (len(saved), {run["source"] for run in saved}) == (9, {"sandbox"})
+    assert sorted(row["rank"] for row in code_changes) == [1, 2, 3, 4, 5]
+    assert all(row["files"] == [{"path": "app/checkout.py", "edits": 1, "linesAdded": 1, "linesRemoved": 1}]
+               and row["rebased"] is False for row in code_changes)
     assert load(factory, diagnosis_id)[0].status == "COMPLETED"
 
 
@@ -98,6 +103,7 @@ async def test_without_a_target_the_sandbox_runner_is_not_used(factory):  # noqa
     assert (state.status, runner.requests) == ("COMPLETED", [])
     with factory[0]() as session:
         assert get_diagnosis_result(session, diagnosis_id)["source"] == "none"
+        assert get_code_changes(session, diagnosis_id) == []
 
 
 @pytest.mark.parametrize("error, status, code", [

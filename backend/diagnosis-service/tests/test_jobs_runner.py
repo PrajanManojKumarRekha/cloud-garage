@@ -23,7 +23,7 @@ from app.storage.findings import get_findings
 from app.storage.models import (
     BenchmarkMetricRecord, BenchmarkRunRecord, Diagnosis, DiagnosisFindingRecord, DiagnosisJob,
     DiagnosisResultRecord,
-    LockedSpecRecord, RecommendationRecord, VariantRecommendationRecord, VariantRecord,
+    LockedSpecRecord, RecommendationRecord, VariantCodeChangeRecord, VariantRecommendationRecord, VariantRecord,
 )
 from app.storage.recommendations import get_recommendations
 from app.storage.results import get_diagnosis_result
@@ -104,8 +104,8 @@ def factory(database):  # noqa: F811
     created: list = []
     yield create_session_factory(engine), created
     with Session(engine) as session, session.begin():
-        for model in (DiagnosisFindingRecord, DiagnosisResultRecord, BenchmarkMetricRecord, BenchmarkRunRecord, VariantRecommendationRecord,
-                      VariantRecord, RecommendationRecord, LockedSpecRecord, DiagnosisJob):
+        for model in (DiagnosisFindingRecord, DiagnosisResultRecord, BenchmarkMetricRecord, BenchmarkRunRecord,
+                      VariantCodeChangeRecord, VariantRecommendationRecord, VariantRecord, RecommendationRecord, LockedSpecRecord, DiagnosisJob):
             session.execute(model.__table__.delete().where(model.diagnosis_id.in_(created)))
         session.execute(Diagnosis.__table__.delete().where(Diagnosis.id.in_(created)))
 

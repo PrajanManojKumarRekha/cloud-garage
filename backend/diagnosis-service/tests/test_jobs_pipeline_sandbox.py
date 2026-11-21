@@ -83,6 +83,11 @@ async def test_variants_are_measured_in_sandboxes_with_their_code_changes():
     assert sorted(request.patches) == [1, 2, 3, 4, 5]
     assert request.patches[2]["edits"][0]["replace"] == "SETTING_2 = 2"
     assert request.variant_patches == {}
+    changed = {(row["variantId"], row["rank"]): row for row in outcome.code_changes}
+    assert sorted(changed) == sorted((v["id"], rank) for v in outcome.variants for rank in v["recommendationRanks"])
+    assert all(row["rebased"] is False and row["files"] == [
+        {"path": "app/db.py", "edits": 1, "linesAdded": 1, "linesRemoved": 1}] for row in changed.values())
+    assert "baseline" not in {variant_id for variant_id, _ in changed}
     assert model.calls == 6  # the recommendations, then one code change per recommendation
     assert len(outcome.runs) == 9
     result = outcome.result
@@ -96,7 +101,7 @@ async def test_variants_are_measured_in_sandboxes_with_their_code_changes():
 async def test_changes_that_collide_in_a_variant_are_rebased_for_that_variant():
     model, runner = PoolModel(), Runner()
 
-    await run_experiment(LOCKED, COLLIDING, model, None, job(runner))
+    outcome = await run_experiment(LOCKED, COLLIDING, model, None, job(runner))
 
     [request] = runner.requests
     pairs = {v["id"]: sorted(v["recommendationRanks"]) for v in request.variants
@@ -108,6 +113,9 @@ async def test_changes_that_collide_in_a_variant_are_rebased_for_that_variant():
         assert request.variant_patches[variant_id][later[0]]["edits"][0]["search"] == f"POOL = {first}"
     assert len(model.rebase_prompts) == sum(len(ranks) - 1 for ranks in pairs.values())
     assert model.calls == 6 + len(model.rebase_prompts)
+    rebased_rows = {(row["variantId"], row["rank"]) for row in outcome.code_changes if row["rebased"]}
+    assert rebased_rows == {(variant_id, rank) for variant_id, by_rank in request.variant_patches.items()
+                            for rank in by_rank}
 
 
 @pytest.mark.asyncio
@@ -115,9 +123,10 @@ async def test_a_recommendation_without_a_valid_code_change_is_passed_on_without
     model = ScriptedClient(reply(), patch(1), patch(2), "not json", "not json", patch(4), patch(5))
     runner = Runner()
 
-    await run_experiment(LOCKED, CONTEXT, model, None, job(runner))
+    outcome = await run_experiment(LOCKED, CONTEXT, model, None, job(runner))
 
     assert sorted(runner.requests[0].patches) == [1, 2, 4, 5]
+    assert 3 not in {row["rank"] for row in outcome.code_changes}  # no patch, so no recorded change
 
 
 @pytest.mark.asyncio
@@ -127,3 +136,4 @@ async def test_without_a_sandbox_job_nothing_is_measured_and_no_code_is_asked_fo
     outcome = await run_experiment(LOCKED, CONTEXT, model, None)
 
     assert (outcome.result["source"], outcome.runs, model.calls) == ("none", [], 1)
+    assert outcome.code_changes == []

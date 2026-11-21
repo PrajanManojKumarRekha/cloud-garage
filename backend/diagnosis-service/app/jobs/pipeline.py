@@ -13,13 +13,13 @@ and retry only the ones that may pass, such as a provider outage.
 """
 
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import UUID
 
 from app.jobs.benchmark import BenchmarkRunner
 from app.llm.client import LlmClient
-from app.patches import generate_patches, rebase_variant_patches
+from app.patches import generate_patches, rebase_variant_patches, summarize_variant_changes
 from app.recommendations import ProjectContext, RecommendationResult, generate_recommendations
 from app.sandbox.runner import Measurement, SandboxRequest
 from app.scoring import not_measured_result, score_variants
@@ -35,6 +35,7 @@ class ExperimentOutcome:
     variants: list[dict]
     runs: list[dict]
     result: dict
+    code_changes: list[dict] = field(default_factory=list)  # per variant and rank: files, edit and line counts
 
 
 class SandboxRunner(Protocol):
@@ -82,7 +83,8 @@ async def run_experiment(
             sandbox.diagnosis_id, sandbox.project_id, sandbox.owner_id, locked, variants, patches.patches,
             sandbox.target, rebased))
         result = score_variants(locked, measured.runs, not_benchmarked=measured.not_benchmarked)
-        return ExperimentOutcome(recommendations, variants, measured.runs, result)
+        return ExperimentOutcome(recommendations, variants, measured.runs, result,
+                                 summarize_variant_changes(variants, patches.patches, rebased))
     if runner is None:
         return ExperimentOutcome(recommendations, variants, [], not_measured_result(locked))
     runs = await runner.run(locked, variants, recommendations.recommendations)
