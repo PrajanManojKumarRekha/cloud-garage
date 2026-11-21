@@ -134,6 +134,7 @@ export class PredeploymentDiagnosesPage implements OnInit {
   readonly confirming = signal(false);
   readonly confirmError = signal<string | null>(null);
   readonly pollingError = signal<string | null>(null);
+  readonly expandedRecommendationRanks = signal<ReadonlySet<number>>(new Set<number>());
   readonly diagnosisResult = signal<DiagnosisResult | null>(null);
   readonly resultLoading = signal(false);
   readonly resultError = signal<string | null>(null);
@@ -443,6 +444,15 @@ export class PredeploymentDiagnosesPage implements OnInit {
     return recommendation.evidence?.filter((item) => item.trim().length > 0) ?? [];
   }
 
+  toggleRecommendation(rank: number): void {
+    this.expandedRecommendationRanks.update((expanded) => {
+      const next = new Set(expanded);
+      if (next.has(rank)) next.delete(rank);
+      else next.add(rank);
+      return next;
+    });
+  }
+
   draftSpecFields(payload: unknown): DraftPayloadField[] {
     if (!isRecord(payload)) {
       return [{ label: 'Draft data', value: this.formatDraftPayload(payload) }];
@@ -522,7 +532,10 @@ export class PredeploymentDiagnosesPage implements OnInit {
 
   private selectDiagnosis(diagnosis: DiagnosisDetail, goal: string): void {
     const previousDiagnosisId = this.selectedDiagnosis()?.id;
-    if (previousDiagnosisId !== diagnosis.id) this.resetResultState();
+    if (previousDiagnosisId !== diagnosis.id) {
+      this.resetResultState();
+      this.expandedRecommendationRanks.set(new Set<number>());
+    }
     this.selectedDiagnosis.set(diagnosis);
     this.selectedGoal.set(goal);
     this.diagnosisSelectionError.set(null);
