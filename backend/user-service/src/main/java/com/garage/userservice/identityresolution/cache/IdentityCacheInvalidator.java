@@ -21,12 +21,16 @@ public class IdentityCacheInvalidator {
 
   private final CacheManager cacheManager;
   private final IdentityCacheKeyGenerator keyGenerator;
+  private final IdentityCacheCircuitBreaker circuitBreaker;
   private final Set<String> untrustedKeys = ConcurrentHashMap.newKeySet();
 
   public IdentityCacheInvalidator(
-      CacheManager cacheManager, IdentityCacheKeyGenerator keyGenerator) {
+      CacheManager cacheManager,
+      IdentityCacheKeyGenerator keyGenerator,
+      IdentityCacheCircuitBreaker circuitBreaker) {
     this.cacheManager = cacheManager;
     this.keyGenerator = keyGenerator;
+    this.circuitBreaker = circuitBreaker;
   }
 
   /** Schedules eviction after commit when a transaction is active; otherwise evicts immediately. */
@@ -47,6 +51,9 @@ public class IdentityCacheInvalidator {
 
   /** Returns false while a previously failed eviction cannot be completed. */
   public boolean isCacheTrusted(AuthenticatedIdentity identity) {
+    if (!circuitBreaker.isCallPermitted()) {
+      return false;
+    }
     String key = keyGenerator.generate(identity);
     return !untrustedKeys.contains(key) || evictNow(key);
   }
@@ -62,6 +69,10 @@ public class IdentityCacheInvalidator {
   }
 
   private boolean evictNow(String key) {
+    if (!circuitBreaker.isCallPermitted()) {
+      untrustedKeys.add(key);
+      return false;
+    }
     Cache cache = unwrap(cacheManager.getCache(IdentityCacheConfiguration.IDENTITY_CACHE_NAME));
     if (cache == null) {
       untrustedKeys.remove(key);
@@ -72,6 +83,7 @@ public class IdentityCacheInvalidator {
       untrustedKeys.remove(key);
       return true;
     } catch (RuntimeException exception) {
+      circuitBreaker.recordFailure();
       untrustedKeys.add(key);
       log.error(
           "Failed to invalidate identity cache key={}; PostgreSQL will be used until eviction succeeds",

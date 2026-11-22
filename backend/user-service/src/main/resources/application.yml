@@ -57,6 +57,9 @@ management:
                     include: readinessState,db
 
 garage:
+    identity-cache:
+        # Avoid paying the Redis timeout on every request during an outage.
+        circuit-breaker-open-duration: ${IDENTITY_CACHE_CIRCUIT_BREAKER_OPEN_DURATION:30s}
     account-deletion:
         outbox:
             enabled: ${ACCOUNT_DELETION_OUTBOX_ENABLED:false}

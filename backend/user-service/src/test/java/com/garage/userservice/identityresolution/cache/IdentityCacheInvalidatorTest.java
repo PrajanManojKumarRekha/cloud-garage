@@ -26,13 +26,16 @@ class IdentityCacheInvalidatorTest {
   private final CacheManager cacheManager = mock(CacheManager.class);
   private final Cache cache = mock(Cache.class);
   private final IdentityCacheKeyGenerator keyGenerator = mock(IdentityCacheKeyGenerator.class);
+  private final IdentityCacheCircuitBreaker circuitBreaker =
+      mock(IdentityCacheCircuitBreaker.class);
   private IdentityCacheInvalidator invalidator;
 
   @BeforeEach
   void setUp() {
     when(cacheManager.getCache(IdentityCacheConfiguration.IDENTITY_CACHE_NAME)).thenReturn(cache);
     when(keyGenerator.generate(IDENTITY)).thenReturn(KEY);
-    invalidator = new IdentityCacheInvalidator(cacheManager, keyGenerator);
+    when(circuitBreaker.isCallPermitted()).thenReturn(true);
+    invalidator = new IdentityCacheInvalidator(cacheManager, keyGenerator, circuitBreaker);
   }
 
   @AfterEach
@@ -82,5 +85,15 @@ class IdentityCacheInvalidatorTest {
     assertThat(invalidator.isCacheTrusted(IDENTITY)).isTrue();
     assertThat(invalidator.isUntrusted(IDENTITY)).isFalse();
     verify(cache, org.mockito.Mockito.times(2)).evict(KEY);
+  }
+
+  @Test
+  void openCircuitSkipsRedisForReadsAndEvictions() {
+    when(circuitBreaker.isCallPermitted()).thenReturn(false);
+
+    invalidator.invalidate(IDENTITY);
+
+    assertThat(invalidator.isCacheTrusted(IDENTITY)).isFalse();
+    verify(cache, never()).evict(KEY);
   }
 }

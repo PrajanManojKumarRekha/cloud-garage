@@ -1,6 +1,7 @@
 package com.garage.userservice.config;
 
 import com.garage.userservice.api.dto.UserResponse;
+import com.garage.userservice.identityresolution.cache.IdentityCacheCircuitBreaker;
 import com.garage.userservice.identityresolution.cache.IdentityCacheErrorHandler;
 import com.garage.userservice.identityresolution.cache.IdentityCacheInvalidator;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -56,11 +57,12 @@ public class IdentityCacheConfiguration {
   }
 
   @Bean
-  CachingConfigurer cachingConfigurer(IdentityCacheInvalidator invalidator) {
+  CachingConfigurer cachingConfigurer(
+      IdentityCacheInvalidator invalidator, IdentityCacheCircuitBreaker circuitBreaker) {
     return new CachingConfigurer() {
       @Override
       public CacheErrorHandler errorHandler() {
-        return new IdentityCacheErrorHandler(invalidator);
+        return new IdentityCacheErrorHandler(invalidator, circuitBreaker);
       }
     };
   }

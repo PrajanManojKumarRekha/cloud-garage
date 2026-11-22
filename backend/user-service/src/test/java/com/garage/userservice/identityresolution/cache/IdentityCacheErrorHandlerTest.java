@@ -11,7 +11,10 @@ import org.springframework.cache.Cache;
 class IdentityCacheErrorHandlerTest {
 
   private final IdentityCacheInvalidator invalidator = mock(IdentityCacheInvalidator.class);
-  private final IdentityCacheErrorHandler handler = new IdentityCacheErrorHandler(invalidator);
+  private final IdentityCacheCircuitBreaker circuitBreaker =
+      mock(IdentityCacheCircuitBreaker.class);
+  private final IdentityCacheErrorHandler handler =
+      new IdentityCacheErrorHandler(invalidator, circuitBreaker);
   private final Cache cache = cache();
   private final RuntimeException failure = new IllegalStateException("redis unavailable");
 
@@ -22,6 +25,8 @@ class IdentityCacheErrorHandlerTest {
     assertThatNoException()
         .isThrownBy(
             () -> handler.handleCachePutError(failure, cache, "hashed-key", "cached-value"));
+
+    verify(circuitBreaker, org.mockito.Mockito.times(2)).recordFailure();
   }
 
   @Test
@@ -30,6 +35,7 @@ class IdentityCacheErrorHandlerTest {
         .isThrownBy(() -> handler.handleCacheEvictError(failure, cache, "hashed-key"));
 
     verify(invalidator).markUntrusted("hashed-key");
+    verify(circuitBreaker).recordFailure();
   }
 
   @Test

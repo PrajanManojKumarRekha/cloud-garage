@@ -10,13 +10,17 @@ public class IdentityCacheErrorHandler implements CacheErrorHandler {
 
   private static final Logger log = LoggerFactory.getLogger(IdentityCacheErrorHandler.class);
   private final IdentityCacheInvalidator invalidator;
+  private final IdentityCacheCircuitBreaker circuitBreaker;
 
-  public IdentityCacheErrorHandler(IdentityCacheInvalidator invalidator) {
+  public IdentityCacheErrorHandler(
+      IdentityCacheInvalidator invalidator, IdentityCacheCircuitBreaker circuitBreaker) {
     this.invalidator = invalidator;
+    this.circuitBreaker = circuitBreaker;
   }
 
   @Override
   public void handleCacheGetError(RuntimeException exception, Cache cache, Object key) {
+    circuitBreaker.recordFailure();
     log.warn(
         "Identity cache get failed for cache={} key={}; serving from PostgreSQL",
         cache.getName(),
@@ -27,6 +31,7 @@ public class IdentityCacheErrorHandler implements CacheErrorHandler {
   @Override
   public void handleCachePutError(
       RuntimeException exception, Cache cache, Object key, Object value) {
+    circuitBreaker.recordFailure();
     log.warn(
         "Identity cache put failed for cache={} key={}; response still returned from PostgreSQL",
         cache.getName(),
@@ -36,6 +41,7 @@ public class IdentityCacheErrorHandler implements CacheErrorHandler {
 
   @Override
   public void handleCacheEvictError(RuntimeException exception, Cache cache, Object key) {
+    circuitBreaker.recordFailure();
     invalidator.markUntrusted(key);
     log.error(
         "Identity cache eviction failed for cache={} key={}; PostgreSQL will be used until eviction succeeds",
@@ -46,6 +52,7 @@ public class IdentityCacheErrorHandler implements CacheErrorHandler {
 
   @Override
   public void handleCacheClearError(RuntimeException exception, Cache cache) {
+    circuitBreaker.recordFailure();
     log.error("Identity cache clear failed for cache={}", cache.getName(), exception);
     throw exception;
   }
