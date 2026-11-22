@@ -3,6 +3,7 @@ package com.garage.userservice.updateuser.service;
 import com.garage.userservice.api.dto.UserResponse;
 import com.garage.userservice.domain.model.User;
 import com.garage.userservice.domain.model.UserStatus;
+import com.garage.userservice.identityresolution.cache.IdentityCacheInvalidator;
 import com.garage.userservice.repository.UserRepository;
 import com.garage.userservice.shared.exceptions.AccountDeletionInProgressException;
 import com.garage.userservice.shared.exceptions.UserNotFoundException;
@@ -15,9 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class UpdateUserService {
 
   private final UserRepository repository;
+  private final IdentityCacheInvalidator cacheInvalidator;
 
-  public UpdateUserService(UserRepository repository) {
+  public UpdateUserService(UserRepository repository, IdentityCacheInvalidator cacheInvalidator) {
     this.repository = repository;
+    this.cacheInvalidator = cacheInvalidator;
   }
 
   @Transactional
@@ -32,6 +35,8 @@ public class UpdateUserService {
     }
 
     user.updateDisplayName(request.displayName());
-    return UserResponse.from(repository.saveAndFlush(user));
+    UserResponse response = UserResponse.from(repository.saveAndFlush(user));
+    cacheInvalidator.invalidate(identity);
+    return response;
   }
 }

@@ -3,6 +3,7 @@ package com.garage.userservice.createuser.service;
 import com.garage.userservice.api.dto.UserResponse;
 import com.garage.userservice.createuser.dto.CreateUserRequest;
 import com.garage.userservice.domain.model.User;
+import com.garage.userservice.identityresolution.cache.IdentityCacheInvalidator;
 import com.garage.userservice.repository.UserRepository;
 import com.garage.userservice.shared.exceptions.UserAlreadyExistsException;
 import com.garage.userservice.shared.identity.AuthenticatedIdentity;
@@ -14,9 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class CreateUserService {
 
   private final UserRepository repository;
+  private final IdentityCacheInvalidator cacheInvalidator;
 
-  public CreateUserService(UserRepository repository) {
+  public CreateUserService(UserRepository repository, IdentityCacheInvalidator cacheInvalidator) {
     this.repository = repository;
+    this.cacheInvalidator = cacheInvalidator;
   }
 
   @Transactional
@@ -30,7 +33,9 @@ public class CreateUserService {
     User user =
         new User(identity.issuer(), identity.subject(), request.email(), request.displayName());
     try {
-      return UserResponse.from(repository.saveAndFlush(user));
+      UserResponse response = UserResponse.from(repository.saveAndFlush(user));
+      cacheInvalidator.invalidate(identity);
+      return response;
     } catch (DataIntegrityViolationException exception) {
       throw new UserAlreadyExistsException(exception);
     }

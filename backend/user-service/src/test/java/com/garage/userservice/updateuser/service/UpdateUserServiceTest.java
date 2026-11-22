@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.garage.userservice.domain.model.User;
+import com.garage.userservice.identityresolution.cache.IdentityCacheInvalidator;
 import com.garage.userservice.repository.UserRepository;
 import com.garage.userservice.shared.exceptions.AccountDeletionInProgressException;
 import com.garage.userservice.shared.exceptions.UserNotFoundException;
@@ -26,6 +27,7 @@ class UpdateUserServiceTest {
       new AuthenticatedIdentity("https://garage.us.auth0.com/", "auth0|alice");
 
   @Mock private UserRepository repository;
+  @Mock private IdentityCacheInvalidator cacheInvalidator;
 
   @InjectMocks private UpdateUserService service;
 
@@ -46,6 +48,7 @@ class UpdateUserServiceTest {
     assertThat(response.displayName()).isEqualTo("Alice Cooper");
     assertThat(response.email()).isEqualTo("alice@example.com");
     verify(repository).saveAndFlush(user);
+    verify(cacheInvalidator).invalidate(IDENTITY);
   }
 
   @Test
@@ -58,6 +61,7 @@ class UpdateUserServiceTest {
         .hasMessage("No Garage account exists for this authenticated identity");
 
     verify(repository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+    verify(cacheInvalidator, never()).invalidate(IDENTITY);
   }
 
   @Test
@@ -72,5 +76,6 @@ class UpdateUserServiceTest {
 
     assertThat(user.getDisplayName()).isEqualTo("Alice");
     verify(repository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+    verify(cacheInvalidator, never()).invalidate(IDENTITY);
   }
 }

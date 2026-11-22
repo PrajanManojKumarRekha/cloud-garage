@@ -174,6 +174,8 @@ services:
       USER_DB_URL: jdbc:postgresql://project-postgres:5432/garage_user
       USER_DB_USERNAME: garage
       USER_DB_PASSWORD: garage
+      SPRING_DATA_REDIS_HOST: user-redis
+      SPRING_DATA_REDIS_PORT: 6379
       JWT_ISSUER_URI: ${JWT_ISSUER_URI}
       JWT_AUDIENCE: ${JWT_AUDIENCE}
       RABBITMQ_HOST: rabbitmq
@@ -185,6 +187,9 @@ services:
     depends_on:
       project-postgres:
         condition: service_healthy
+      # Started, not healthy: User Service falls back to PostgreSQL while Redis is unavailable.
+      user-redis:
+        condition: service_started
       rabbitmq:
         condition: service_healthy
     healthcheck:
@@ -242,6 +247,22 @@ services:
     command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
     ports:
       - "${PROJECT_REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # User identity cache; isolated from project and gateway cache state.
+  user-redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "${USER_REDIS_PORT:-6381}:6379"
     healthcheck:
       test:
         - CMD

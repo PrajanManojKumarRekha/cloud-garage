@@ -12,6 +12,7 @@ import com.garage.userservice.accountdeletion.model.AccountDeletionJobStatus;
 import com.garage.userservice.accountdeletion.repository.AccountDeletionJobRepository;
 import com.garage.userservice.domain.model.User;
 import com.garage.userservice.domain.model.UserStatus;
+import com.garage.userservice.identityresolution.cache.IdentityCacheInvalidator;
 import com.garage.userservice.outbox.model.OutboxEvent;
 import com.garage.userservice.outbox.repository.OutboxEventRepository;
 import com.garage.userservice.repository.UserRepository;
@@ -40,6 +41,7 @@ class RequestAccountDeletionServiceTest {
   @Mock private UserRepository userRepository;
   @Mock private AccountDeletionJobRepository jobRepository;
   @Mock private OutboxEventRepository outboxRepository;
+  @Mock private IdentityCacheInvalidator cacheInvalidator;
 
   @InjectMocks private RequestAccountDeletionService service;
 
@@ -72,6 +74,7 @@ class RequestAccountDeletionServiceTest {
     assertThat(eventCaptor.getValue().getPayload())
         .contains(JOB_ID.toString(), USER_ID.toString(), REQUESTED_AT.toString())
         .doesNotContain(IDENTITY.issuer(), IDENTITY.subject());
+    verify(cacheInvalidator).invalidate(IDENTITY);
   }
 
   @Test
@@ -94,6 +97,7 @@ class RequestAccountDeletionServiceTest {
     assertThat(user.getStatus()).isEqualTo(UserStatus.DELETING);
     verify(jobRepository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
     verify(outboxRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    verify(cacheInvalidator).invalidate(IDENTITY);
   }
 
   @Test
@@ -107,6 +111,7 @@ class RequestAccountDeletionServiceTest {
 
     verify(jobRepository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
     verify(outboxRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    verify(cacheInvalidator, never()).invalidate(IDENTITY);
   }
 
   private static User activeUser() {
