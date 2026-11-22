@@ -3,6 +3,7 @@ package com.garage.userservice.identityresolution.cache;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +17,7 @@ public class IdentityCacheCircuitBreaker {
   private final LongSupplier nanoTime;
   private final AtomicLong openUntilNanos = new AtomicLong(Long.MIN_VALUE);
 
+  @Autowired
   public IdentityCacheCircuitBreaker(
       @Value("${garage.identity-cache.circuit-breaker-open-duration:30s}") Duration openDuration) {
     this(openDuration, System::nanoTime);
