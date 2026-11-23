@@ -29,4 +29,8 @@ locals {
   project_service_image                = "${data.azurerm_container_registry.main.login_server}/project-service:${var.project_service_image_tag}"
   user_service_image                   = "${data.azurerm_container_registry.main.login_server}/user-service:${var.user_service_image_tag}"
   repository_integration_service_image = "${data.azurerm_container_registry.main.login_server}/repository-integration-service:${var.repository_integration_service_image_tag}"
+
+  # The app's own name is also its internal address (http://diagnosis-service), which it passes to the sandbox so
+  # reports find their way back; a resource cannot refer to its own name, so the name lives here.
+  diagnosis_service_name = "diagnosis-service"
 }

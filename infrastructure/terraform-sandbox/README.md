@@ -69,6 +69,10 @@ terraform -chdir=infrastructure/terraform-sandbox plan -var-file=environments/de
 
 ## What the diagnosis app needs (set by whoever deploys it)
 
+In Azure, `infrastructure/terraform-cloud-dev` sets these from two variables: `diagnosis_sandbox_backend` (`none` by
+default, so nothing changes until it is `remote`) and `diagnosis_sandbox_storage_account_url` (the output below).
+`AZURE_CLIENT_ID` is already set there.
+
 - `DIAGNOSIS_SANDBOX_BACKEND=remote`
 - `DIAGNOSIS_SANDBOX_STORAGE_ACCOUNT_URL=<the storage_account_url output>`
 - `DIAGNOSIS_SANDBOX_RESULTS_URL=<the diagnosis service's own internal address>`

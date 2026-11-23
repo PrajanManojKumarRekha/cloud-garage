@@ -21,3 +21,11 @@ tags = {
   managed_by  = "terraform"
   project     = "garage"
 }
+
+# Real benchmarking in the Azure sandbox (SCRUM-147). Keep "none" until the sandbox worker VM is running (see
+# infrastructure/terraform-sandbox/README.md); then set "remote" and the storage URL from that stack's output.
+diagnosis_sandbox_backend = "none"
+# diagnosis_sandbox_storage_account_url = "<storage_account_url output of terraform-sandbox>"
+
+# 0 lets the Repository Integration Service scale to zero; 1 keeps it warm (for example while benchmarking).
+repository_integration_service_min_replicas = 0
