@@ -35,8 +35,11 @@ from app.jobs.messages import JobMessage
 from app.jobs.pipeline import ExperimentOutcome, SandboxJob, SandboxRunner, draft_spec, run_experiment
 from app.llm.client import LlmClient
 from app.recommendations import ProjectContext
+from app.recommendations.findings import find_evidence
 from app.spec import LockedSpec, lock_spec, utc_now
 from app.storage.benchmarks import save_benchmark_run
+from app.storage.code_changes import save_code_changes
+from app.storage.findings import save_findings
 from app.storage.models import Diagnosis, DiagnosisJob
 from app.storage.recommendations import save_recommendations
 from app.storage.results import complete_diagnosis
@@ -283,7 +286,9 @@ class InProcessJobRunner:
         with self.sessions.begin() as session:
             save_recommendations(session, diagnosis_id, {"recommendations": outcome.recommendations.recommendations},
                                  context, spec_hash=outcome.recommendations.spec_hash, contracts_dir=self.contracts_dir)
+            save_findings(session, diagnosis_id, find_evidence(context))
             save_variants(session, diagnosis_id, outcome.variants, self.contracts_dir)
+            save_code_changes(session, diagnosis_id, outcome.code_changes)
             for run in outcome.runs:
                 save_benchmark_run(session, diagnosis_id, run, self.contracts_dir)
             complete_diagnosis(session, diagnosis_id, job_id, outcome.result, self.contracts_dir)

@@ -21,6 +21,14 @@ PROJECT = ProjectContext(
     tables=(ORDERS,),
 )
 BARE = ProjectContext(goal="faster", repo_summary="", files=[], components=[Component(API, "checkout-api")])
+# The same table name, public.orders, in two database components, neither with a primary key: two findings, one key.
+DB2 = "33333333-3333-4333-8333-333333333333"
+TWINS = ProjectContext(
+    goal="faster", repo_summary="", files=[],
+    components=[Component(API, "checkout-api"), Component(DB, "orders-db"), Component(DB2, "reports-db")],
+    tables=tuple(DatabaseTable(component, "public", "orders", None, columns=(Column("id", "bigint", False, False),))
+                 for component in (DB, DB2)),
+)
 SPEC = {"metrics": ["latencyP95"], "primaryMetric": {"metric": "latencyP95", "direction": "min"},
         "weights": {"latencyP95": 1}, "constraints": []}
 _CONTRACTS = default_contracts_dir()
@@ -119,6 +127,23 @@ def test_a_finding_with_no_component_can_back_any_bottleneck():
                              files=[SourceFile("scripts/report.py", LOOP)])
 
     assert problems(recommendation(1, DB, ["scripts/report.py:2"]), project) == []
+
+
+def test_the_prompt_lists_both_findings_when_two_components_share_a_table_name():
+    assert block(text_of(TWINS), "evidence").splitlines() == [
+        f"public.orders | missingPrimaryKey | orders-db ({DB}) | table has no primary key column",
+        f"public.orders | missingPrimaryKey | reports-db ({DB2}) | table has no primary key column",
+    ]
+
+
+def test_a_key_shared_by_two_components_can_be_cited_for_either_bottleneck():
+    assert problems(recommendation(1, DB, ["public.orders"]), TWINS) == []
+    assert problems(recommendation(1, DB2, ["public.orders"]), TWINS) == []
+
+
+def test_a_key_shared_by_two_components_is_refused_for_a_bottleneck_in_a_third():
+    assert problems(recommendation(1, API, ["public.orders"]), TWINS) == [
+        ("recommendations[0].evidence[0]", "'public.orders' is a finding in another component, not the bottleneck's")]
 
 
 def test_with_no_findings_any_citation_is_a_problem():

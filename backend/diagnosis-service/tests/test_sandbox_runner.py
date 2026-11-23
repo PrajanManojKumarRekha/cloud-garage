@@ -81,6 +81,7 @@ class Backend:
         self.sessions, self.behaviour = sessions, behaviour or {}
         self.built: list[tuple[str, dict]] = []
         self.started: list[ExecutionSpec] = []
+        self.owners: list[tuple[str, str]] = []
         self.stopped: list[str] = []
         self.removed: list[str] = []
         self.active = self.most_active = 0
@@ -99,8 +100,9 @@ class Backend:
         if self.behaviour.get(variant) == "build_fails":
             raise BuildFailed("step 2/5 failed: pip install")
 
-    async def start(self, spec: ExecutionSpec) -> str:
+    async def start(self, spec: ExecutionSpec, diagnosis_id: str, worker_id: str) -> str:
         self.started.append(spec)
+        self.owners.append((diagnosis_id, worker_id))
         behaviour = self.behaviour.get(spec.variant_id, "report")
         if behaviour == "start_fails":
             raise StartFailed("the seed command exited with 1")
@@ -178,6 +180,7 @@ async def test_the_sandbox_is_told_the_workload_and_where_to_report(setup):
     assert (spec.variant_id, spec.seeds, spec.duration_seconds, spec.virtual_users) == ("baseline", [7, 8, 9], 60, 10)
     assert (spec.metrics, spec.gate) == (LOCKED.spec["metrics"], LOCKED.spec["correctnessGate"])
     assert spec.results_url == f"http://diagnosis:8080/internal/v1/sandbox-executions/{spec.execution_id}/results"
+    assert {owner for owner, _ in backend.owners} == {str(setup[1][0])}
     assert spec.timeout_seconds == 300 + 3 * (60 + 15)
     assert spec.target == TARGET
     assert spec.token not in repr(spec)

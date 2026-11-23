@@ -10,6 +10,7 @@ import {
 import {
   CreateDiagnosisRequest,
   DiagnosisDetail,
+  DiagnosisEvidence,
   DiagnosisPage,
   DiagnosisResult,
   DiagnosisStatus,
@@ -50,6 +51,15 @@ export class DiagnosisApiClient {
   getProjectDiagnosisResult(projectId: string, diagnosisId: string): Observable<DiagnosisResult> {
     return this.http.get<DiagnosisResult>(
       `/api/v1/projects/${encodeURIComponent(projectId)}/diagnoses/${encodeURIComponent(diagnosisId)}/result`,
+    );
+  }
+
+  getProjectDiagnosisEvidence(
+    projectId: string,
+    diagnosisId: string,
+  ): Observable<DiagnosisEvidence> {
+    return this.http.get<DiagnosisEvidence>(
+      `/api/v1/projects/${encodeURIComponent(projectId)}/diagnoses/${encodeURIComponent(diagnosisId)}/evidence`,
     );
   }
 

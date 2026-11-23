@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/diagnosis-evidence.schema.json",
+  "title": "DiagnosisEvidence",
+  "description": "What stands behind a COMPLETED diagnosis: the findings its recommendations cite, the code changes each variant was built with, every benchmark run, and how the numbers were measured. It adds nothing computed to the result; it is read from what the run saved, so it always agrees with the DiagnosisResult. Findings and code changes are saved while a run happens, so diagnoses completed before that existed have none: `recorded` says whether there is anything to show, and an empty list with `recorded` false means not recorded, not none found. Code changes hold file paths and counts only, never the repository's code (the code is deleted after each run). Rules across records are enforced by the evidence reader, not this schema: every run, change and result entry belongs to the same diagnosis, and run numbers and seeds are exactly those saved.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["measuredWith", "recorded", "findings", "recommendations", "variants"],
+  "properties": {
+    "measuredWith": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["durationSeconds", "virtualUsers", "runs", "seed", "source"],
+      "description": "How the numbers were measured, from the locked spec: each variant ran `runs` times for `durationSeconds` with `virtualUsers` at once, and run N used seed + N - 1.",
+      "properties": {
+        "durationSeconds": { "type": "integer", "minimum": 1 },
+        "virtualUsers": { "type": "integer", "minimum": 1 },
+        "runs": { "type": "integer", "minimum": 3, "maximum": 5 },
+        "seed": { "type": "integer", "minimum": 0 },
+        "source": { "$ref": "diagnosis-result.schema.json#/properties/source" }
+      }
+    },
+    "recorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["findings", "codeChanges"],
+      "description": "Whether any findings, or any code changes, were saved for this diagnosis. False for a diagnosis completed before they were saved, and for one that was not benchmarked in a sandbox (which builds no code).",
+      "properties": {
+        "findings": { "type": "boolean" },
+        "codeChanges": { "type": "boolean" }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 50,
+      "description": "Every finding detected for the project, in detected order, whether or not a recommendation cites it.",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "recommendations": {
+      "type": "array",
+      "maxItems": 5,
+      "description": "One entry per recommendation, in rank order.",
+      "items": { "$ref": "#/$defs/recommendationEvidence" }
+    },
+    "variants": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "One entry per variant, in id order.",
+      "items": { "$ref": "#/$defs/variantEvidence" }
+    }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "kind", "componentId", "detail"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "description": "What a recommendation cites, such as public.orders(customer_id) or services/checkout/totals.py:4. Not unique: the same table name in two database components gives two findings with the same key, told apart by componentId." },
+        "kind": { "enum": ["unindexedForeignKey", "missingPrimaryKey", "queryInLoop"] },
+        "componentId": { "type": ["string", "null"], "maxLength": 100, "description": "The project component the finding is in, or null when it is not in one." },
+        "detail": { "type": "string", "minLength": 1, "description": "One line saying what was found." }
+      }
+    },
+    "recommendationEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rank", "title", "bottleneck", "citedFindings", "evidenceStatus"],
+      "properties": {
+        "rank": { "$ref": "recommendation.schema.json#/$defs/rank" },
+        "title": { "$ref": "recommendation.schema.json#/properties/title" },
+        "bottleneck": { "$ref": "recommendation.schema.json#/properties/bottleneck" },
+        "citedFindings": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 5,
+          "description": "Keys of the findings this recommendation cites. Empty means it rests on the model's judgment alone. A key with no matching entry in `findings` was cited but its details were not recorded. A key can match several entries, one per component.",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "evidenceStatus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["level", "reason"],
+          "description": "How much stands behind this recommendation. sufficient: it cites findings and a variant holding it has at least 3 good runs. limited: only one of the two. none: neither.",
+          "properties": {
+            "level": { "enum": ["sufficient", "limited", "none"] },
+            "reason": { "type": "string", "minLength": 1, "maxLength": 300, "description": "One plain-language sentence saying why." }
+          }
+        }
+      }
+    },
+    "variantEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "recommendationRanks", "disposition", "codeChanges", "runs"],
+      "properties": {
+        "id": { "$ref": "variant.schema.json#/properties/id" },
+        "recommendationRanks": { "$ref": "variant.schema.json#/properties/recommendationRanks" },
+        "disposition": { "$ref": "diagnosis-result.schema.json#/$defs/variantSummary/properties/disposition" },
+        "notBenchmarkedReason": { "$ref": "diagnosis-result.schema.json#/$defs/variantSummary/properties/notBenchmarkedReason" },
+        "codeChanges": {
+          "type": "array",
+          "description": "What each recommendation in this variant changed, as the variant was built (a rebased patch where one was used). Empty when none were saved.",
+          "items": { "$ref": "#/$defs/codeChange" }
+        },
+        "runs": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Every saved run of this variant in run order, including runs that errored. Empty for a variant that was never benchmarked.",
+          "items": { "$ref": "#/$defs/run" }
+        }
+      }
+    },
+    "codeChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rank", "rebased", "files"],
+      "properties": {
+        "rank": { "$ref": "recommendation.schema.json#/$defs/rank" },
+        "rebased": { "type": "boolean", "description": "True when this variant used its own patch, written on top of its earlier recommendations' changes." },
+        "files": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "edits", "linesAdded", "linesRemoved"],
+            "properties": {
+              "path": { "$ref": "common.schema.json#/$defs/relativePath" },
+              "edits": { "type": "integer", "minimum": 0 },
+              "linesAdded": { "type": "integer", "minimum": 0 },
+              "linesRemoved": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runNumber", "seed", "outcome", "startedAt", "finishedAt"],
+      "description": "One run exactly as saved (see benchmark-result.schema.json). Metrics and correctness only when it finished ok; an error message only when it errored.",
+      "properties": {
+        "runNumber": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "seed": { "type": "integer", "minimum": 0 },
+        "outcome": { "enum": ["ok", "errored"] },
+        "errorMessage": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "metrics": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "common.schema.json#/$defs/metric" },
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        },
+        "correctness": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "benchmark-result.schema.json#/$defs/checkResult" }
+        },
+        "startedAt": { "$ref": "common.schema.json#/$defs/utcTimestamp" },
+        "finishedAt": { "$ref": "common.schema.json#/$defs/utcTimestamp" }
+      }
+    }
+  }
+}

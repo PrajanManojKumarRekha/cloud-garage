@@ -5,7 +5,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
-    CheckConstraint, DateTime, FetchedValue, ForeignKey, ForeignKeyConstraint, Index,
+    Boolean, CheckConstraint, DateTime, FetchedValue, ForeignKey, ForeignKeyConstraint, Index,
     Integer, Numeric, String, Text, UniqueConstraint, Uuid, text,
 )
 from sqlalchemy.dialects.postgresql import BYTEA, JSONB
@@ -155,6 +155,31 @@ class RecommendationRecord(Base):
     diagnosis: Mapped[Diagnosis] = relationship(back_populates="recommendations")
 
 
+class DiagnosisFindingRecord(Base):
+    """A deterministic finding saved while the code was still available.
+
+    `position` is the finding's place in the detected order and identifies it within the diagnosis. `key` is what a
+    recommendation cites and is not unique: the same table name in two database components gives two findings.
+    """
+
+    __tablename__ = "diagnosis_findings"
+    __table_args__ = (
+        CheckConstraint("kind IN ('unindexedForeignKey','missingPrimaryKey','queryInLoop')",
+                        name="ck_diagnosis_findings_kind"),
+        CheckConstraint("position >= 0", name="ck_diagnosis_findings_position"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_diagnosis_findings_diagnosis", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    position: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    key: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(30))
+    component_id: Mapped[str | None] = mapped_column(String(100))
+    detail: Mapped[str] = mapped_column(Text)
+
+
 class VariantRecord(Base):
     """One experiment choice; recommendation membership is stored in link rows."""
 
@@ -176,6 +201,45 @@ class VariantRecord(Base):
     benchmark_runs: Mapped[list["BenchmarkRunRecord"]] = relationship(
         back_populates="variant", passive_deletes="all", order_by="BenchmarkRunRecord.run_number",
     )
+
+
+# `files` may hold only counts and paths: an array of at most 50 entries, each with exactly these four keys.
+CODE_CHANGE_KEYS_ONLY = (
+    "NOT jsonb_path_exists(files, "
+    "'$[*].keyvalue() ? (@.key != \"path\" && @.key != \"edits\" && @.key != \"linesAdded\" && @.key != \"linesRemoved\")')"
+)
+CODE_CHANGE_KEYS_PRESENT = (
+    "NOT jsonb_path_exists(files, "
+    "'$[*] ? (!(exists(@.path) && exists(@.edits) && exists(@.linesAdded) && exists(@.linesRemoved)))')"
+)
+CODE_CHANGE_TYPES = (
+    "NOT jsonb_path_exists(files, "
+    "'$[*] ? (@.path.type() != \"string\" || @.edits.type() != \"number\" || "
+    "@.linesAdded.type() != \"number\" || @.linesRemoved.type() != \"number\")')"
+)
+
+
+class VariantCodeChangeRecord(Base):
+    """What one recommendation changed in one variant's build: per file, edit and line counts. Never code."""
+
+    __tablename__ = "variant_code_changes"
+    __table_args__ = (
+        ForeignKeyConstraint(["diagnosis_id", "variant_id"], ["variants.diagnosis_id", "variants.variant_id"],
+                             name="fk_variant_code_changes_variant", ondelete="RESTRICT"),
+        CheckConstraint("rank BETWEEN 1 AND 5", name="ck_variant_code_changes_rank"),
+        CheckConstraint("jsonb_typeof(files) = 'array'", name="ck_variant_code_changes_files_array"),
+        CheckConstraint("CASE WHEN jsonb_typeof(files) = 'array' THEN jsonb_array_length(files) <= 50 ELSE FALSE END",
+                        name="ck_variant_code_changes_files_max"),
+        CheckConstraint(CODE_CHANGE_KEYS_ONLY, name="ck_variant_code_changes_keys_only"),
+        CheckConstraint(CODE_CHANGE_KEYS_PRESENT, name="ck_variant_code_changes_keys_present"),
+        CheckConstraint(CODE_CHANGE_TYPES, name="ck_variant_code_changes_types"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    variant_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    rank: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rebased: Mapped[bool] = mapped_column(Boolean)
+    files: Mapped[list] = mapped_column(JSONB)
 
 
 class VariantRecommendationRecord(Base):

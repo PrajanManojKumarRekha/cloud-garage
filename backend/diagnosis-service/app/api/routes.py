@@ -22,6 +22,7 @@ from app.api.raw_code import run_and_clean
 from app.api.repository_file_gatherer import gather_repository_files
 from app.jobs import JobRefused
 from app.jobs.service_bus import JobPublicationError
+from app.storage.evidence import EvidenceStorageError, get_evidence as get_diagnosis_evidence
 from app.storage.models import Diagnosis, DiagnosisJob
 from app.storage.recommendations import get_recommendations
 from app.storage.results import ResultStorageError, get_diagnosis_result
@@ -226,19 +227,11 @@ async def get_diagnosis(
     return response
 
 
-@router.get("/{project_id}/diagnoses/{diagnosis_id}/result")
-async def get_diagnosis_result_endpoint(
-    project_id: str,
-    diagnosis_id: str,
-    owner_id: str = Depends(current_owner),
-    db: Session = Depends(get_db),
-    project_service=Depends(get_project_service),
-):
-    """Return the saved final result of a COMPLETED diagnosis.
+async def _read_completed(project_id, diagnosis_id, owner_id, db, project_service, read, what):
+    """What `read(db, diagnosis_id)` returns for a COMPLETED diagnosis the caller owns, with one set of rules.
 
-    404 if the project or diagnosis is not found or not owned, 409 (with the
-    current status) if the diagnosis is not COMPLETED yet, 503 if Project Service
-    is unavailable.
+    404 if the project or diagnosis is not found or not owned, 409 (with the current status) if the diagnosis is
+    not COMPLETED yet, 503 if Project Service is unavailable, 500 if the stored `what` cannot be read.
     """
     try:
         project = await project_service.get_project(project_id, owner_id)
@@ -248,7 +241,7 @@ async def get_diagnosis_result_endpoint(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    def _load_result():
+    def _load():
         diagnosis = db.query(Diagnosis).filter(
             Diagnosis.id == UUID(diagnosis_id),
             Diagnosis.project_id == UUID(project_id),
@@ -258,13 +251,13 @@ async def get_diagnosis_result_endpoint(
             return None, None
         if diagnosis.status != "COMPLETED":
             return diagnosis.status, None
-        return diagnosis.status, get_diagnosis_result(db, diagnosis.id)
+        return diagnosis.status, read(db, diagnosis.id)
 
     try:
-        status, result = await asyncio.to_thread(_load_result)
-    except ResultStorageError:
+        status, value = await asyncio.to_thread(_load)
+    except (ResultStorageError, EvidenceStorageError):
         # Stored data disagrees with its own rules: a server problem, not a bad request.
-        raise HTTPException(status_code=500, detail="Stored result could not be read")
+        raise HTTPException(status_code=500, detail=f"Stored {what} could not be read")
     except (ValueError, TypeError):
         raise HTTPException(status_code=404, detail="Diagnosis not found")
 
@@ -273,12 +266,39 @@ async def get_diagnosis_result_endpoint(
     if status != "COMPLETED":
         raise HTTPException(
             status_code=409,
-            detail=f"Result not available: diagnosis status is {status}",
+            detail=f"{what.capitalize()} not available: diagnosis status is {status}",
         )
-    if result is None:
-        raise HTTPException(status_code=500, detail="Stored result could not be read")
+    if value is None:
+        raise HTTPException(status_code=500, detail=f"Stored {what} could not be read")
 
-    return result
+    return value
+
+
+@router.get("/{project_id}/diagnoses/{diagnosis_id}/result")
+async def get_diagnosis_result_endpoint(
+    project_id: str,
+    diagnosis_id: str,
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+):
+    """Return the saved final result of a COMPLETED diagnosis (rules: see _read_completed)."""
+    return await _read_completed(project_id, diagnosis_id, owner_id, db, project_service,
+                                 lambda session, did: get_diagnosis_result(session, did), "result")
+
+
+@router.get("/{project_id}/diagnoses/{diagnosis_id}/evidence")
+async def get_diagnosis_evidence_endpoint(
+    project_id: str,
+    diagnosis_id: str,
+    owner_id: str = Depends(current_owner),
+    db: Session = Depends(get_db),
+    project_service=Depends(get_project_service),
+):
+    """Return the evidence behind a COMPLETED diagnosis: cited findings, code changes, every run and how it was
+    measured (contracts/diagnosis-evidence.schema.json). Same rules as the result (see _read_completed)."""
+    return await _read_completed(project_id, diagnosis_id, owner_id, db, project_service,
+                                 lambda session, did: get_diagnosis_evidence(session, did), "evidence")
 
 
 @router.post("/{project_id}/diagnoses/{diagnosis_id}/confirm-spec", response_model=DiagnosisResponse)

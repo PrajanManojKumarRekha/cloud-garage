@@ -1,0 +1,146 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+p {
+  margin: 0;
+}
+
+.panel-muted {
+  color: var(--color-text-muted);
+}
+
+.measured-with,
+.panel-note {
+  line-height: 1.5;
+}
+
+.panel-note {
+  color: var(--color-text-muted);
+  font-weight: 600;
+  margin-top: 0.4rem;
+}
+
+.variant-blocks {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.variant-evidence {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+}
+
+.variant-evidence > summary {
+  align-items: baseline;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  padding: 0.7rem 0.9rem;
+}
+
+.variant-name {
+  font-weight: 700;
+}
+
+.variant-disposition,
+.variant-runs,
+.variant-ranks {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.variant-body {
+  border-top: 1px solid var(--color-border);
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 0.9rem;
+}
+
+.not-benchmarked {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  min-width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+thead th {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.error-row td {
+  white-space: normal;
+}
+
+.error-text {
+  background: var(--color-background);
+  border-radius: 0.35rem;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  margin: 0.4rem 0 0;
+  max-height: 10rem;
+  overflow: auto;
+  padding: 0.6rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code-changes h4 {
+  font-size: 0.78rem;
+  margin: 0 0 0.35rem;
+}
+
+.change-heading {
+  font-weight: 600;
+  margin-top: 0.35rem;
+}
+
+.rebased-note {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.code-changes ul {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  margin: 0.3rem 0 0;
+  overflow-wrap: anywhere;
+  padding-left: 1.25rem;
+}
+
+code {
+  color: var(--color-text);
+  font-size: 0.8rem;
+}
+
+.visually-hidden {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}

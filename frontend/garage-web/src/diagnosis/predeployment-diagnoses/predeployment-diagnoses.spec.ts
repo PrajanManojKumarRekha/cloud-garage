@@ -8,6 +8,7 @@ import { initialProjectDetailsState } from '../../project/store/project-details/
 import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.service';
 import {
   DiagnosisDetail,
+  DiagnosisEvidence,
   DiagnosisPage,
   DiagnosisRecommendation,
   DiagnosisResult,
@@ -23,6 +24,7 @@ describe('PredeploymentDiagnosesPage', () => {
   let createDiagnosis: ReturnType<typeof vi.fn>;
   let getDiagnosis: ReturnType<typeof vi.fn>;
   let getDiagnosisResult: ReturnType<typeof vi.fn>;
+  let getDiagnosisEvidence: ReturnType<typeof vi.fn>;
   let confirmDiagnosis: ReturnType<typeof vi.fn>;
   let routeParams: BehaviorSubject<ParamMap>;
   let queryParams: BehaviorSubject<ParamMap>;
@@ -33,6 +35,7 @@ describe('PredeploymentDiagnosesPage', () => {
     createDiagnosis = vi.fn().mockReturnValue(of({}));
     getDiagnosis = vi.fn().mockReturnValue(of(diagnosis()));
     getDiagnosisResult = vi.fn().mockReturnValue(of(diagnosisResult()));
+    getDiagnosisEvidence = vi.fn().mockReturnValue(of(diagnosisEvidence()));
     confirmDiagnosis = vi.fn().mockReturnValue(of({}));
     routeParams = new BehaviorSubject(convertToParamMap({ projectId }));
     queryParams = new BehaviorSubject(convertToParamMap({}));
@@ -65,6 +68,7 @@ describe('PredeploymentDiagnosesPage', () => {
             createProjectDiagnosis: createDiagnosis,
             getProjectDiagnosis: getDiagnosis,
             getProjectDiagnosisResult: getDiagnosisResult,
+            getProjectDiagnosisEvidence: getDiagnosisEvidence,
             confirmProjectDiagnosisSpec: confirmDiagnosis,
           },
         },
@@ -903,6 +907,259 @@ describe('PredeploymentDiagnosesPage', () => {
     expect(details.textContent).not.toContain('Conflicts');
   });
 
+  describe('evidence behind the recommendations', () => {
+    const loopFinding = {
+      key: 'app/checkout.py:6',
+      kind: 'queryInLoop',
+      componentId: 'component-id',
+      detail: 'execute() is called inside a loop, once per item',
+    } as const;
+
+    function showCompleted(recommendations: DiagnosisRecommendation[]): void {
+      createDiagnosis.mockReturnValue(of(diagnosis({ status: 'COMPLETED', recommendations })));
+      fixture.componentInstance.openDiagnosisDialog();
+      fixture.detectChanges();
+      setGoal(fixture, 'Find reliability risks.');
+      submitDiagnosis(fixture);
+      fixture.detectChanges();
+    }
+
+    function firstCard(): HTMLDetailsElement {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        '.recommendation-card',
+      ) as HTMLDetailsElement;
+    }
+
+    function expandFirstCard(): { summary: HTMLElement; details: HTMLElement } {
+      const card = firstCard();
+      const summary = card.querySelector('summary') as HTMLElement;
+      summary.click();
+      fixture.detectChanges();
+      return { summary, details: card.querySelector('.recommendation-details') as HTMLElement };
+    }
+
+    it('does not fetch evidence before diagnosis completion', () => {
+      createDiagnosis.mockReturnValue(of(diagnosis({ status: 'RUNNING' })));
+      fixture.componentInstance.openDiagnosisDialog();
+      fixture.detectChanges();
+      setGoal(fixture, 'Improve checkout reliability.');
+      submitDiagnosis(fixture);
+
+      expect(getDiagnosisEvidence).not.toHaveBeenCalled();
+    });
+
+    it('fetches the evidence once, together with the result of a completed diagnosis', () => {
+      showCompleted([diagnosisRecommendation([])]);
+
+      expect(getDiagnosisResult).toHaveBeenCalledTimes(1);
+      expect(getDiagnosisEvidence).toHaveBeenCalledTimes(1);
+      expect(getDiagnosisEvidence).toHaveBeenCalledWith(projectId, 'diagnosis-id');
+    });
+
+    it('fetches the evidence once when polling reaches COMPLETED', async () => {
+      vi.useFakeTimers();
+      createDiagnosis.mockReturnValue(of(diagnosis({ status: 'RUNNING' })));
+      getDiagnosis
+        .mockReturnValueOnce(of(diagnosis({ status: 'RUNNING' })))
+        .mockReturnValueOnce(of(diagnosis({ status: 'COMPLETED' })));
+      fixture.componentInstance.openDiagnosisDialog();
+      fixture.detectChanges();
+      setGoal(fixture, 'Find reliability risks.');
+      submitDiagnosis(fixture);
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(getDiagnosisEvidence).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(6000);
+
+      expect(getDiagnosisEvidence).toHaveBeenCalledTimes(1);
+      expect(getDiagnosisEvidence).toHaveBeenCalledWith(projectId, 'diagnosis-id');
+    });
+
+    it.each([
+      ['sufficient', 'Sufficient evidence'],
+      ['limited', 'Limited evidence'],
+      ['none', 'No evidence'],
+    ] as const)(
+      'labels a %s recommendation "%s" on the collapsed card and gives the reason inside',
+      (level, label) => {
+        getDiagnosisEvidence.mockReturnValue(
+          of(
+            diagnosisEvidence({
+              recommendations: [
+                {
+                  rank: 1,
+                  title: 'Add an index for customer lookup',
+                  bottleneck: { type: 'database', componentId: 'component-id' },
+                  citedFindings: [],
+                  evidenceStatus: { level, reason: `The reason for ${level}.` },
+                },
+              ],
+            }),
+          ),
+        );
+        showCompleted([diagnosisRecommendation([])]);
+
+        const badge = firstCard().querySelector('summary .evidence-badge') as HTMLElement;
+        expect(badge.textContent?.trim()).toBe(label);
+        expect(badge.getAttribute('data-level')).toBe(level);
+
+        const { details } = expandFirstCard();
+        expect(details.textContent).toContain(label);
+        expect(details.textContent).toContain(`The reason for ${level}.`);
+      },
+    );
+
+    it('explains each cited finding, and says when its details were not recorded', () => {
+      getDiagnosisEvidence.mockReturnValue(
+        of(
+          diagnosisEvidence({
+            recorded: { findings: true, codeChanges: true },
+            findings: [loopFinding],
+          }),
+        ),
+      );
+      showCompleted([diagnosisRecommendation([loopFinding.key, 'public.orders(customer_id)'])]);
+
+      const { details } = expandFirstCard();
+      const text = details.textContent ?? '';
+
+      expect(text).toContain('Query inside a loop');
+      expect(text).toContain(loopFinding.detail);
+      expect(text).toContain(loopFinding.key);
+      expect(text).toContain('public.orders(customer_id)');
+      expect(text.match(/Details not recorded for this diagnosis/g)).toHaveLength(1);
+    });
+
+    it('shows no badge and a loading message until the evidence arrives', () => {
+      const pending = new Subject<DiagnosisEvidence>();
+      getDiagnosisEvidence.mockReturnValue(pending);
+      showCompleted([diagnosisRecommendation([loopFinding.key])]);
+
+      expect(firstCard().querySelector('.evidence-badge')).toBeNull();
+      const { details } = expandFirstCard();
+      expect(details.textContent).toContain('Loading evidence…');
+      expect(details.textContent).not.toContain(loopFinding.key);
+
+      pending.next(diagnosisEvidence());
+      pending.complete();
+      fixture.detectChanges();
+      expect(firstCard().querySelector('.evidence-badge')).not.toBeNull();
+      expect(details.textContent).not.toContain('Loading evidence…');
+    });
+
+    it('keeps the result and recommendations when the evidence cannot be loaded', () => {
+      getDiagnosisEvidence.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 503,
+              statusText: 'Service Unavailable',
+              error: { detail: 'The evidence service is unavailable.' },
+            }),
+        ),
+      );
+      showCompleted([diagnosisRecommendation(['public.orders(customer_id)'])]);
+
+      const element = fixture.nativeElement as HTMLElement;
+      expect(fixture.componentInstance.selectedDiagnosis()?.status).toBe('COMPLETED');
+      expect(element.textContent).not.toContain('Result unavailable');
+      expect(element.textContent).toContain('Add an index for customer lookup');
+      expect(firstCard().querySelector('.evidence-badge')).toBeNull();
+
+      const { details } = expandFirstCard();
+      expect(details.textContent).toContain(
+        'Evidence unavailable. The recommendations are still complete.',
+      );
+      expect(details.textContent).toContain('public.orders(customer_id)');
+      expect(details.textContent).not.toContain('Details not recorded');
+    });
+
+    it('ignores a late evidence reply once the diagnosis is no longer selected', () => {
+      const pending = new Subject<DiagnosisEvidence>();
+      getDiagnosisEvidence.mockReturnValue(pending);
+      getDiagnosis.mockReturnValue(
+        of(diagnosis({ status: 'COMPLETED', recommendations: [diagnosisRecommendation([])] })),
+      );
+      queryParams.next(convertToParamMap({ diagnosis: 'diagnosis-id' }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.evidenceLoading()).toBe(true);
+
+      queryParams.next(convertToParamMap({}));
+      fixture.detectChanges();
+      pending.next(diagnosisEvidence());
+      pending.complete();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.selectedDiagnosis()).toBeNull();
+      expect(fixture.componentInstance.diagnosisEvidence()).toBeNull();
+      expect(fixture.componentInstance.evidenceLoading()).toBe(false);
+    });
+
+    it('shows the measured runs in their own section between the variant results and the recommendations', () => {
+      getDiagnosisEvidence.mockReturnValue(
+        of(
+          diagnosisEvidence({
+            variants: [
+              {
+                id: 'baseline',
+                recommendationRanks: [],
+                disposition: 'scored',
+                codeChanges: [],
+                runs: [
+                  {
+                    runNumber: 1,
+                    seed: 0,
+                    outcome: 'ok',
+                    metrics: { latencyP95: 120.5 },
+                    correctness: [{ type: 'testsPass', passed: true }],
+                    startedAt: '2026-11-20T12:00:00Z',
+                    finishedAt: '2026-11-20T12:00:30Z',
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+      );
+      showCompleted([diagnosisRecommendation([])]);
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      const panel = (fixture.nativeElement as HTMLElement).querySelector('app-evidence-panel');
+      expect(panel?.textContent).toContain('Each variant ran 3 times for 30 s');
+      expect(panel?.querySelector('table')?.textContent).toContain('120.5 ms');
+      expect(text.indexOf('Variant results')).toBeLessThan(
+        text.indexOf('Evidence behind the numbers'),
+      );
+      expect(text.indexOf('Evidence behind the numbers')).toBeLessThan(
+        text.indexOf('Recommendations'),
+      );
+    });
+
+    it('shows loading in the evidence section until the evidence arrives', () => {
+      getDiagnosisEvidence.mockReturnValue(new Subject<DiagnosisEvidence>());
+      showCompleted([diagnosisRecommendation([])]);
+
+      const panel = (fixture.nativeElement as HTMLElement).querySelector('app-evidence-panel');
+      expect(panel?.textContent).toContain('Loading evidence…');
+      expect(panel?.querySelector('table')).toBeNull();
+    });
+
+    it('keeps the variant results when the evidence section cannot load', () => {
+      getDiagnosisEvidence.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Service Unavailable' })),
+      );
+      showCompleted([diagnosisRecommendation([])]);
+
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('app-evidence-panel')?.textContent).toContain(
+        'Evidence unavailable. The results above are still complete.',
+      );
+      expect(element.textContent).toContain('Variant results');
+      expect(element.textContent).not.toContain('Result unavailable');
+    });
+  });
+
   it('allows multiple recommendations to stay expanded at once', () => {
     createDiagnosis.mockReturnValue(
       of(
@@ -1273,6 +1530,26 @@ function diagnosisResult(overrides: Partial<DiagnosisResult> = {}): DiagnosisRes
     variants,
     decision: { result: 'notMeasured', variantIds: [] },
     explanation: 'Real benchmarking has not been performed.',
+    ...overrides,
+  };
+}
+
+// By default the evidence has an entry for recommendation 1 and nothing recorded about findings.
+function diagnosisEvidence(overrides: Partial<DiagnosisEvidence> = {}): DiagnosisEvidence {
+  return {
+    measuredWith: { durationSeconds: 30, virtualUsers: 4, runs: 3, seed: 0, source: 'sandbox' },
+    recorded: { findings: false, codeChanges: false },
+    findings: [],
+    recommendations: [
+      {
+        rank: 1,
+        title: 'Add an index for customer lookup',
+        bottleneck: { type: 'database', componentId: 'component-id' },
+        citedFindings: [],
+        evidenceStatus: { level: 'limited', reason: 'Measured, but cites no findings.' },
+      },
+    ],
+    variants: [],
     ...overrides,
   };
 }

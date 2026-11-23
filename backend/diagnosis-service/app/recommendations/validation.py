@@ -60,8 +60,12 @@ def _rank_problems(items: list) -> list[SpecProblem]:
     return problems
 
 
-def _evidence_problems(path: str, item: dict, findings: dict[str, Finding]) -> list[SpecProblem]:
-    """Every cited key is a finding, in the bottleneck's component unless the finding has none."""
+def _evidence_problems(path: str, item: dict, findings: dict[str, list[Finding]]) -> list[SpecProblem]:
+    """Every cited key is a finding, in the bottleneck's component unless the finding has none.
+
+    A key can match findings in several components (the same table name in two databases), so it is enough that one
+    of them is in the bottleneck's component.
+    """
     evidence = item.get("evidence")
     if not isinstance(evidence, list):
         return []
@@ -71,11 +75,13 @@ def _evidence_problems(path: str, item: dict, findings: dict[str, Finding]) -> l
     for index, key in enumerate(evidence):
         if not isinstance(key, str):
             continue
-        finding = findings.get(key)
-        if finding is None:
+        matches = findings.get(key)
+        if not matches:
             problems.append(SpecProblem(f"{path}.evidence[{index}]", f"'{key}' is not a finding for this project"))
-        elif (finding.component_id is not None and isinstance(component_id, str)
-              and finding.component_id.lower() != component_id.lower()):
+        elif isinstance(component_id, str) and not any(
+            finding.component_id is None or finding.component_id.lower() == component_id.lower()
+            for finding in matches
+        ):
             problems.append(SpecProblem(f"{path}.evidence[{index}]",
                                         f"'{key}' is a finding in another component, not the bottleneck's"))
     return problems
@@ -126,7 +132,9 @@ def _cross_field_problems(
         return []
     items = raw["recommendations"]
     known_components = {component.id.lower() for component in project.components}
-    findings = {finding.key: finding for finding in find_evidence(project)}
+    findings: dict[str, list[Finding]] = {}
+    for finding in find_evidence(project):
+        findings.setdefault(finding.key, []).append(finding)
     problems = _rank_problems(items)
     for index, item in enumerate(items):
         if isinstance(item, dict):

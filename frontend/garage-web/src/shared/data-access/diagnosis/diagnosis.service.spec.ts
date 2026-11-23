@@ -20,6 +20,7 @@ describe('DiagnosisService', () => {
     createProjectDiagnosis: ReturnType<typeof vi.fn>;
     getProjectDiagnosis: ReturnType<typeof vi.fn>;
     getProjectDiagnosisResult: ReturnType<typeof vi.fn>;
+    getProjectDiagnosisEvidence: ReturnType<typeof vi.fn>;
     confirmProjectDiagnosisSpec: ReturnType<typeof vi.fn>;
   };
   let service: DiagnosisService;
@@ -30,6 +31,7 @@ describe('DiagnosisService', () => {
       createProjectDiagnosis: vi.fn().mockReturnValue(of({})),
       getProjectDiagnosis: vi.fn().mockReturnValue(of({})),
       getProjectDiagnosisResult: vi.fn().mockReturnValue(of({})),
+      getProjectDiagnosisEvidence: vi.fn().mockReturnValue(of({})),
       confirmProjectDiagnosisSpec: vi.fn().mockReturnValue(of({})),
     };
     TestBed.configureTestingModule({ providers: [{ provide: DiagnosisApiClient, useValue: api }] });
@@ -69,6 +71,11 @@ describe('DiagnosisService', () => {
   it('gets a diagnosis result through the API client for the selected project', async () => {
     await firstValueFrom(service.getProjectDiagnosisResult(projectId, 'diagnosis-id'));
     expect(api.getProjectDiagnosisResult).toHaveBeenCalledWith(projectId, 'diagnosis-id');
+  });
+
+  it('gets the evidence behind a diagnosis through the API client for the selected project', async () => {
+    await firstValueFrom(service.getProjectDiagnosisEvidence(projectId, 'diagnosis-id'));
+    expect(api.getProjectDiagnosisEvidence).toHaveBeenCalledWith(projectId, 'diagnosis-id');
   });
 
   it('confirms a diagnosis specification through the API client', async () => {
