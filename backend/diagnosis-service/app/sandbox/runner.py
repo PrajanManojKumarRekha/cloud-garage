@@ -101,7 +101,7 @@ class SandboxBackend(Protocol):
     async def build(self, context_dir: Path, dockerfile: str, image: str) -> None:
         """Build `image`; raises BuildFailed or BackendUnavailable."""
 
-    async def start(self, spec: ExecutionSpec) -> str:
+    async def start(self, spec: ExecutionSpec, diagnosis_id: str, worker_id: str = "unknown-worker") -> str:
         """Start the sandbox (dependencies, seed and test commands, the service, the harness); returns a reference.
         Raises StartFailed or BackendUnavailable."""
 

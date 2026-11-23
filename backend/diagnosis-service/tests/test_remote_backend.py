@@ -252,6 +252,17 @@ async def test_each_try_expires_after_its_own_wait():
 
 
 @pytest.mark.asyncio
+async def test_start_accepts_the_ownership_arguments_the_runner_passes():
+    # SandboxBenchmarkRunner calls backend.start(spec, diagnosis_id, worker_id) for every backend.
+    memory = transport()
+
+    ref, _ = await call_with_worker(memory, ok("garage-abc"),
+                                    RemoteBackend(memory).start(execution_spec(), "diagnosis-1", "worker-1"))
+
+    assert ref == "garage-abc"
+
+
+@pytest.mark.asyncio
 async def test_start_returns_the_worker_ref_and_sends_the_full_spec():
     memory = transport()
     spec = execution_spec()
