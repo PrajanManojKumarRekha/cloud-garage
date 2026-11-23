@@ -68,6 +68,18 @@ resource "azurerm_container_app" "user_service" {
         value = "6381" # user-redis's exposed port (see user_redis.tf)
       }
 
+      # application.yml's 250ms is too short for a new connection through the environment's TCP
+      # ingress; the handshake times out and every identity request fails.
+      env {
+        name  = "SPRING_DATA_REDIS_CONNECT_TIMEOUT"
+        value = "2s"
+      }
+
+      env {
+        name  = "SPRING_DATA_REDIS_TIMEOUT"
+        value = "2s"
+      }
+
       env {
         name  = "JWT_ISSUER_URI"
         value = var.jwt_issuer_uri
