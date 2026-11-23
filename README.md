@@ -984,3 +984,38 @@ Proposed work, subject to team planning:
 - Complete any remaining user CRUD behavior for creating, retrieving, updating, and deleting user profiles.
 - Add a dedicated internal User Service endpoint that resolves an Auth0 `sub` to the corresponding Garage UUID.
 - Add Redis caching in the API Gateway for only the Auth0 `sub`-to-Garage-UUID mapping while continuing to validate JWTs and forward the UUID as `X-User-Id`.
+
+# Sprint 2 Review
+
+## Trey: “Implemented performance benchmarking and optimization for the Project Context endpoint, developed a reusable k6 load testing framework, and refactored repository integration responsibilities into a dedicated microservice.”
+
+### Jira Task [SCRUM-128](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-128): Benchmark and Optimize Project Context Endpoint
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-128](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-128)
+- Commit Links: [All Branch Commits](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/branch/perf%2FSCRUM-128-Benchmark-and-Optimize-Project-Context-Endpoint)
+- Pull Request Link: [PR #94](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/94)
+
+### Jira Task [SCRUM-126](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-126): Implement k6 Load Testing Framework for Cloud Garage
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-126](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-126)
+- Commit Link: [a3eb37b](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a3eb37b1a7733a0f0b8f026404a38bcc42d64980)
+- Pull Request Link: [PR #83](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/83)
+
+### Jira Task [SCRUM-121](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-121): Define Repository Integration Service Docker Configuration
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-121](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-121)
+- Commit Link: [01ecb53](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/01ecb5309b58c7d6b5c1b8dae12049125592067a)
+- Pull Request Link: [PR #79](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/79)
+
+### Jira Task [SCRUM-115](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-115): Remove Repository Integration Logic from Project Service
+
+- Jira Link: [https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-115](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-115)
+- Commit Link: [9f13790](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/9f137900da41e5a8486863515353c2a1052e3eb0)
+- Pull Request Link: [PR #80](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/80)
+
+### Next Sprint Steps
+
+- Continue optimizing Project Context endpoint performance based on k6 benchmarking results
+- Expand load testing to evaluate service scalability and concurrent request handling
+- Support integration of the Repository Integration Service with the Diagnosis Service
+- Investigate service-level caching, database query efficiency, and horizontal scaling opportunities
