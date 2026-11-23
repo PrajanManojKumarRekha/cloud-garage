@@ -8,6 +8,7 @@ import com.garage.repositoryintegrationservice.integrations.projects.ProjectAcce
 import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviders;
 import com.garage.repositoryintegrationservice.persistence.repository.CodeRepositoryCrudRepository;
 import com.garage.repositoryintegrationservice.persistence.repository.ProjectIntegrationCrudRepository;
+import com.garage.repositoryintegrationservice.repositoryaccess.RepositoryAccess;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -25,6 +26,7 @@ class RepositoryFilesServiceWiringTest {
             () -> mock(ProjectIntegrationCrudRepository.class))
         .withBean(RepositoryProviders.class, () -> mock(RepositoryProviders.class))
         .withBean(CredentialRefresher.class, () -> mock(CredentialRefresher.class))
+        .withBean(RepositoryAccess.class)
         .withBean(RepositoryFilesService.class)
         .run(
             context ->
