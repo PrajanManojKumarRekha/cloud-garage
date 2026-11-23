@@ -31,6 +31,32 @@ resource "azurerm_container_app" "repository_integration_service" {
     name                = "internal-api-secret"
   }
 
+  # OAuth client credentials for GitHub and Bitbucket. Stored in the repository-credentials vault,
+  # which the apps identity can already read; values never enter Terraform state.
+  secret {
+    identity            = data.azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = "${data.azurerm_key_vault.repo_credentials.vault_uri}secrets/github-oauth-client-id"
+    name                = "github-oauth-client-id"
+  }
+
+  secret {
+    identity            = data.azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = "${data.azurerm_key_vault.repo_credentials.vault_uri}secrets/github-oauth-client-secret"
+    name                = "github-oauth-client-secret"
+  }
+
+  secret {
+    identity            = data.azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = "${data.azurerm_key_vault.repo_credentials.vault_uri}secrets/bitbucket-oauth-client-id"
+    name                = "bitbucket-oauth-client-id"
+  }
+
+  secret {
+    identity            = data.azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = "${data.azurerm_key_vault.repo_credentials.vault_uri}secrets/bitbucket-oauth-client-secret"
+    name                = "bitbucket-oauth-client-secret"
+  }
+
   template {
     min_replicas = var.repository_integration_service_min_replicas
     max_replicas = 1
@@ -79,6 +105,33 @@ resource "azurerm_container_app" "repository_integration_service" {
       env {
         name        = "INTERNAL_API_SECRET"
         secret_name = "internal-api-secret"
+      }
+
+      env {
+        name        = "GITHUB_OAUTH_CLIENT_ID"
+        secret_name = "github-oauth-client-id"
+      }
+
+      env {
+        name        = "GITHUB_OAUTH_CLIENT_SECRET"
+        secret_name = "github-oauth-client-secret"
+      }
+
+      # Angular always runs locally, also against cloud-dev (proxy.dev-cloud.json), so GitHub
+      # redirects back to the local frontend. Bitbucket uses its consumer's callback URL instead.
+      env {
+        name  = "GITHUB_OAUTH_REDIRECT_URI"
+        value = "${var.frontend_origin}/integrations/callback/github"
+      }
+
+      env {
+        name        = "BITBUCKET_OAUTH_CLIENT_ID"
+        secret_name = "bitbucket-oauth-client-id"
+      }
+
+      env {
+        name        = "BITBUCKET_OAUTH_CLIENT_SECRET"
+        secret_name = "bitbucket-oauth-client-secret"
       }
 
       # Tells DefaultAzureCredential which user-assigned identity to sign in as.
