@@ -65,7 +65,7 @@ resource "azurerm_container_app" "user_service" {
 
       env {
         name  = "SPRING_DATA_REDIS_PORT"
-        value = "6379"
+        value = "6381" # user-redis's exposed port (see user_redis.tf)
       }
 
       env {
