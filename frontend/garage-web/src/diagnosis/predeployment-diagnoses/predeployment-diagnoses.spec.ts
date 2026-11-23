@@ -1095,6 +1095,69 @@ describe('PredeploymentDiagnosesPage', () => {
       expect(fixture.componentInstance.diagnosisEvidence()).toBeNull();
       expect(fixture.componentInstance.evidenceLoading()).toBe(false);
     });
+
+    it('shows the measured runs in their own section between the variant results and the recommendations', () => {
+      getDiagnosisEvidence.mockReturnValue(
+        of(
+          diagnosisEvidence({
+            variants: [
+              {
+                id: 'baseline',
+                recommendationRanks: [],
+                disposition: 'scored',
+                codeChanges: [],
+                runs: [
+                  {
+                    runNumber: 1,
+                    seed: 0,
+                    outcome: 'ok',
+                    metrics: { latencyP95: 120.5 },
+                    correctness: [{ type: 'testsPass', passed: true }],
+                    startedAt: '2026-11-20T12:00:00Z',
+                    finishedAt: '2026-11-20T12:00:30Z',
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+      );
+      showCompleted([diagnosisRecommendation([])]);
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      const panel = (fixture.nativeElement as HTMLElement).querySelector('app-evidence-panel');
+      expect(panel?.textContent).toContain('Each variant ran 3 times for 30 s');
+      expect(panel?.querySelector('table')?.textContent).toContain('120.5 ms');
+      expect(text.indexOf('Variant results')).toBeLessThan(
+        text.indexOf('Evidence behind the numbers'),
+      );
+      expect(text.indexOf('Evidence behind the numbers')).toBeLessThan(
+        text.indexOf('Recommendations'),
+      );
+    });
+
+    it('shows loading in the evidence section until the evidence arrives', () => {
+      getDiagnosisEvidence.mockReturnValue(new Subject<DiagnosisEvidence>());
+      showCompleted([diagnosisRecommendation([])]);
+
+      const panel = (fixture.nativeElement as HTMLElement).querySelector('app-evidence-panel');
+      expect(panel?.textContent).toContain('Loading evidence…');
+      expect(panel?.querySelector('table')).toBeNull();
+    });
+
+    it('keeps the variant results when the evidence section cannot load', () => {
+      getDiagnosisEvidence.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Service Unavailable' })),
+      );
+      showCompleted([diagnosisRecommendation([])]);
+
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('app-evidence-panel')?.textContent).toContain(
+        'Evidence unavailable. The results above are still complete.',
+      );
+      expect(element.textContent).toContain('Variant results');
+      expect(element.textContent).not.toContain('Result unavailable');
+    });
   });
 
   it('allows multiple recommendations to stay expanded at once', () => {

@@ -43,6 +43,7 @@ import {
   DiagnosisToolbarChange,
 } from './components/diagnosis-toolbar/diagnosis-toolbar';
 import { DiagnosisWarnings } from './components/diagnosis-warnings/diagnosis-warnings';
+import { EvidencePanel, variantLabel } from './components/evidence-panel/evidence-panel';
 import {
   evidenceLevelLabel,
   RecommendationEvidence,
@@ -103,6 +104,7 @@ interface VariantMetricView {
     DiagnosisComponentsAnalyzed,
     DiagnosisWarnings,
     ErrorPanel,
+    EvidencePanel,
     PageHeader,
     RecommendationEvidence,
     RouterLink,
@@ -447,13 +449,7 @@ export class PredeploymentDiagnosesPage implements OnInit {
   }
 
   variantLabel(variantId: DiagnosisVariantResult['variantId']): string {
-    return variantId === 'baseline'
-      ? 'Baseline'
-      : variantId === 'sandboxA'
-        ? 'Sandbox A'
-        : variantId === 'sandboxB'
-          ? 'Sandbox B'
-          : 'Solo recommendation';
+    return variantLabel(variantId);
   }
 
   variantMetrics(variant: DiagnosisVariantResult): VariantMetricView[] {
