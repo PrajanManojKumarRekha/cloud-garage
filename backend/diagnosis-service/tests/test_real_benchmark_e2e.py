@@ -31,6 +31,7 @@ from app.api.repository_file_gatherer import FileContents, FileListing, ListedFi
 from app.config import Settings
 from app.jobs import InProcessJobRunner
 from app.llm.client import LlmClient
+from app.sandbox.archive import ArchiveSnapshot
 from app.sandbox.docker_backend import AUTO, DockerBackend
 from app.sandbox.runner import SandboxBenchmarkRunner
 from app.spec.contracts import load_validator
@@ -126,7 +127,7 @@ class Source:
                 info = tarfile.TarInfo(f"slow-orders-api-abc123/{name}")
                 info.size, info.mode = len(data), 0o644
                 archive.addfile(info, io.BytesIO(data))
-        return buffer.getvalue()
+        return ArchiveSnapshot(buffer.getvalue(), "7fd1a60b01f91b314f59955a4e4d4e80d8edf11d", "main", "github")
 
 
 def project_service():

@@ -1,22 +1,11 @@
 package com.garage.repositoryintegrationservice.repositoryfiles.service;
 
-import com.garage.repositoryintegrationservice.domain.model.CodeRepository;
-import com.garage.repositoryintegrationservice.domain.model.ProjectIntegration;
-import com.garage.repositoryintegrationservice.integrations.credentials.CredentialRefresher;
-import com.garage.repositoryintegrationservice.integrations.credentials.RepositoryCredential;
 import com.garage.repositoryintegrationservice.integrations.files.RemoteFiles;
-import com.garage.repositoryintegrationservice.integrations.projects.ProjectAccessClient;
-import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProvider;
-import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviders;
-import com.garage.repositoryintegrationservice.persistence.repository.CodeRepositoryCrudRepository;
-import com.garage.repositoryintegrationservice.persistence.repository.ProjectIntegrationCrudRepository;
+import com.garage.repositoryintegrationservice.repositoryaccess.RepositoryAccess;
 import com.garage.repositoryintegrationservice.repositoryfiles.dto.RepositoryFileContentResponse;
 import com.garage.repositoryintegrationservice.repositoryfiles.dto.RepositoryFileListResponse;
-import com.garage.repositoryintegrationservice.shared.exceptions.IntegrationNotFoundException;
 import com.garage.repositoryintegrationservice.shared.exceptions.InvalidRequestException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProviderCommunicationException;
-import com.garage.repositoryintegrationservice.shared.exceptions.RepositoryCredentialUnavailableException;
-import com.garage.repositoryintegrationservice.shared.exceptions.RepositoryNotFoundException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -39,40 +28,21 @@ public class RepositoryFilesService {
   static final int MAX_RESPONSE_BYTES = 400 * 1024;
   static final Duration READ_BUDGET = Duration.ofSeconds(20);
 
-  private final ProjectAccessClient projectAccess;
-  private final CodeRepositoryCrudRepository repositories;
-  private final ProjectIntegrationCrudRepository integrations;
-  private final RepositoryProviders providers;
-  private final CredentialRefresher credentialRefresher;
+  private final RepositoryAccess repositoryAccess;
   private final Duration readBudget;
 
   @Autowired
-  public RepositoryFilesService(
-      ProjectAccessClient projectAccess,
-      CodeRepositoryCrudRepository repositories,
-      ProjectIntegrationCrudRepository integrations,
-      RepositoryProviders providers,
-      CredentialRefresher credentialRefresher) {
-    this(projectAccess, repositories, integrations, providers, credentialRefresher, READ_BUDGET);
+  public RepositoryFilesService(RepositoryAccess repositoryAccess) {
+    this(repositoryAccess, READ_BUDGET);
   }
 
-  RepositoryFilesService(
-      ProjectAccessClient projectAccess,
-      CodeRepositoryCrudRepository repositories,
-      ProjectIntegrationCrudRepository integrations,
-      RepositoryProviders providers,
-      CredentialRefresher credentialRefresher,
-      Duration readBudget) {
-    this.projectAccess = projectAccess;
-    this.repositories = repositories;
-    this.integrations = integrations;
-    this.providers = providers;
-    this.credentialRefresher = credentialRefresher;
+  RepositoryFilesService(RepositoryAccess repositoryAccess, Duration readBudget) {
+    this.repositoryAccess = repositoryAccess;
     this.readBudget = readBudget;
   }
 
   public RepositoryFileListResponse list(UUID projectId, UUID repositoryId, UUID ownerUserId) {
-    Access access = access(projectId, repositoryId, ownerUserId);
+    RepositoryAccess.Access access = repositoryAccess.open(projectId, repositoryId, ownerUserId);
     RemoteFiles.Listing listing =
         access
             .provider()
@@ -92,7 +62,7 @@ public class RepositoryFilesService {
   public RepositoryFileContentResponse read(
       UUID projectId, UUID repositoryId, UUID ownerUserId, List<String> requestedPaths) {
     List<String> paths = validatedPaths(requestedPaths);
-    Access access = access(projectId, repositoryId, ownerUserId);
+    RepositoryAccess.Access access = repositoryAccess.open(projectId, repositoryId, ownerUserId);
     long deadline = System.nanoTime() + readBudget.toNanos();
     int bytesUsed = 0;
     boolean stopped = false;
@@ -166,33 +136,4 @@ public class RepositoryFilesService {
         standard.maxFileBytes(),
         remaining.compareTo(standard.timeBudget()) < 0 ? remaining : standard.timeBudget());
   }
-
-  /** Checks ownership first, then finds the repository and a usable credential for its provider. */
-  private Access access(UUID projectId, UUID repositoryId, UUID ownerUserId) {
-    projectAccess.requireOwned(projectId, ownerUserId);
-    CodeRepository repository =
-        repositories
-            .findByRepositoryIdAndProjectId(repositoryId, projectId)
-            .orElseThrow(() -> new RepositoryNotFoundException(repositoryId));
-    RepositoryProvider provider = providers.get(repository.getProvider().toValue());
-    UUID integrationId =
-        integrations
-            .findByProjectIdAndProvider(projectId, repository.getProvider())
-            .filter(ProjectIntegration::isActive)
-            .orElseThrow(RepositoryCredentialUnavailableException::new)
-            .getIntegrationId();
-    try {
-      return new Access(
-          repository, provider, credentialRefresher.freshCredential(integrationId, provider));
-    } catch (IntegrationNotFoundException exception) {
-      throw new RepositoryCredentialUnavailableException();
-    } catch (InvalidRequestException exception) {
-      // The provider refused to renew the stored connection (expired, revoked, no refresh token).
-      throw new RepositoryCredentialUnavailableException(
-          "The stored connection could not be renewed; reconnect the repository");
-    }
-  }
-
-  private record Access(
-      CodeRepository repository, RepositoryProvider provider, RepositoryCredential credential) {}
 }

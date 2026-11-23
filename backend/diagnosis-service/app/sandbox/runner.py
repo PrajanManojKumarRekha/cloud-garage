@@ -29,14 +29,16 @@ from uuid import UUID
 
 from sqlalchemy.orm import sessionmaker
 
-from app.sandbox.archive import UnsafeArchive, safe_extract
+from app.sandbox.archive import ArchiveSnapshot, UnsafeArchive, safe_extract
 from app.sandbox.errors import (
-    BackendUnavailable, BuildFailed, SandboxFailed, SandboxUnavailable, SourceNotFound, SourceUnavailable,
-    StartFailed,
+    BackendUnavailable, BuildFailed, RepositoryNeedsReconnect, RepositoryRefNotFound, RepositoryTooLarge,
+    SandboxFailed, SandboxUnavailable, SourceCredentialsMissing, SourceNotFound, SourceRefNotFound, SourceTooLarge,
+    SourceUnavailable, StartFailed,
 )
 from app.sandbox.workspace import READY, Workspace, build_workspaces
 from app.spec.locking import LockedSpec, utc_now
 from app.storage.sandbox import Execution, create_execution, expire_overdue, fail_execution, list_executions
+from app.storage.sources import record_repository_source
 
 logger = logging.getLogger(__name__)
 
@@ -89,8 +91,10 @@ class ExecutionSpec:
 
 
 class RepositorySource(Protocol):
-    async def fetch_archive(self, project_id: UUID, repository_id: str, owner_id: UUID, ref: str | None) -> bytes:
-        """The repository as a .tar.gz; raises SourceNotFound or SourceUnavailable."""
+    async def fetch_archive(self, project_id: UUID, repository_id: str, owner_id: UUID,
+                            ref: str | None) -> ArchiveSnapshot:
+        """The repository as a .tar.gz and the commit it is; raises SourceNotFound (or its subclasses, which say
+        why) or SourceUnavailable."""
 
 
 class SandboxBackend(Protocol):
@@ -109,6 +113,20 @@ class SandboxBackend(Protocol):
 
     async def remove_image(self, image: str) -> None:
         """Remove a built image; safe to call when it is already gone."""
+
+
+# What a refused download means to the user, most specific first; anything else is a plain SandboxFailed.
+_DOWNLOAD_FAILURES: tuple[tuple[type[SourceNotFound], type[SandboxFailed]], ...] = (
+    (SourceCredentialsMissing, RepositoryNeedsReconnect),
+    (SourceRefNotFound, RepositoryRefNotFound),
+    (SourceTooLarge, RepositoryTooLarge),
+)
+
+
+def _download_failure(error: SourceNotFound) -> SandboxFailed:
+    failure = next((failed for source_error, failed in _DOWNLOAD_FAILURES if isinstance(error, source_error)),
+                   SandboxFailed)
+    return failure(f"the repository could not be downloaded: {error}")
 
 
 class _Unrun(Exception):
@@ -154,14 +172,17 @@ class SandboxBenchmarkRunner:
     async def _measure(self, request: SandboxRequest) -> Measurement:
         target = request.target
         try:
-            data = await self.source.fetch_archive(request.project_id, target["repositoryId"], request.owner_id,
-                                                   target.get("ref"))
+            archive = await self.source.fetch_archive(request.project_id, target["repositoryId"], request.owner_id,
+                                                      target.get("ref"))
         except SourceNotFound as error:
-            raise SandboxFailed(f"the repository could not be downloaded: {error}") from error
+            raise _download_failure(error) from error
+        logger.info("Diagnosis %s: downloaded %s at %s from %s", request.diagnosis_id, target["repositoryId"],
+                    archive.commit_sha or "an unnamed commit", archive.provider or "an unnamed provider")
+        await asyncio.to_thread(self._record_source, request.diagnosis_id, archive)
         with tempfile.TemporaryDirectory(prefix="garage-sandbox-", dir=self.workdir) as folder:
             root = Path(folder)
             try:
-                snapshot = await asyncio.to_thread(safe_extract, data, root / "snapshot")
+                snapshot = await asyncio.to_thread(safe_extract, archive.data, root / "snapshot")
             except UnsafeArchive as error:
                 raise SandboxFailed(f"the repository archive was refused: {error}") from error
             spaces = await asyncio.to_thread(build_workspaces, snapshot, request.variants, request.patches,
@@ -246,6 +267,11 @@ class SandboxBenchmarkRunner:
             await self.sleep(self.poll_seconds)
 
     # Database steps, each one transaction, run in a worker thread.
+
+    def _record_source(self, diagnosis_id: UUID, archive: ArchiveSnapshot) -> None:
+        with self.sessions.begin() as session:
+            record_repository_source(session, diagnosis_id, commit_sha=archive.commit_sha,
+                                     ref=archive.resolved_ref, provider=archive.provider)
 
     def _create(self, diagnosis_id: UUID, variant_id: str, deadline: datetime) -> tuple[UUID, str]:
         with self.sessions.begin() as session:

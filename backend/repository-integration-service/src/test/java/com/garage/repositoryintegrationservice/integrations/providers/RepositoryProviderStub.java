@@ -2,6 +2,7 @@ package com.garage.repositoryintegrationservice.integrations.providers;
 
 import com.garage.repositoryintegrationservice.integrations.credentials.RepositoryCredential;
 import com.garage.repositoryintegrationservice.integrations.files.RemoteFiles;
+import java.io.OutputStream;
 
 /** Test adapter for services that do not exercise repository file operations. */
 public abstract class RepositoryProviderStub implements RepositoryProvider {
@@ -22,6 +23,21 @@ public abstract class RepositoryProviderStub implements RepositoryProvider {
       String branch,
       String path,
       RemoteFiles.Limits limits) {
+    throw new UnsupportedOperationException();
+  }
+
+  @Override
+  public String resolveRef(RepositoryCredential credential, String repositoryUrl, String ref) {
+    throw new UnsupportedOperationException();
+  }
+
+  @Override
+  public void downloadArchive(
+      RepositoryCredential credential,
+      String repositoryUrl,
+      String commitSha,
+      RemoteFiles.ArchiveLimits limits,
+      OutputStream out) {
     throw new UnsupportedOperationException();
   }
 }

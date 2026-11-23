@@ -75,6 +75,17 @@
       "minLength": 1,
       "maxLength": 2000,
       "description": "Short plain-language reason for the decision."
+    },
+    "repositorySnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Which commit of the user's repository the numbers were measured on. Only a result whose source is sandbox has one, and it is added when the result is read, from what the sandbox run recorded, so it is not part of the stored result or its hash. commitSha is missing when the repository service did not name the commit (an older version of it). Never holds code.",
+      "properties": {
+        "commitSha": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "The full commit that was downloaded and built." },
+        "ref": { "type": "string", "minLength": 1, "maxLength": 255, "description": "The branch, tag or commit that was asked for; the repository's default branch when none was." },
+        "provider": { "enum": ["github", "bitbucket"], "description": "Where the repository is hosted." }
+      }
     }
   },
   "allOf": [

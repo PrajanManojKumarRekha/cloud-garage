@@ -51,4 +51,12 @@ public final class RemoteFiles {
       return new Limits(2_000, 100 * 1024, Duration.ofSeconds(20));
     }
   }
+
+  /** What one archive download may spend: its size in bytes, and the time for the whole call. */
+  public record ArchiveLimits(long maxBytes, Duration timeBudget) {
+
+    public static ArchiveLimits standard() {
+      return new ArchiveLimits(50L * 1024 * 1024, Duration.ofSeconds(60));
+    }
+  }
 }

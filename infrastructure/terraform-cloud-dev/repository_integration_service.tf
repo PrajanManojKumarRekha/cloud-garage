@@ -32,7 +32,7 @@ resource "azurerm_container_app" "repository_integration_service" {
   }
 
   template {
-    min_replicas = 0
+    min_replicas = var.repository_integration_service_min_replicas
     max_replicas = 1
 
     http_scale_rule {

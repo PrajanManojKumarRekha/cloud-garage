@@ -2,7 +2,7 @@
 # http://diagnosis-service, never from the public internet.
 resource "azurerm_container_app" "diagnosis_service" {
   container_app_environment_id = azurerm_container_app_environment.cloud_dev.id
-  name                         = "diagnosis-service"
+  name                         = local.diagnosis_service_name
   resource_group_name          = data.azurerm_resource_group.main.name
   revision_mode                = "Single"
   tags                         = local.common_tags
@@ -98,6 +98,24 @@ resource "azurerm_container_app" "diagnosis_service" {
       env {
         name  = "REPOSITORY_SERVICE_URI"
         value = "http://${azurerm_container_app.repository_integration_service.name}"
+      }
+
+      # Real benchmarking in the Azure sandbox. "none" (the default) leaves every diagnosis "not measured".
+      env {
+        name  = "DIAGNOSIS_SANDBOX_BACKEND"
+        value = var.diagnosis_sandbox_backend
+      }
+
+      dynamic "env" {
+        for_each = var.diagnosis_sandbox_backend == "remote" ? {
+          DIAGNOSIS_SANDBOX_STORAGE_ACCOUNT_URL = var.diagnosis_sandbox_storage_account_url
+          DIAGNOSIS_SANDBOX_RESULTS_URL         = "http://${local.diagnosis_service_name}"
+        } : {}
+
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
 
       env {
