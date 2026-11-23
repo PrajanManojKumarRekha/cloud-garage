@@ -1,5 +1,7 @@
 package com.garage.repositoryintegrationservice.integrations.config;
 
+import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.time.Duration;
 import java.util.Map;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -18,6 +20,25 @@ public final class ProviderHttpClients {
 
   public static RestClient create() {
     SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+    factory.setConnectTimeout(CONNECT_TIMEOUT);
+    factory.setReadTimeout(READ_TIMEOUT);
+    return RestClient.builder().requestFactory(factory).build();
+  }
+
+  /**
+   * Like {@link #create()} but never follows a redirect on its own, so the caller can check where
+   * it leads and decide whether the access token may go along.
+   */
+  public static RestClient createNoRedirect() {
+    SimpleClientHttpRequestFactory factory =
+        new SimpleClientHttpRequestFactory() {
+          @Override
+          protected void prepareConnection(HttpURLConnection connection, String httpMethod)
+              throws IOException {
+            super.prepareConnection(connection, httpMethod);
+            connection.setInstanceFollowRedirects(false);
+          }
+        };
     factory.setConnectTimeout(CONNECT_TIMEOUT);
     factory.setReadTimeout(READ_TIMEOUT);
     return RestClient.builder().requestFactory(factory).build();

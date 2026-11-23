@@ -3,6 +3,7 @@ package com.garage.repositoryintegrationservice.integrations.providers;
 import com.garage.repositoryintegrationservice.integrations.credentials.RepositoryCredential;
 import com.garage.repositoryintegrationservice.integrations.files.RemoteFiles;
 import com.garage.repositoryintegrationservice.integrations.models.RemoteRepository;
+import java.io.OutputStream;
 import java.net.URI;
 
 /** One source-control provider (GitHub, Bitbucket) behind the shared OAuth flow. */
@@ -37,4 +38,26 @@ public interface RepositoryProvider {
       String branch,
       String path,
       RemoteFiles.Limits limits);
+
+  /**
+   * Finds the commit a branch, tag or commit id points to, as a full 40-character id.
+   *
+   * @throws com.garage.repositoryintegrationservice.shared.exceptions.RefNotFoundException when the
+   *     ref does not exist
+   */
+  String resolveRef(RepositoryCredential credential, String repositoryUrl, String ref);
+
+  /**
+   * Writes the repository's .tar.gz archive at exactly `commitSha` to `out`, never more than
+   * `limits.maxBytes()` of it.
+   *
+   * @throws com.garage.repositoryintegrationservice.shared.exceptions.ArchiveTooLargeException when
+   *     the archive is larger than the limit
+   */
+  void downloadArchive(
+      RepositoryCredential credential,
+      String repositoryUrl,
+      String commitSha,
+      RemoteFiles.ArchiveLimits limits,
+      OutputStream out);
 }

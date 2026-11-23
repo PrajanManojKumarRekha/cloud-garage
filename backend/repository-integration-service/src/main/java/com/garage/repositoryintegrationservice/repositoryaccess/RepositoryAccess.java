@@ -17,9 +17,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * The one place that decides whether a user may read a linked repository and with which
- * credential. Reading files and downloading archives both go through it, so ownership and token
- * refresh are never implemented twice.
+ * The one place that decides whether a user may read a linked repository and with which credential.
+ * Reading files and downloading archives both go through it, so ownership and token refresh are
+ * never implemented twice.
  *
  * <p>Not transactional on purpose: the ownership check and token refresh are network calls and must
  * not hold a database connection.
