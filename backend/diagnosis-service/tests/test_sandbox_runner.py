@@ -26,6 +26,7 @@ from app.spec.locking import lock_spec
 from app.storage.database import create_session_factory
 from app.storage.models import Diagnosis, LockedSpecRecord, SandboxExecutionRecord
 from app.storage.sandbox import list_executions, record_results
+from app.storage.sources import get_repository_source
 from app.storage.specs import save_locked_spec
 from test_sandbox_execution_storage import run
 from test_storage import database  # noqa: F401  (module-scoped PostgreSQL fixture)
@@ -257,6 +258,28 @@ async def test_each_refused_download_fails_with_its_own_reason(setup, source_err
         await measure(setup, source=Source(source_error))
 
     assert isinstance(raised.value, SandboxFailed)
+
+
+@pytest.mark.asyncio
+async def test_the_commit_that_was_downloaded_is_recorded(setup):
+    sessions, (diagnosis_id, _, _), _ = setup
+
+    await measure(setup)
+
+    with sessions() as session:
+        assert get_repository_source(session, diagnosis_id) == {"commitSha": COMMIT, "ref": "main",
+                                                               "provider": "github"}
+
+
+@pytest.mark.asyncio
+async def test_a_refused_download_records_nothing(setup):
+    sessions, (diagnosis_id, _, _), _ = setup
+
+    with pytest.raises(SandboxFailed):
+        await measure(setup, source=Source(SourceNotFound()))
+
+    with sessions() as session:
+        assert get_repository_source(session, diagnosis_id) is None
 
 
 @pytest.mark.asyncio

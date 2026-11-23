@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.spec.contracts import load_validator
 from app.storage.benchmarks import get_benchmark_runs
 from app.storage.models import Diagnosis, DiagnosisJob, DiagnosisResultRecord, LockedSpecRecord
+from app.storage.sources import get_repository_source
 from app.storage.specs import get_locked_spec
 from app.storage.variants import get_variants
 
@@ -120,4 +121,10 @@ def get_diagnosis_result(session: Session, diagnosis_id: UUID, contracts_dir: Pa
     if record.spec_hash != snapshot.get("specHash"):
         raise ResultStorageError("Stored result hash disagrees with its payload")
     _validate_result(session, diagnosis_id, snapshot, contracts_dir)
+    if snapshot.get("source") == "sandbox":
+        # Which commit of the user's repository was measured. Only a sandbox result has one, so nothing else
+        # ever reads it.
+        source = get_repository_source(session, diagnosis_id)
+        if source:
+            snapshot["repositorySnapshot"] = source
     return snapshot

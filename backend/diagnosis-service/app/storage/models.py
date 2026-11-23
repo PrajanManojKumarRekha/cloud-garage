@@ -345,6 +345,25 @@ class DiagnosisResultRecord(Base):
     diagnosis: Mapped[Diagnosis] = relationship(back_populates="result")
 
 
+class DiagnosisSourceRecord(Base):
+    """The commit of the user's repository a diagnosis was benchmarked on, as the Repository Integration Service
+    named it. One row per diagnosis; the commit is null when it did not say."""
+
+    __tablename__ = "diagnosis_sources"
+    __table_args__ = (
+        CheckConstraint("commit_sha IS NULL OR commit_sha ~ '^[0-9a-f]{40}$'", name="ck_sources_commit_sha"),
+        CheckConstraint("provider IS NULL OR provider IN ('github', 'bitbucket')", name="ck_sources_provider"),
+    )
+
+    diagnosis_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("diagnoses.id", name="fk_sources_diagnosis", ondelete="CASCADE"), primary_key=True,
+    )
+    commit_sha: Mapped[str | None] = mapped_column(String(40))
+    ref: Mapped[str | None] = mapped_column(String(255))
+    provider: Mapped[str | None] = mapped_column(String(20))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("clock_timestamp()"))
+
+
 class SandboxExecutionRecord(Base):
     """One variant's sandbox run: the hash of the token its harness reports with, and what it reported.
 

@@ -195,6 +195,11 @@ Azure deployment does not run Alembic automatically. Provision the cloud schema 
 then apply the existing migration history explicitly before sending requests that need persistent
 storage. No new migration or recreated model definitions are needed for schema isolation.
 
+Migration `0012` adds `diagnosis_sources` (which commit of the user's repository a sandbox benchmark measured). Apply
+it before the first sandbox benchmark in Azure. Nothing else reads that table, so a diagnosis that is not measured
+in a sandbox, including every one while `DIAGNOSIS_SANDBOX_BACKEND` is `none`, works whether or not it has been
+applied yet.
+
 Verify placement with a database client using an appropriately authorized account:
 
 ```sql
@@ -503,7 +508,11 @@ The endpoint calls Project Service to verify the user owns the project before re
 Return the saved final result (the existing DiagnosisResult contract, including its
 simulated/synthetic-workload labels) of a `COMPLETED` diagnosis.
 
-- **200**: the stored result, re-checked against its contract on every read.
+- **200**: the stored result, re-checked against its contract on every read. When the numbers were measured in a
+  sandbox (`source` is `sandbox`) it also has `repositorySnapshot` (`commitSha`, `ref`, `provider`): the commit of
+  the user's repository that was downloaded and built, recorded by the sandbox run in `diagnosis_sources`. It is
+  not part of the stored result or its hash. `commitSha` is missing if the repository service did not name it, and
+  the whole object is missing for a result that was not measured in a sandbox.
 - **404**: project or diagnosis not found, or not owned by the caller.
 - **409**: the diagnosis exists but is not `COMPLETED`; `detail` names its current status.
 - **500**: the diagnosis is `COMPLETED` but its stored result is missing or fails its checks. The message is generic; stored details are not returned.

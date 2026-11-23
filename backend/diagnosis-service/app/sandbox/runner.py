@@ -38,6 +38,7 @@ from app.sandbox.errors import (
 from app.sandbox.workspace import READY, Workspace, build_workspaces
 from app.spec.locking import LockedSpec, utc_now
 from app.storage.sandbox import Execution, create_execution, expire_overdue, fail_execution, list_executions
+from app.storage.sources import record_repository_source
 
 logger = logging.getLogger(__name__)
 
@@ -177,6 +178,7 @@ class SandboxBenchmarkRunner:
             raise _download_failure(error) from error
         logger.info("Diagnosis %s: downloaded %s at %s from %s", request.diagnosis_id, target["repositoryId"],
                     archive.commit_sha or "an unnamed commit", archive.provider or "an unnamed provider")
+        await asyncio.to_thread(self._record_source, request.diagnosis_id, archive)
         with tempfile.TemporaryDirectory(prefix="garage-sandbox-", dir=self.workdir) as folder:
             root = Path(folder)
             try:
@@ -265,6 +267,11 @@ class SandboxBenchmarkRunner:
             await self.sleep(self.poll_seconds)
 
     # Database steps, each one transaction, run in a worker thread.
+
+    def _record_source(self, diagnosis_id: UUID, archive: ArchiveSnapshot) -> None:
+        with self.sessions.begin() as session:
+            record_repository_source(session, diagnosis_id, commit_sha=archive.commit_sha,
+                                     ref=archive.resolved_ref, provider=archive.provider)
 
     def _create(self, diagnosis_id: UUID, variant_id: str, deadline: datetime) -> tuple[UUID, str]:
         with self.sessions.begin() as session:
