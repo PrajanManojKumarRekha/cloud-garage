@@ -6,7 +6,13 @@ import { firstValueFrom } from 'rxjs';
 import { httpFailureInterceptor } from '../../../core/http/http-failure.interceptor';
 
 import { DiagnosisApiClient } from './diagnosis-api.client';
-import { DiagnosisDetail, DiagnosisPage, DiagnosisResult, SandboxTarget } from './diagnosis.types';
+import {
+  DiagnosisDetail,
+  DiagnosisEvidence,
+  DiagnosisPage,
+  DiagnosisResult,
+  SandboxTarget,
+} from './diagnosis.types';
 
 describe('DiagnosisApiClient', () => {
   const projectId = '0f070293-4040-4d38-8730-8085e49226a1';
@@ -78,6 +84,90 @@ describe('DiagnosisApiClient', () => {
     })),
     decision: { result: 'notMeasured', variantIds: [] },
     explanation: 'Real benchmarking has not been performed.',
+  };
+  const componentId = '11111111-1111-4111-8111-111111111111';
+  const okRun = {
+    runNumber: 1,
+    seed: 0,
+    outcome: 'ok' as const,
+    metrics: { latencyP95: 120.5, errorRate: 0 },
+    correctness: [
+      { type: 'testsPass' as const, passed: true },
+      { type: 'maxErrorRate' as const, passed: true, observed: 0 },
+    ],
+    startedAt: '2026-11-20T12:00:00Z',
+    finishedAt: '2026-11-20T12:00:30Z',
+  };
+  const evidence: DiagnosisEvidence = {
+    measuredWith: { durationSeconds: 30, virtualUsers: 4, runs: 3, seed: 0, source: 'sandbox' },
+    recorded: { findings: true, codeChanges: true },
+    findings: [
+      {
+        key: 'app/checkout.py:6',
+        kind: 'queryInLoop',
+        componentId,
+        detail: 'execute() is called inside a loop, once per item',
+      },
+    ],
+    recommendations: [
+      {
+        rank: 1,
+        title: 'Batch the order lookups',
+        bottleneck: { type: 'database', componentId },
+        citedFindings: ['app/checkout.py:6'],
+        evidenceStatus: {
+          level: 'sufficient',
+          reason: 'Cites 1 finding and was measured in 3 good runs.',
+        },
+      },
+    ],
+    variants: [
+      {
+        id: 'baseline',
+        recommendationRanks: [],
+        disposition: 'scored',
+        codeChanges: [],
+        runs: [
+          okRun,
+          {
+            runNumber: 2,
+            seed: 1,
+            outcome: 'errored',
+            errorMessage: 'the service stopped responding',
+            startedAt: '2026-11-20T12:00:30Z',
+            finishedAt: '2026-11-20T12:01:00Z',
+          },
+        ],
+      },
+      {
+        id: 'sandboxA',
+        recommendationRanks: [1],
+        disposition: 'scored',
+        codeChanges: [
+          {
+            rank: 1,
+            rebased: false,
+            files: [{ path: 'app/checkout.py', edits: 1, linesAdded: 3, linesRemoved: 2 }],
+          },
+        ],
+        runs: [okRun],
+      },
+      {
+        id: 'sandboxB',
+        recommendationRanks: [2],
+        disposition: 'notBenchmarked',
+        notBenchmarkedReason: 'buildFailed',
+        codeChanges: [],
+        runs: [],
+      },
+      {
+        id: 'solo',
+        recommendationRanks: [3, 4, 5],
+        disposition: 'notBenchmarked',
+        codeChanges: [],
+        runs: [],
+      },
+    ],
   };
   let client: DiagnosisApiClient;
   let http: HttpTestingController;
@@ -249,6 +339,63 @@ describe('DiagnosisApiClient', () => {
     expect(request.request.method).toBe('GET');
     request.flush(measured);
     await expect(response).resolves.toEqual(measured);
+  });
+
+  it('gets the evidence for a project-scoped diagnosis exactly as saved', async () => {
+    const response = firstValueFrom(client.getProjectDiagnosisEvidence(projectId, diagnosis.id));
+    const request = http.expectOne(
+      `/api/v1/projects/${projectId}/diagnoses/${diagnosis.id}/evidence`,
+    );
+
+    expect(request.request.method).toBe('GET');
+    request.flush(evidence);
+    await expect(response).resolves.toEqual(evidence);
+  });
+
+  it('keeps a diagnosis with nothing recorded distinct from one with nothing found', async () => {
+    const notRecorded: DiagnosisEvidence = {
+      ...evidence,
+      recorded: { findings: false, codeChanges: false },
+      findings: [],
+      variants: evidence.variants.map((variant) => ({ ...variant, codeChanges: [] })),
+    };
+    const response = firstValueFrom(client.getProjectDiagnosisEvidence(projectId, diagnosis.id));
+    http
+      .expectOne(`/api/v1/projects/${projectId}/diagnoses/${diagnosis.id}/evidence`)
+      .flush(notRecorded);
+
+    const received = await response;
+    expect(received.recorded).toEqual({ findings: false, codeChanges: false });
+    expect(received.findings).toEqual([]);
+    expect(received.recommendations[0].citedFindings).toEqual(['app/checkout.py:6']);
+  });
+
+  it('encodes the ids in the evidence address', async () => {
+    const response = firstValueFrom(client.getProjectDiagnosisEvidence('a/b', 'c d'));
+    http.expectOne('/api/v1/projects/a%2Fb/diagnoses/c%20d/evidence').flush(evidence);
+    await expect(response).resolves.toEqual(evidence);
+  });
+
+  it.each([
+    [404, 'Diagnosis not found'],
+    [409, 'Diagnosis is RUNNING'],
+  ])('preserves a %i from the evidence endpoint for the page to handle', async (status, detail) => {
+    const response = firstValueFrom(client.getProjectDiagnosisEvidence(projectId, diagnosis.id));
+    const assertion = expect(response).rejects.toMatchObject({ status });
+    http
+      .expectOne(`/api/v1/projects/${projectId}/diagnoses/${diagnosis.id}/evidence`)
+      .flush({ detail }, { status, statusText: 'error' });
+    await assertion;
+  });
+
+  it('keeps the ordinary 15-second timeout for evidence reads', async () => {
+    vi.useFakeTimers();
+    const response = firstValueFrom(client.getProjectDiagnosisEvidence(projectId, diagnosis.id));
+    const assertion = expect(response).rejects.toMatchObject({ name: 'TimeoutError' });
+    const request = http.expectOne((r) => r.url.endsWith('/evidence'));
+    await vi.advanceTimersByTimeAsync(15_000);
+    await assertion;
+    expect(request.cancelled).toBe(true);
   });
 
   it('preserves HTTP errors so the page can tell a missing project apart', async () => {

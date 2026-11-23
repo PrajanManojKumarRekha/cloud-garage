@@ -144,3 +144,72 @@ export interface DiagnosisResult {
   };
   explanation: string;
 }
+
+// What stands behind a COMPLETED diagnosis (GET .../diagnoses/{id}/evidence). Mirrors
+// contracts/diagnosis-evidence.schema.json, and like the result it arrives already in camelCase.
+export type DiagnosisFindingKind = 'unindexedForeignKey' | 'missingPrimaryKey' | 'queryInLoop';
+export type DiagnosisEvidenceLevel = 'sufficient' | 'limited' | 'none';
+export type DiagnosisNotBenchmarkedReason = 'patchDidNotApply' | 'buildFailed' | 'sandboxFailed';
+export type DiagnosisMetricName =
+  'latencyP50' | 'latencyP95' | 'latencyP99' | 'throughput' | 'errorRate';
+
+export interface DiagnosisFinding {
+  key: string;
+  kind: DiagnosisFindingKind;
+  componentId: string | null;
+  detail: string;
+}
+
+export interface DiagnosisRecommendationEvidence {
+  rank: number;
+  title: string;
+  bottleneck: DiagnosisRecommendation['bottleneck'];
+  citedFindings: string[];
+  evidenceStatus: { level: DiagnosisEvidenceLevel; reason: string };
+}
+
+export interface DiagnosisCodeChange {
+  rank: number;
+  rebased: boolean;
+  files: { path: string; edits: number; linesAdded: number; linesRemoved: number }[];
+}
+
+export type DiagnosisCheckResult =
+  | { type: 'testsPass'; passed: boolean }
+  | { type: 'maxErrorRate'; passed: boolean; observed: number }
+  | { type: 'responseMatchesContract'; passed: boolean };
+
+export interface DiagnosisBenchmarkRun {
+  runNumber: number;
+  seed: number;
+  outcome: 'ok' | 'errored';
+  errorMessage?: string;
+  metrics?: Partial<Record<DiagnosisMetricName, number>>;
+  correctness?: DiagnosisCheckResult[];
+  startedAt: string;
+  finishedAt: string;
+}
+
+export interface DiagnosisVariantEvidence {
+  id: DiagnosisVariantResult['variantId'];
+  recommendationRanks: number[];
+  disposition: DiagnosisVariantDisposition;
+  notBenchmarkedReason?: DiagnosisNotBenchmarkedReason;
+  codeChanges: DiagnosisCodeChange[];
+  runs: DiagnosisBenchmarkRun[];
+}
+
+export interface DiagnosisEvidence {
+  measuredWith: {
+    durationSeconds: number;
+    virtualUsers: number;
+    runs: number;
+    seed: number;
+    source: DiagnosisResultSource;
+  };
+  // False with empty lists means "not recorded" (a diagnosis from before they were saved), not "none found".
+  recorded: { findings: boolean; codeChanges: boolean };
+  findings: DiagnosisFinding[];
+  recommendations: DiagnosisRecommendationEvidence[];
+  variants: DiagnosisVariantEvidence[];
+}
