@@ -1019,3 +1019,81 @@ Proposed work, subject to team planning:
 - Expand load testing to evaluate service scalability and concurrent request handling
 - Support integration of the Repository Integration Service with the Diagnosis Service
 - Investigate service-level caching, database query efficiency, and horizontal scaling opportunities
+
+# Sprint 3 Review
+
+## Mohit Ghimire
+
+### Jira Task [SCRUM-122](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-122): Deploy User Service to Azure Development Environment
+
+- Feature branch: `feature/SCRUM-122-deploy-user-service-azure`
+- Squash commit: [4eec3d9](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/4eec3d9fc49a341166b4dd05dbec3d4a3c16205a)
+- Pull request: [PR #76](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/76)
+- Contribution: Configured the User Service Azure deployment with Terraform and documented AMD64 deployment requirements.
+
+### Jira Task [SCRUM-123](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-123): Deploy Diagnosis Service to Azure Development Environment
+
+- Feature branch: `feature/SCRUM-123-deploy-diagnosis-service-azure`
+- Squash commit: [f7521c8](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/f7521c873f365257f4571e2aad43fba0bd9caf32)
+- Pull request: [PR #81](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/81)
+- Contribution: Configured the Diagnosis Service Azure deployment, isolated its database schema, and set up secrets and internal service authentication.
+
+### Jira Task [SCRUM-130](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-130): Implement Global Frontend Theme and Standardize Typography
+
+- Feature branch: `feature/SCRUM-130-global-frontend-theme-typography`
+- Squash commit: [1a81005](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/1a81005f9587ffb05241c883d335b6082cd5fae1)
+- Pull request: [PR #89](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/89)
+- Contribution: Established shared theme and button styles, standardized dashboard typography, and documented frontend styling conventions.
+
+### Jira Task [SCRUM-131](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-131): Polish Project Details Page UI and Standardize Button Styling
+
+- Feature branch: `feature/SCRUM-131-project-details-ui-polish`
+- Squash commit: [dc383b1](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/dc383b170ec2c0c4d7adddab3f26f9931b4ff49a)
+- Pull request: [PR #92](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/92)
+- Contribution: Polished the Project Details layout and dashboard panels and applied shared button styling to the table form.
+
+### Jira Task [SCRUM-133](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-133): Redesign Diagnosis History Component on Project Details Page
+
+- Feature branch: `feature/SCRUM-133-diagnosis-navigation-simplification`
+- Squash commit: [88be832](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/88be8324b71dd67527c5dc42f152bdb7421b50d3)
+- Pull request: [PR #96](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/96)
+- Contribution: Simplified project diagnosis navigation and the Diagnosis page header, with route and component tests.
+
+### Jira Task [SCRUM-134](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-134): Implement Diagnosis Selection and Navigation Tab
+
+- Feature branch: `feature/SCRUM-134-diagnosis-selection-navigation`
+- Squash commit: [7b95013](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/7b95013820e2c4867d3d7ed8471c7644c11a854f)
+- Pull request: [PR #97](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/97)
+- Contribution: Implemented diagnosis selection and detail navigation, improved sidebar active-route matching, and refined diagnosis history layouts.
+
+### Jira Task [SCRUM-135](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-135): Redesign Diagnosis Details Page for Progressive Information Disclosure
+
+- Feature branch: `feature/SCRUM-135-diagnosis-details-redesign`
+- Squash commit: [b6dd1a9](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/b6dd1a9c348d376e0ea7de411fa243775288be8e)
+- Pull request: [PR #101](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/101)
+- Contribution: Added progressive disclosure to diagnosis details and simplified dashboard recommendation cards.
+
+### Jira Task [SCRUM-91](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-91): Configure Diagnosis Infrastructure for Local and Azure Environments
+
+- Feature branch: `feature/SCRUM-91-diagnosis-service-bus-infrastructure`
+- Squash commit: [1d91891](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/1d91891b96d68bb81a1c0237090587044276bceb)
+- Pull request: [PR #102](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/102)
+- Contribution: Integrated optional Azure Service Bus diagnosis job dispatch and processing, configured a local emulator and Azure infrastructure, and added transport and recovery tests.
+
+### Additional Work After Sprint 3: Azure Deployment Validation
+
+- Branch: `chore/cloud-dev-deployment-validation`
+- Squash commit: [fc58f70](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/fc58f705f3dc0d1eed19e2d6f3a7393f571b7dd8)
+- Pull request: [PR #108](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/108)
+- Contribution: Fixed the Diagnosis Service asynchronous Azure credential dependency and API Gateway Docker packaging, and verified Azure deployment and Gateway tests.
+
+### Final Project Follow-Up and Remaining Improvements
+
+These are remaining project improvements, not commitments to a Sprint 4:
+
+- Complete end-to-end testing of the Diagnosis Service with the deployed backend.
+- Verify repository code retrieval and Azure Service Bus job processing.
+- Fix backend integration and cloud deployment issues identified during testing.
+- Improve frontend consistency and architecture diagram readability.
+- Expand regression and integration tests for diagnosis, project configuration, and repository workflows.
+- Prepare the application for a reliable final demo.
