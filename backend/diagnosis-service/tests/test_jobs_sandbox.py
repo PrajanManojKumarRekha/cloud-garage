@@ -7,7 +7,9 @@ from uuid import uuid4
 import pytest
 
 from app.jobs.runner import InProcessJobRunner
-from app.sandbox.errors import SandboxFailed, SandboxUnavailable
+from app.sandbox.errors import (
+    RepositoryNeedsReconnect, RepositoryRefNotFound, RepositoryTooLarge, SandboxFailed, SandboxUnavailable,
+)
 from app.sandbox.runner import Measurement
 from app.storage.benchmarks import get_benchmark_runs
 from app.storage.code_changes import get_code_changes
@@ -109,7 +111,10 @@ async def test_without_a_target_the_sandbox_runner_is_not_used(factory):  # noqa
 @pytest.mark.parametrize("error, status, code", [
     (SandboxFailed("the baseline could not be measured"), "FAILED", "sandbox_failed"),
     (SandboxUnavailable("the Docker engine is not running"), "RETRYING", "sandbox_unavailable"),
-], ids=["baseline failed", "engine down"])
+    (RepositoryNeedsReconnect("the connection must be renewed"), "FAILED", "repository_reconnect_needed"),
+    (RepositoryRefNotFound("the branch was not found"), "FAILED", "repository_ref_not_found"),
+    (RepositoryTooLarge("larger than 50 MB"), "FAILED", "repository_too_large"),
+], ids=["baseline failed", "engine down", "reconnect needed", "ref not found", "too large"])
 @pytest.mark.asyncio
 async def test_sandbox_failures_fail_or_retry_the_job(factory, error, status, code):  # noqa: F811
     _, _, _, state = await run_to_the_end(factory, Runner(error), {"goal": "make checkout faster", "sandbox": TARGET})

@@ -28,3 +28,27 @@ class SourceNotFound(Exception):
 
 class SourceUnavailable(Exception):
     """The repository source (the Repository Integration Service or the provider behind it) could not be reached."""
+
+
+class SourceCredentialsMissing(SourceNotFound):
+    """The user has no usable connection to the repository's provider: never linked, revoked or expired."""
+
+
+class SourceRefNotFound(SourceNotFound):
+    """The repository, or the branch, tag or commit asked for, does not exist (or the user may not read it)."""
+
+
+class SourceTooLarge(SourceNotFound):
+    """The repository archive is larger than the sandbox will download."""
+
+
+class RepositoryNeedsReconnect(SandboxFailed):
+    """The repository could not be read because the user's provider connection must be renewed."""
+
+
+class RepositoryRefNotFound(SandboxFailed):
+    """The repository, branch, tag or commit to benchmark was not found."""
+
+
+class RepositoryTooLarge(SandboxFailed):
+    """The repository is larger than the sandbox will download."""

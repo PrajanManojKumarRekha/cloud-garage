@@ -17,7 +17,9 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from app.jobs.context import InvalidContext
 from app.llm.fallback import LlmServiceUnavailable
 from app.recommendations import RecommendationsFailed
-from app.sandbox.errors import SandboxFailed, SandboxUnavailable
+from app.sandbox.errors import (
+    RepositoryNeedsReconnect, RepositoryRefNotFound, RepositoryTooLarge, SandboxFailed, SandboxUnavailable,
+)
 from app.scoring import ScoringInputInvalid
 from app.spec import GoalTooLong, SpecCompilationFailed, SpecHashMismatch
 from app.storage.benchmarks import BenchmarkStorageError
@@ -130,6 +132,16 @@ _FAILURES: list[tuple[tuple[type[BaseException], ...], Failure]] = [
     ((OperationalError,), Failure("database_unavailable", "The database could not be reached.", True)),
     ((SandboxUnavailable,),
      Failure("sandbox_unavailable", "The sandbox engine or the repository could not be reached.", True)),
+    # The three ways a repository can fail to download come before SandboxFailed, which they are kinds of.
+    ((RepositoryNeedsReconnect,),
+     Failure("repository_reconnect_needed",
+             "Garage could not read your repository: reconnect your GitHub or Bitbucket account and try again.",
+             False)),
+    ((RepositoryRefNotFound,),
+     Failure("repository_ref_not_found",
+             "The repository, or the branch, tag or commit to benchmark, was not found.", False)),
+    ((RepositoryTooLarge,),
+     Failure("repository_too_large", "The repository is larger than the sandbox is allowed to download.", False)),
     ((SandboxFailed,),
      Failure("sandbox_failed", "The service could not be downloaded, built, started or measured in its sandbox.",
              False)),

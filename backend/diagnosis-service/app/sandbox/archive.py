@@ -23,6 +23,17 @@ NOT_AN_ARCHIVE = "the download is not a gzip-compressed tar archive"
 
 
 @dataclass(frozen=True)
+class ArchiveSnapshot:
+    """A downloaded repository archive and where it came from. The commit, ref and provider are as the Repository
+    Integration Service reported them, and are None when it did not say (an older version of it)."""
+
+    data: bytes
+    commit_sha: str | None = None
+    resolved_ref: str | None = None
+    provider: str | None = None
+
+
+@dataclass(frozen=True)
 class ArchiveLimits:
     max_compressed_bytes: int = 50 * 1024 * 1024
     max_extracted_bytes: int = 200 * 1024 * 1024

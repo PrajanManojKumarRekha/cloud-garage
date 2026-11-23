@@ -1147,8 +1147,10 @@ is "not measured".
 4. A variant whose code changes did not apply, whose image did not build or whose sandbox failed is left unrun
    with that reason (`patchDidNotApply`, `buildFailed`, `sandboxFailed`) and the others go on; scoring reports it
    as `notBenchmarked` with the reason. If the baseline cannot be measured the job fails as `sandbox_failed`,
-   since there is nothing to compare with. If the backend or the repository source cannot be reached, the job
-   retries as `sandbox_unavailable`.
+   since there is nothing to compare with. If the repository cannot be downloaded the job fails with the reason
+   the Repository Integration Service gave: `repository_reconnect_needed` (the user's GitHub or Bitbucket
+   connection must be renewed), `repository_ref_not_found` or `repository_too_large`. If the backend or the
+   repository source cannot be reached, the job retries as `sandbox_unavailable`.
 5. The measured runs (`source: "sandbox"`) and the scored result are saved like any other.
 
 The backend (`SandboxBackend`: build, start, finished, stop, remove_image) and the repository source are
@@ -1177,10 +1179,22 @@ everything labelled `garage.sandbox=<ref>`. The results token is only in the har
 
 **Repository source (`app/sandbox/repository_source.py`).** Downloads
 `GET {REPOSITORY_SERVICE_URI}/internal/v1/projects/{projectId}/repositories/{repositoryId}/archive?ref=` with
-`X-User-Id` and `X-Internal-Secret` (`INTERNAL_API_SECRET`), streamed and stopped at 50 MB. A 4xx is final, no
-answer or a 5xx is retried. **The Repository Integration Service does not have this endpoint yet** (SCRUM-147),
-so until it does a diagnosis with a sandbox target fails as `sandbox_failed` ("the repository could not be
-downloaded").
+`X-User-Id` and `X-Internal-Secret` (`INTERNAL_API_SECRET`), streamed and stopped at 50 MB. The answer is the
+`.tar.gz` of one exact commit, and `X-Garage-Commit-Sha`, `X-Garage-Resolved-Ref` and `X-Garage-Provider` say
+which; `fetch_archive` returns them with the bytes (`ArchiveSnapshot`). An older Repository Integration Service
+that names no commit still works: the commit is then left empty and a warning is logged. The status says why a
+download was refused, and each reason is final except an unreachable service:
+
+| Answer | Error | Job fails as |
+| --- | --- | --- |
+| 409 | `SourceCredentialsMissing` | `repository_reconnect_needed` |
+| 404 | `SourceRefNotFound` | `repository_ref_not_found` |
+| 413, or more than 50 MB arrives | `SourceTooLarge` | `repository_too_large` |
+| any other 4xx | `SourceNotFound` | `sandbox_failed` |
+| 5xx, no answer or a timeout | `SourceUnavailable` | retried as `sandbox_unavailable` |
+
+The service stores the whole archive before it sends anything, so the first byte can take a cold start plus the
+provider's download; the wait is 180 s (it stays under Azure's 240 s ingress limit).
 
 **Running it locally** (development machines only: the service gets the Docker socket, which is root-equivalent
 on the host):
@@ -1291,8 +1305,9 @@ index and foreign-key lists arrive empty until it stores them.
 2. Only an LLM outage (`llm_unavailable`), a database connection error (`database_unavailable`) or an
    unreachable sandbox engine or repository source (`sandbox_unavailable`) is retried, after 30 s and then 120 s.
    Every other error fails the job at once with a short `error_code`: `spec_failed`, `recommendations_failed`,
-   `no_variant_plan`, `sandbox_failed` (the repository could not be read, or the baseline could not be built,
-   started or measured), `scoring_input_invalid`, `storage_rejected`, `bad_context` or `internal`.
+   `no_variant_plan`, `sandbox_failed` (the baseline could not be built, started or measured, or the repository
+   was refused for another reason), `repository_reconnect_needed`, `repository_ref_not_found`,
+   `repository_too_large`, `scoring_input_invalid`, `storage_rejected`, `bad_context` or `internal`.
    `error_message` is our own sentence, never the error's text.
 3. A failed job stays failed and fails the diagnosis, which is then final: to try again, create a new
    diagnosis. A job whose diagnosis can no longer run it fails as `internal` without changing the diagnosis.

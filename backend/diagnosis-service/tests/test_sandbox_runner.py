@@ -14,9 +14,11 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
+from app.sandbox.archive import ArchiveSnapshot
 from app.sandbox.errors import (
-    BackendUnavailable, BuildFailed, SandboxFailed, SandboxUnavailable, SourceNotFound, SourceUnavailable,
-    StartFailed,
+    BackendUnavailable, BuildFailed, RepositoryNeedsReconnect, RepositoryRefNotFound, RepositoryTooLarge,
+    SandboxFailed, SandboxUnavailable, SourceCredentialsMissing, SourceNotFound, SourceRefNotFound, SourceTooLarge,
+    SourceUnavailable, StartFailed,
 )
 from app.sandbox.runner import STOPPED, ExecutionSpec, SandboxBenchmarkRunner, SandboxRequest
 from app.spec.defaults import default_spec
@@ -52,6 +54,9 @@ def tarball(files: dict[str, str]) -> bytes:
     return buffer.getvalue()
 
 
+COMMIT = "7fd1a60b01f91b314f59955a4e4d4e80d8edf11d"
+
+
 class Source:
     def __init__(self, error: Exception | None = None, data: bytes | None = None):
         self.error, self.data, self.calls = error, data or tarball(FILES), []
@@ -60,7 +65,7 @@ class Source:
         self.calls.append((repository_id, ref))
         if self.error:
             raise self.error
-        return self.data
+        return ArchiveSnapshot(self.data, COMMIT, "main", "github")
 
 
 class Clock:
@@ -240,6 +245,18 @@ async def test_an_unreachable_backend_can_be_retried(setup):
 async def test_a_repository_that_cannot_be_read_fails_or_retries(setup, source, error):
     with pytest.raises(error):
         await measure(setup, source=source)
+
+
+@pytest.mark.parametrize("source_error, failure", [
+    (SourceCredentialsMissing(), RepositoryNeedsReconnect), (SourceRefNotFound(), RepositoryRefNotFound),
+    (SourceTooLarge(), RepositoryTooLarge),
+], ids=["credentials missing", "ref not found", "too large"])
+@pytest.mark.asyncio
+async def test_each_refused_download_fails_with_its_own_reason(setup, source_error, failure):
+    with pytest.raises(failure) as raised:
+        await measure(setup, source=Source(source_error))
+
+    assert isinstance(raised.value, SandboxFailed)
 
 
 @pytest.mark.asyncio
