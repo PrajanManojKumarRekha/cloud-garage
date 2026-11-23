@@ -135,7 +135,8 @@ def remote_server(database, monkeypatch):  # noqa: F811
     with engine.begin() as connection_:
         ids = "SELECT id FROM diagnoses WHERE project_id = :project"
         for table in ("sandbox_executions", "diagnosis_results", "benchmark_metrics", "benchmark_runs",
-                      "variant_recommendations", "variants", "recommendations", "locked_specs", "diagnosis_jobs"):
+                      "variant_code_changes", "variant_recommendations", "variants", "recommendations",
+                      "diagnosis_findings", "locked_specs", "diagnosis_jobs"):
             connection_.execute(text(f"DELETE FROM {table} WHERE diagnosis_id IN ({ids})"), {"project": PROJECT})
         connection_.execute(text("DELETE FROM diagnoses WHERE project_id = :project"), {"project": PROJECT})
 

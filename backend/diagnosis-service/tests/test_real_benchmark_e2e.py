@@ -33,6 +33,7 @@ from app.jobs import InProcessJobRunner
 from app.llm.client import LlmClient
 from app.sandbox.docker_backend import AUTO, DockerBackend
 from app.sandbox.runner import SandboxBenchmarkRunner
+from app.spec.contracts import load_validator
 from app.storage.benchmarks import get_benchmark_runs
 from app.storage.database import create_session_factory
 from test_storage import database  # noqa: F401  (module-scoped PostgreSQL fixture)
@@ -53,8 +54,24 @@ CONTEXT = {
                     "sourcePath": "shop"},
                    {"id": DB, "name": "shop-db", "componentType": "DATABASE", "repositoryId": REPO,
                     "sourcePath": "shop"}],
-    "relationships": [], "environments": [], "integrations": [], "databaseMetadata": [],
+    "relationships": [], "environments": [], "integrations": [],
+    # What the Project Service would send for samples/slow-orders-api/shop/schema.sql: orders.customer_id references
+    # customers and nothing indexes it, which is the one finding the service detects (and the recommendation cites).
+    "databaseMetadata": [
+        {"id": str(uuid4()), "databaseComponentId": DB, "tableName": "customers", "description": "One row per customer.",
+         "columns": [{"name": "id", "dataType": "INTEGER", "nullable": False, "primaryKey": True},
+                     {"name": "name", "dataType": "TEXT", "nullable": False, "primaryKey": False}],
+         "indexes": [], "foreignKeys": []},
+        {"id": str(uuid4()), "databaseComponentId": DB, "tableName": "orders", "description": "One row per order.",
+         "columns": [{"name": "id", "dataType": "INTEGER", "nullable": False, "primaryKey": True},
+                     {"name": "customer_id", "dataType": "INTEGER", "nullable": False, "primaryKey": False},
+                     {"name": "total", "dataType": "REAL", "nullable": False, "primaryKey": False}],
+         "indexes": [],
+         "foreignKeys": [{"name": "orders_customer_fk", "columns": ["customer_id"], "referencedTable": "customers",
+                          "referencedColumns": ["id"]}]},
+    ],
 }
+FINDING_KEY = "orders(customer_id)"  # no schema name, so the key is table(columns); a wrong key fails the job loudly
 SPEC = {"schemaVersion": "1.0", "name": "Orders lookup latency", "metrics": ["latencyP95", "throughput", "errorRate"],
         "primaryMetric": {"metric": "latencyP95", "direction": "min"}, "weights": {"latencyP95": 1},
         "constraints": [], "correctnessGate": [{"type": "testsPass"}, {"type": "maxErrorRate", "value": 0.01},
@@ -72,7 +89,7 @@ def recommendations() -> str:
         "proposedChange": "Add an index on orders.customer_id." if rank == 1 else "Write down a later idea.",
         "strategy": STRATEGIES[rank - 1],
         "expectedGain": {"metric": "latencyP95", "estimatedImprovementPercent": 80 if rank == 1 else 1},
-        "synergiesWith": [], "conflictsWith": [], "evidence": [],
+        "synergiesWith": [], "conflictsWith": [], "evidence": [FINDING_KEY] if rank == 1 else [],
     } for rank in range(1, 6)]})
 
 
@@ -172,7 +189,8 @@ def server(database, monkeypatch):  # noqa: F811
     with engine.begin() as connection:
         ids = "SELECT id FROM diagnoses WHERE project_id = :project"
         for table in ("sandbox_executions", "diagnosis_results", "benchmark_metrics", "benchmark_runs",
-                      "variant_recommendations", "variants", "recommendations", "locked_specs", "diagnosis_jobs"):
+                      "variant_code_changes", "variant_recommendations", "variants", "recommendations",
+                      "diagnosis_findings", "locked_specs", "diagnosis_jobs"):
             connection.execute(text(f"DELETE FROM {table} WHERE diagnosis_id IN ({ids})"), {"project": PROJECT})
         connection.execute(text("DELETE FROM diagnoses WHERE project_id = :project"), {"project": PROJECT})
 
@@ -224,3 +242,52 @@ def check_the_index_fix_is_measured(client, sessions):
             assert abs(p95[variant] - p95["baseline"]) <= 0.25 * p95["baseline"], p95
     assert (len(runs), {r["source"] for r in runs}, {r["outcome"] for r in runs}) == (12, {"sandbox"}, {"ok"})
     assert all(check["passed"] for r in runs for check in r["correctness"])
+    check_the_evidence(client, diagnosis_id, result, plan, with_index, runs)
+
+
+def check_the_evidence(client, diagnosis_id: str, result: dict, plan: dict, with_index: str,
+                       runs: list[dict]) -> None:
+    """What GET .../evidence says about the real run just measured, against what was saved (shared with the remote e2e)."""
+    response = client.get(f"{BASE}/{diagnosis_id}/evidence")
+    assert response.status_code == 200, response.text
+    evidence = response.json()
+    load_validator("diagnosis-evidence.schema.json").validate(evidence)
+
+    # A sandbox diagnosis always runs the fixed MVP workload (draft_spec in app/jobs/pipeline.py), whatever the model
+    # drafted: 30 s, 4 virtual users, 3 runs. The seed is the one the spec carries.
+    assert evidence["measuredWith"] == {"durationSeconds": 30, "virtualUsers": 4, "runs": 3, "seed": 11,
+                                        "source": "sandbox"}
+    assert evidence["recorded"] == {"findings": True, "codeChanges": True}
+    assert [(f["key"], f["kind"], f["componentId"]) for f in evidence["findings"]] == [
+        (FINDING_KEY, "unindexedForeignKey", DB)]
+    levels = {item["rank"]: item["evidenceStatus"]["level"] for item in evidence["recommendations"]}
+    assert levels == {1: "sufficient", 2: "limited", 3: "limited", 4: "limited", 5: "limited"}, levels
+    assert {item["rank"]: item["citedFindings"] for item in evidence["recommendations"]} == {
+        1: [FINDING_KEY], 2: [], 3: [], 4: [], 5: []}
+
+    # Every run is exactly what was saved: same numbers, seeds and outcomes, nothing added and nothing missing.
+    saved = {(r["variantId"], r["runNumber"]): (r["seed"], r["outcome"], r.get("metrics"), r.get("correctness"))
+             for r in runs}
+    shown = {(v["id"], r["runNumber"]): (r["seed"], r["outcome"], r.get("metrics"), r.get("correctness"))
+              for v in evidence["variants"] for r in v["runs"]}
+    assert shown == saved and len(shown) == 12
+    assert sorted({seed for seed, *_ in shown.values()}) == [11, 12, 13]
+    assert {v["id"]: v["disposition"] for v in evidence["variants"]} == {
+        v["variantId"]: v["disposition"] for v in result["variants"]}
+
+    # One code-change row per (variant, recommendation) in the saved plan, whichever variants the planner chose.
+    # The index fix is the one edit that replaced a line; every other idea only added one note file.
+    planned = {(variant, rank) for variant, ranks in plan.items() for rank in (ranks or []) if rank is not None}
+    changes = {(v["id"], c["rank"]): c["files"] for v in evidence["variants"] for c in v["codeChanges"]}
+    assert set(changes) == planned and (with_index, 1) in changes, (sorted(changes), sorted(planned))
+    for (variant, rank), files in changes.items():
+        expected = ({"path": "shop/schema.sql", "edits": 1, "linesAdded": 1, "linesRemoved": 1} if rank == 1 else
+                    {"path": f"shop/notes/idea-{rank}.md", "edits": 1, "linesAdded": 1, "linesRemoved": 0})
+        assert files == [expected], (variant, rank, files)
+    index_change = {"files": changes[(with_index, 1)]}
+    # Only paths and counts are kept, never the code that was changed.
+    assert not any(text in response.text for text in ("CREATE INDEX", '"search"', '"replace"', '"create"'))
+
+    print(f"\nevidence: findings={[f['key'] for f in evidence['findings']]}, levels={levels}, runs={len(shown)}, "
+          f"index change in {with_index}: {index_change['files']}, "
+          f"changes saved={sum(len(v['codeChanges']) for v in evidence['variants'])}")
