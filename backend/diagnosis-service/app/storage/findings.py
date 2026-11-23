@@ -15,7 +15,11 @@ from app.storage.models import DiagnosisFindingRecord
 
 
 def save_findings(session: Session, diagnosis_id: UUID, findings: list[Finding]) -> int:
-    """Save every finding in detected order under the caller's transaction; returns how many were saved."""
+    """Save every finding in detected order under the caller's transaction; returns how many were saved.
+
+    Only an exact repeat (same key, kind, component and detail) is dropped. Two findings may share a key, such as the
+    same table name in two database components, and each is kept with its own component.
+    """
     unique = list(dict.fromkeys(findings))
     session.add_all(
         DiagnosisFindingRecord(

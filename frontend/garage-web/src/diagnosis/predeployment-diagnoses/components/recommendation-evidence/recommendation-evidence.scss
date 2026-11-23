@@ -62,8 +62,12 @@ p {
 
 .cited-findings code {
   color: var(--color-text-muted);
-  display: block;
   font-size: 0.78rem;
+}
+
+// The cited key sits under its finding(s); a component id inside a finding stays on that line.
+.cited-findings li > code {
+  display: block;
 }
 
 @media (max-width: 700px) {

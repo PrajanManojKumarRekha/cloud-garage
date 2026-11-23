@@ -25,11 +25,18 @@ export function evidenceLevelLabel(level: DiagnosisEvidenceLevel): string {
   return LEVEL_LABELS[level];
 }
 
+interface FindingMatch {
+  kind: string;
+  detail: string;
+  componentId: string | null;
+}
+
 interface CitedFindingView {
   key: string;
-  /** The kind of finding and what was found; null when the details were not recorded or not loaded. */
-  kind: string | null;
-  detail: string | null;
+  /** Every saved finding with this key, one per component; empty when none were recorded or none are loaded. */
+  matches: FindingMatch[];
+  /** The component is named only when several findings share the key, so they can be told apart. */
+  showComponent: boolean;
 }
 
 @Component({
@@ -46,16 +53,20 @@ export class RecommendationEvidence {
   readonly findings = input<readonly DiagnosisFinding[] | undefined>(undefined);
 
   readonly cited = computed<CitedFindingView[]>(() => {
-    const byKey = new Map((this.findings() ?? []).map((finding) => [finding.key, finding]));
+    const findings = this.findings() ?? [];
     const detailsKnown = this.state() === 'ready';
     const keys = (this.citedKeys() ?? []).filter((key) => key.trim().length > 0);
     return keys.map((key) => {
-      const finding = detailsKnown ? byKey.get(key) : undefined;
-      return {
-        key,
-        kind: finding ? FINDING_KIND_LABELS[finding.kind] : null,
-        detail: finding?.detail ?? null,
-      };
+      const matches: FindingMatch[] = detailsKnown
+        ? findings
+            .filter((finding) => finding.key === key)
+            .map((finding) => ({
+              kind: FINDING_KIND_LABELS[finding.kind],
+              detail: finding.detail,
+              componentId: finding.componentId,
+            }))
+        : [];
+      return { key, matches, showComponent: matches.length > 1 };
     });
   });
 

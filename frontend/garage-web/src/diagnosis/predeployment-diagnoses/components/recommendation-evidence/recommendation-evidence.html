@@ -22,10 +22,20 @@
       <ul class="cited-findings">
         @for (item of cited(); track item.key) {
           <li>
-            @if (item.kind) {
-              <span class="finding-kind">{{ item.kind }}</span>
-              <span class="finding-detail"> — {{ item.detail }}</span>
-              <code>{{ item.key }}</code>
+            @if (item.matches.length) {
+              @for (match of item.matches; track $index) {
+                <div class="finding">
+                  <span class="finding-kind">{{ match.kind }}</span>
+                  <span class="finding-detail"> — {{ match.detail }}</span>
+                  @if (item.showComponent && match.componentId) {
+                    <span class="finding-component">
+                      (component <code>{{ match.componentId }}</code
+                      >)</span
+                    >
+                  }
+                </div>
+              }
+              <code class="finding-key">{{ item.key }}</code>
             } @else if (state() === 'ready') {
               <code>{{ item.key }}</code>
               <span class="evidence-muted"> Details not recorded for this diagnosis</span>

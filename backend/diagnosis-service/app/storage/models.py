@@ -156,11 +156,14 @@ class RecommendationRecord(Base):
 
 
 class DiagnosisFindingRecord(Base):
-    """A deterministic finding saved while the code was still available; `position` keeps the detected order."""
+    """A deterministic finding saved while the code was still available.
+
+    `position` is the finding's place in the detected order and identifies it within the diagnosis. `key` is what a
+    recommendation cites and is not unique: the same table name in two database components gives two findings.
+    """
 
     __tablename__ = "diagnosis_findings"
     __table_args__ = (
-        UniqueConstraint("diagnosis_id", "position", name="uq_diagnosis_findings_position"),
         CheckConstraint("kind IN ('unindexedForeignKey','missingPrimaryKey','queryInLoop')",
                         name="ck_diagnosis_findings_kind"),
         CheckConstraint("position >= 0", name="ck_diagnosis_findings_position"),
@@ -170,8 +173,8 @@ class DiagnosisFindingRecord(Base):
         Uuid, ForeignKey("diagnoses.id", name="fk_diagnosis_findings_diagnosis", ondelete="RESTRICT"),
         primary_key=True,
     )
-    key: Mapped[str] = mapped_column(Text, primary_key=True)
-    position: Mapped[int] = mapped_column(Integer)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    key: Mapped[str] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String(30))
     component_id: Mapped[str | None] = mapped_column(String(100))
     detail: Mapped[str] = mapped_column(Text)

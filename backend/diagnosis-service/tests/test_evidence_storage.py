@@ -15,7 +15,7 @@ from app.storage.findings import get_findings
 from app.storage.models import Diagnosis, DiagnosisFindingRecord, VariantCodeChangeRecord
 from app.storage.results import get_diagnosis_result
 from app.storage.specs import get_locked_spec
-from test_jobs_runner import CONTEXT, SPEC_REPLY, Clock, ScriptedClient, confirm, enqueue, factory, recommendations_reply  # noqa: F401
+from test_jobs_runner import API, CONTEXT, DB, SPEC_REPLY, Clock, ScriptedClient, confirm, enqueue, factory, recommendations_reply  # noqa: F401
 from test_jobs_sandbox import PATCHES, TARGET, Runner
 from test_storage import database  # noqa: F401  (module-scoped PostgreSQL fixture)
 
@@ -24,6 +24,13 @@ pytestmark = pytest.mark.storage
 LOOP_FILE = "def checkout(): ...\n\n\ndef report(cursor, ids):\n    for item in ids:\n        cursor.execute('select 1')\n"
 LOOP_KEY = "app/checkout.py:6"
 WITH_FINDING = {**CONTEXT, "files": [{"path": "app/checkout.py", "content": LOOP_FILE}]}
+# The same table name in two database components, neither table with a primary key: two findings, one key.
+SECOND_DB = "33333333-3333-4333-8333-333333333333"
+ORDERS = {"tableName": "orders", "schemaName": "public", "indexes": [], "foreignKeys": [],
+          "columns": [{"name": "id", "dataType": "bigint", "nullable": False, "primaryKey": False}]}
+TWO_ORDERS = {**CONTEXT, "project": {**CONTEXT["project"], "databaseMetadata": [
+    {**ORDERS, "databaseComponentId": DB}, {**ORDERS, "databaseComponentId": SECOND_DB}],
+    "components": [*CONTEXT["project"]["components"], {"id": SECOND_DB, "name": "reports-db"}]}}
 
 
 def citing(key: str) -> str:
@@ -137,6 +144,21 @@ async def test_a_diagnosis_with_nothing_found_has_no_findings(factory):  # noqa:
 
     assert evidence["findings"] == [] and evidence["recorded"]["findings"] is False
     assert all(item["citedFindings"] == [] for item in evidence["recommendations"])
+
+
+@pytest.mark.asyncio
+async def test_two_tables_with_the_same_name_in_different_components_both_stay_linked_to_their_component(factory):  # noqa: F811
+    """The whole run, not just the save: the recommendation cites the shared key for the first component's bottleneck."""
+    diagnosis_id = await diagnose(factory, TWO_ORDERS, citing("public.orders"))
+
+    evidence = evidence_of(factory, diagnosis_id)
+
+    load_validator("diagnosis-evidence.schema.json").validate(evidence)
+    assert evidence["recorded"]["findings"] is True
+    assert [(f["key"], f["kind"], f["componentId"]) for f in evidence["findings"]] == [
+        ("public.orders", "missingPrimaryKey", DB), ("public.orders", "missingPrimaryKey", SECOND_DB)]
+    assert evidence["recommendations"][0]["citedFindings"] == ["public.orders"]
+    assert evidence["recommendations"][0]["bottleneck"]["componentId"] == DB
 
 
 @pytest.mark.asyncio

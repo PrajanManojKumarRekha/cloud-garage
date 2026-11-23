@@ -78,6 +78,61 @@ describe('RecommendationEvidence', () => {
     );
   });
 
+  describe('when two components have a table with the same name', () => {
+    const noKey = 'table has no primary key column';
+    const inFirst: DiagnosisFinding = {
+      key: 'public.orders',
+      kind: 'missingPrimaryKey',
+      componentId: 'component-orders-db',
+      detail: noKey,
+    };
+    const inSecond: DiagnosisFinding = { ...inFirst, componentId: 'component-reports-db' };
+
+    it('lists every finding the key matches, each with its own component', () => {
+      const text = show({
+        citedKeys: ['public.orders'],
+        state: 'ready',
+        status,
+        findings: [inFirst, inSecond],
+      });
+
+      expect(
+        text.match(/Table without a primary key — table has no primary key column/g),
+      ).toHaveLength(2);
+      expect(text).toContain('(component component-orders-db)');
+      expect(text).toContain('(component component-reports-db)');
+      const codes = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('code')).map(
+        (code) => code.textContent,
+      );
+      expect(codes).toEqual(['component-orders-db', 'component-reports-db', 'public.orders']);
+    });
+
+    it('names no component when the key matches only one finding', () => {
+      const text = show({
+        citedKeys: ['public.orders'],
+        state: 'ready',
+        status,
+        findings: [inFirst, { ...loopFinding }],
+      });
+
+      expect(text).toContain('Table without a primary key — table has no primary key column');
+      expect(text).not.toContain('component component-orders-db');
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('code')).toHaveLength(1);
+    });
+
+    it('keeps findings with other keys out of the list', () => {
+      const text = show({
+        citedKeys: [loopFinding.key],
+        state: 'ready',
+        status,
+        findings: [inFirst, inSecond, loopFinding],
+      });
+
+      expect(text).toContain('Query inside a loop');
+      expect(text).not.toContain('Table without a primary key');
+    });
+  });
+
   it.each([
     ['unindexedForeignKey', 'Foreign key without an index'],
     ['missingPrimaryKey', 'Table without a primary key'],

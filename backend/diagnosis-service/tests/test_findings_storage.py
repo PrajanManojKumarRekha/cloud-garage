@@ -56,6 +56,31 @@ def test_the_same_finding_twice_is_saved_once(session):
     assert get_findings(session, diagnosis.id) == FINDINGS
 
 
+def test_findings_that_share_a_key_in_different_components_are_all_kept(session):
+    other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    detail = "table has no primary key column"
+    same_table = [Finding("public.orders", "missingPrimaryKey", COMPONENT, detail),
+                  Finding("public.orders", "missingPrimaryKey", other, detail),
+                  Finding("public.orders", "missingPrimaryKey", None, detail)]
+    diagnosis = new_diagnosis(session)
+
+    assert save_findings(session, diagnosis.id, same_table) == 3
+    session.expire_all()
+
+    assert get_findings(session, diagnosis.id) == same_table  # each with its own component, in detected order
+
+
+def test_a_repeat_of_a_shared_key_is_still_saved_once(session):
+    other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    detail = "table has no primary key column"
+    first = Finding("public.orders", "missingPrimaryKey", COMPONENT, detail)
+    second = Finding("public.orders", "missingPrimaryKey", other, detail)
+    diagnosis = new_diagnosis(session)
+
+    assert save_findings(session, diagnosis.id, [first, second, first, second]) == 2
+    assert get_findings(session, diagnosis.id) == [first, second]
+
+
 def test_an_unknown_kind_is_refused(session):
     diagnosis = new_diagnosis(session)
     with pytest.raises(IntegrityError):
@@ -92,6 +117,19 @@ def test_findings_stay_readable_after_the_code_is_deleted(database):  # noqa: F8
             session.execute(DiagnosisFindingRecord.__table__.delete().where(
                 DiagnosisFindingRecord.diagnosis_id == diagnosis_id))
             session.execute(Diagnosis.__table__.delete().where(Diagnosis.id == diagnosis_id))
+
+
+def test_migration_0011_identifies_a_finding_by_its_place_and_can_go_back(database):  # noqa: F811
+    engine, config = database
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.downgrade(config, "0010_variant_code_changes")
+        assert inspect(connection).get_pk_constraint("diagnosis_findings", schema=DATABASE_SCHEMA)[
+            "constrained_columns"] == ["diagnosis_id", "key"]
+        command.upgrade(config, "head")
+        assert inspect(connection).get_pk_constraint("diagnosis_findings", schema=DATABASE_SCHEMA)[
+            "constrained_columns"] == ["diagnosis_id", "position"]
+        command.check(config)
 
 
 def test_migration_0009_upgrades_and_downgrades_cleanly(database):  # noqa: F811

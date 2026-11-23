@@ -56,7 +56,7 @@
       "additionalProperties": false,
       "required": ["key", "kind", "componentId", "detail"],
       "properties": {
-        "key": { "type": "string", "minLength": 1, "description": "What a recommendation cites, such as public.orders(customer_id) or services/checkout/totals.py:4." },
+        "key": { "type": "string", "minLength": 1, "description": "What a recommendation cites, such as public.orders(customer_id) or services/checkout/totals.py:4. Not unique: the same table name in two database components gives two findings with the same key, told apart by componentId." },
         "kind": { "enum": ["unindexedForeignKey", "missingPrimaryKey", "queryInLoop"] },
         "componentId": { "type": ["string", "null"], "maxLength": 100, "description": "The project component the finding is in, or null when it is not in one." },
         "detail": { "type": "string", "minLength": 1, "description": "One line saying what was found." }
@@ -74,7 +74,7 @@
           "type": "array",
           "uniqueItems": true,
           "maxItems": 5,
-          "description": "Keys of the findings this recommendation cites. Empty means it rests on the model's judgment alone. A key with no matching entry in `findings` was cited but its details were not recorded.",
+          "description": "Keys of the findings this recommendation cites. Empty means it rests on the model's judgment alone. A key with no matching entry in `findings` was cited but its details were not recorded. A key can match several entries, one per component.",
           "items": { "type": "string", "minLength": 1 }
         },
         "evidenceStatus": {
