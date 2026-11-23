@@ -1,0 +1,73 @@
+// Fills a whole row of the recommendation details grid (two columns, one on narrow screens).
+:host {
+  border-top: 1px solid var(--color-border);
+  display: block;
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-top: 0.75rem;
+}
+
+h4 {
+  font-size: 0.78rem;
+  margin: 0 0 0.35rem;
+}
+
+p {
+  margin: 0;
+}
+
+.evidence-muted {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.evidence-unavailable {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.evidence-reason {
+  line-height: 1.5;
+}
+
+.evidence-reason[data-level='sufficient'] strong {
+  color: var(--color-success);
+}
+
+.evidence-reason[data-level='limited'] strong {
+  color: var(--color-primary-strong);
+}
+
+.evidence-reason[data-level='none'] strong {
+  color: var(--color-danger);
+}
+
+.cited-findings {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  margin: 0.55rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.cited-findings li + li {
+  margin-top: 0.4rem;
+}
+
+.finding-kind {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.cited-findings code {
+  color: var(--color-text-muted);
+  display: block;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 700px) {
+  :host {
+    grid-column: auto;
+  }
+}

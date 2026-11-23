@@ -208,6 +208,11 @@
                             Bottleneck: {{ recommendation.bottleneck.type }}
                           </span>
                           <span>Strategy: {{ recommendation.strategy }}</span>
+                          @if (evidenceStatusFor(recommendation.rank); as evidence) {
+                            <span class="evidence-badge" [attr.data-level]="evidence.level">
+                              {{ evidenceLevelLabel(evidence.level) }}
+                            </span>
+                          }
                           <span class="estimated-gain">
                             Estimated gain:
                             {{ recommendation.expectedGain.estimatedImprovementPercent }}% on
@@ -255,20 +260,12 @@
                           </p>
                         </section>
                       }
-                      <section class="recommendation-evidence">
-                        <h4>Supporting evidence</h4>
-                        @if (recommendationEvidence(recommendation); as evidence) {
-                          @if (evidence.length) {
-                            <ul>
-                              @for (item of evidence; track $index) {
-                                <li>{{ item }}</li>
-                              }
-                            </ul>
-                          } @else {
-                            <p class="evidence-muted">Model judgment — no supporting finding</p>
-                          }
-                        }
-                      </section>
+                      <app-recommendation-evidence
+                        [citedKeys]="recommendation.evidence"
+                        [state]="evidenceState()"
+                        [status]="evidenceStatusFor(recommendation.rank)"
+                        [findings]="diagnosisEvidence()?.findings"
+                      />
                     </div>
                   </details>
                 }

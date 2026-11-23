@@ -340,6 +340,31 @@
   padding: 0.15rem 0.45rem;
 }
 
+// How much stands behind a recommendation. The words carry the meaning; colour only reinforces it.
+.evidence-badge {
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+}
+
+.evidence-badge[data-level='sufficient'] {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.evidence-badge[data-level='limited'] {
+  border-color: var(--color-primary-strong);
+  color: var(--color-primary-strong);
+}
+
+.evidence-badge[data-level='none'] {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
 .recommendation-disclosure {
   align-items: center;
   color: var(--color-text-muted);
@@ -398,13 +423,6 @@
   overflow-wrap: anywhere;
 }
 
-.recommendation-details .recommendation-evidence {
-  border-top: 1px solid var(--color-border);
-  grid-column: 1 / -1;
-  margin-top: 0;
-  padding-top: 0.75rem;
-}
-
 .recommendation-details ul {
   color: var(--color-text-muted);
   font-size: 0.85rem;
@@ -446,11 +464,6 @@
 
 .recommendation-card .proposed-change {
   color: var(--color-text);
-}
-
-.recommendation-details .evidence-muted {
-  color: var(--color-text-muted);
-  font-style: italic;
 }
 
 .recommendations-unavailable {
@@ -663,9 +676,5 @@
 
   .recommendation-details {
     grid-template-columns: 1fr;
-  }
-
-  .recommendation-details .recommendation-evidence {
-    grid-column: auto;
   }
 }

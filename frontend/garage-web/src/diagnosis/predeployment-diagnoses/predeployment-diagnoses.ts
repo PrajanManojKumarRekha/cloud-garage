@@ -43,6 +43,11 @@ import {
   DiagnosisToolbarChange,
 } from './components/diagnosis-toolbar/diagnosis-toolbar';
 import { DiagnosisWarnings } from './components/diagnosis-warnings/diagnosis-warnings';
+import {
+  evidenceLevelLabel,
+  RecommendationEvidence,
+  RecommendationEvidenceState,
+} from './components/recommendation-evidence/recommendation-evidence';
 import { DiagnosisLatestSummary } from './components/diagnosis-latest-summary/diagnosis-latest-summary';
 import { DiagnosisSummary } from './components/diagnosis-summary/diagnosis-summary';
 import { DiagnosisRecentRuns } from './components/diagnosis-recent-runs/diagnosis-recent-runs';
@@ -54,7 +59,10 @@ import { DiagnosisService } from '../../shared/data-access/diagnosis/diagnosis.s
 import { toUserMessage } from '../../core/http/api-error-message';
 import {
   DiagnosisDetail,
+  DiagnosisEvidence,
+  DiagnosisEvidenceLevel,
   DiagnosisRecommendation,
+  DiagnosisRecommendationEvidence,
   DiagnosisResult,
   DiagnosisSummary as DiagnosisRun,
   DiagnosisVariantResult,
@@ -96,6 +104,7 @@ interface VariantMetricView {
     DiagnosisWarnings,
     ErrorPanel,
     PageHeader,
+    RecommendationEvidence,
     RouterLink,
   ],
   templateUrl: './predeployment-diagnoses.html',
@@ -138,6 +147,20 @@ export class PredeploymentDiagnosesPage implements OnInit {
   readonly diagnosisResult = signal<DiagnosisResult | null>(null);
   readonly resultLoading = signal(false);
   readonly resultError = signal<string | null>(null);
+  readonly diagnosisEvidence = signal<DiagnosisEvidence | null>(null);
+  readonly evidenceLoading = signal(false);
+  readonly evidenceError = signal<string | null>(null);
+  // Evidence is secondary to the result: it only ever adds explanation to recommendations that are
+  // already shown, so loading it, or failing to, never changes what the result section shows.
+  readonly evidenceState = computed<RecommendationEvidenceState>(() =>
+    this.evidenceError() !== null ? 'error' : this.diagnosisEvidence() ? 'ready' : 'loading',
+  );
+  private readonly evidenceByRank = computed(
+    () =>
+      new Map(
+        (this.diagnosisEvidence()?.recommendations ?? []).map((entry) => [entry.rank, entry]),
+      ),
+  );
   readonly goalValid = computed(
     () => this.goal().trim().length > 0 && this.goal().length <= this.maxGoalLength,
   );
@@ -189,6 +212,7 @@ export class PredeploymentDiagnosesPage implements OnInit {
   private readonly selectedDiagnosisIds = new Subject<string | null>();
   private readonly dashboardRequests = new Subject<string>();
   private readonly resultRequests = new Set<string>();
+  private readonly evidenceRequests = new Set<string>();
 
   constructor() {
     effect(() => {
@@ -440,8 +464,13 @@ export class PredeploymentDiagnosesPage implements OnInit {
     }));
   }
 
-  recommendationEvidence(recommendation: DiagnosisRecommendation): string[] {
-    return recommendation.evidence?.filter((item) => item.trim().length > 0) ?? [];
+  /** How much stands behind a recommendation, once the evidence has loaded and has an entry for it. */
+  evidenceStatusFor(rank: number): DiagnosisRecommendationEvidence['evidenceStatus'] | null {
+    return this.evidenceByRank().get(rank)?.evidenceStatus ?? null;
+  }
+
+  evidenceLevelLabel(level: DiagnosisEvidenceLevel): string {
+    return evidenceLevelLabel(level);
   }
 
   toggleRecommendation(rank: number): void {
@@ -542,14 +571,14 @@ export class PredeploymentDiagnosesPage implements OnInit {
     this.confirmError.set(null);
     this.pollingError.set(null);
     if (shouldPoll(diagnosis)) this.selectedDiagnosisIds.next(diagnosis.id);
-    if (diagnosis.status === 'COMPLETED') this.loadResult(diagnosis);
+    if (diagnosis.status === 'COMPLETED') this.loadCompletedDetails(diagnosis);
   }
 
   private updateSelectedDiagnosis(diagnosis: DiagnosisDetail): void {
     if (diagnosis.id !== this.selectedDiagnosis()?.id) return;
     this.selectedDiagnosis.set(diagnosis);
     this.createdDiagnosis.set(diagnosis);
-    if (diagnosis.status === 'COMPLETED') this.loadResult(diagnosis);
+    if (diagnosis.status === 'COMPLETED') this.loadCompletedDetails(diagnosis);
   }
 
   private clearSelectedDiagnosis(): void {
@@ -567,6 +596,48 @@ export class PredeploymentDiagnosesPage implements OnInit {
     this.resultLoading.set(false);
     this.resultError.set(null);
     this.resultRequests.clear();
+    this.diagnosisEvidence.set(null);
+    this.evidenceLoading.set(false);
+    this.evidenceError.set(null);
+    this.evidenceRequests.clear();
+  }
+
+  private loadCompletedDetails(diagnosis: DiagnosisDetail): void {
+    this.loadResult(diagnosis);
+    this.loadEvidence(diagnosis);
+  }
+
+  private loadEvidence(diagnosis: DiagnosisDetail): void {
+    if (this.evidenceRequests.has(diagnosis.id)) return;
+    const projectId = this.projectId();
+    if (!projectId) {
+      this.evidenceError.set('The project could not be identified. Please try again.');
+      return;
+    }
+
+    this.evidenceRequests.add(diagnosis.id);
+    this.evidenceLoading.set(true);
+    this.evidenceError.set(null);
+    this.diagnosisService
+      .getProjectDiagnosisEvidence(projectId, diagnosis.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          if (this.selectedDiagnosis()?.id === diagnosis.id) this.evidenceLoading.set(false);
+        }),
+      )
+      .subscribe({
+        next: (evidence) => {
+          if (this.selectedDiagnosis()?.id === diagnosis.id) this.diagnosisEvidence.set(evidence);
+        },
+        error: (error: unknown) => {
+          if (this.selectedDiagnosis()?.id === diagnosis.id) {
+            this.evidenceError.set(
+              diagnosisErrorMessage(error, 'Unable to load the evidence for this diagnosis.'),
+            );
+          }
+        },
+      });
   }
 
   private loadResult(diagnosis: DiagnosisDetail): void {

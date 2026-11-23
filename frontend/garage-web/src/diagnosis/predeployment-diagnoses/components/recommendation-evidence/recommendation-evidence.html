@@ -1,0 +1,42 @@
+<section class="recommendation-evidence">
+  <h4>Supporting evidence</h4>
+  @switch (state()) {
+    @case ('loading') {
+      <p class="evidence-muted" aria-live="polite">Loading evidence…</p>
+    }
+    @case ('error') {
+      <p class="evidence-unavailable" role="status">
+        Evidence unavailable. The recommendations are still complete.
+      </p>
+    }
+    @case ('ready') {
+      @if (status(); as status) {
+        <p class="evidence-reason" [attr.data-level]="status.level">
+          <strong>{{ statusLabel() }}.</strong> {{ status.reason }}
+        </p>
+      }
+    }
+  }
+  @if (state() !== 'loading') {
+    @if (cited().length) {
+      <ul class="cited-findings">
+        @for (item of cited(); track item.key) {
+          <li>
+            @if (item.kind) {
+              <span class="finding-kind">{{ item.kind }}</span>
+              <span class="finding-detail"> — {{ item.detail }}</span>
+              <code>{{ item.key }}</code>
+            } @else if (state() === 'ready') {
+              <code>{{ item.key }}</code>
+              <span class="evidence-muted"> Details not recorded for this diagnosis</span>
+            } @else {
+              {{ item.key }}
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="evidence-muted">Model judgment — no supporting finding</p>
+    }
+  }
+</section>
