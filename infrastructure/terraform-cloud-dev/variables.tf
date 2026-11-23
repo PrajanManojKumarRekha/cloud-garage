@@ -68,6 +68,30 @@ variable "diagnosis_service_min_replicas" {
   }
 }
 
+variable "diagnosis_sandbox_backend" {
+  description = "Where the Diagnosis Service builds and measures users' code. none: no real benchmarking, so diagnoses finish as not measured. remote: the sandbox worker VM from infrastructure/terraform-sandbox."
+  type        = string
+  default     = "none"
+  nullable    = false
+
+  validation {
+    condition     = contains(["none", "remote"], var.diagnosis_sandbox_backend)
+    error_message = "diagnosis_sandbox_backend must be none or remote (docker is for local development only)."
+  }
+}
+
+variable "diagnosis_sandbox_storage_account_url" {
+  description = "Blob URL of the sandbox storage account: the storage_account_url output of infrastructure/terraform-sandbox. Required when diagnosis_sandbox_backend is remote."
+  type        = string
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = var.diagnosis_sandbox_backend != "remote" || startswith(var.diagnosis_sandbox_storage_account_url, "https://")
+    error_message = "diagnosis_sandbox_storage_account_url must be an https:// URL when diagnosis_sandbox_backend is remote."
+  }
+}
+
 variable "diagnosis_service_bus_concurrency" {
   description = "Maximum number of Service Bus diagnosis messages the worker can process concurrently."
   type        = number
@@ -230,6 +254,18 @@ variable "prometheus_image" {
   type        = string
   default     = "docker.io/prom/prometheus:v3.1.0"
   nullable    = false
+}
+
+variable "repository_integration_service_min_replicas" {
+  description = "Minimum Repository Integration Service replicas. 0 scales it to zero when idle: the first repository download after a quiet spell then waits for a cold start, which the Diagnosis Service allows for and retries. 1 keeps it warm, for example while benchmarking."
+  type        = number
+  default     = 0
+  nullable    = false
+
+  validation {
+    condition     = contains([0, 1], var.repository_integration_service_min_replicas)
+    error_message = "repository_integration_service_min_replicas must be 0 or 1 (max_replicas is 1)."
+  }
 }
 
 variable "repository_integration_service_image_tag" {

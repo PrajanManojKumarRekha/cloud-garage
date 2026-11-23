@@ -5,12 +5,17 @@ import com.garage.repositoryintegrationservice.integrations.config.OAuthProvider
 import com.garage.repositoryintegrationservice.integrations.config.ProviderHttpClients;
 import com.garage.repositoryintegrationservice.integrations.credentials.RepositoryCredential;
 import com.garage.repositoryintegrationservice.integrations.credentials.TokenResponses;
+import com.garage.repositoryintegrationservice.integrations.files.ArchiveDownloads;
 import com.garage.repositoryintegrationservice.integrations.files.ProviderFiles;
 import com.garage.repositoryintegrationservice.integrations.files.RemoteFiles;
 import com.garage.repositoryintegrationservice.integrations.models.RemoteRepository;
 import com.garage.repositoryintegrationservice.shared.exceptions.InvalidRequestException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProviderCommunicationException;
+import com.garage.repositoryintegrationservice.shared.exceptions.RefNotFoundException;
+import java.io.OutputStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,20 +41,34 @@ class GitHubProvider implements RepositoryProvider {
   private static final String AUTHORIZE_URL = "https://github.com/login/oauth/authorize";
   private static final String TOKEN_URL = "https://github.com/login/oauth/access_token";
   private static final String API_URL = "https://api.github.com";
+  // Where GitHub's tarball redirect points; the only other host a download may be sent to.
+  private static final String CODELOAD_HOST = "codeload.github.com";
+  private static final int MAX_SHA_BODY = 1024;
+  private static final Duration RESOLVE_BUDGET = Duration.ofSeconds(10);
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final ProviderSettings settings;
   private final RestClient http;
+  // Never follows a redirect by itself: the tarball answers with one to a signed codeload URL.
+  private final RestClient archiveHttp;
 
   @Autowired
   GitHubProvider(OAuthProviderProperties properties) {
-    this(properties.integrations().get(NAME), ProviderHttpClients.create());
+    this(
+        properties.integrations().get(NAME),
+        ProviderHttpClients.create(),
+        ProviderHttpClients.createNoRedirect());
   }
 
   GitHubProvider(ProviderSettings settings, RestClient http) {
+    this(settings, http, http);
+  }
+
+  GitHubProvider(ProviderSettings settings, RestClient http, RestClient archiveHttp) {
     this.settings = settings;
     this.http = http;
+    this.archiveHttp = archiveHttp;
   }
 
   @Override
@@ -235,6 +254,92 @@ class GitHubProvider implements RepositoryProvider {
               false);
     } catch (RestClientException exception) {
       throw new ProviderCommunicationException("GitHub file read failed", exception);
+    }
+  }
+
+  @Override
+  public String resolveRef(RepositoryCredential credential, String repositoryUrl, String ref) {
+    ProviderFiles.Coordinates repository = ProviderFiles.coordinates(repositoryUrl);
+    URI uri =
+        UriComponentsBuilder.fromUriString(API_URL)
+            .pathSegment(
+                "repos",
+                repository.owner(),
+                repository.name(),
+                "commits",
+                ProviderFiles.requireSafeRef(ref))
+            .build()
+            .encode()
+            .toUri();
+    long deadline = System.nanoTime() + RESOLVE_BUDGET.toNanos();
+    try {
+      return http.get()
+          .uri(uri)
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + credential.accessToken())
+          .accept(MediaType.parseMediaType("application/vnd.github.sha"))
+          .exchange(
+              (request, response) -> {
+                try {
+                  HttpStatusCode status = response.getStatusCode();
+                  // GitHub answers 422 for a name that is not a branch, tag or commit.
+                  if (status.value() == 404 || status.value() == 422) {
+                    throw new RefNotFoundException();
+                  }
+                  if (status.is4xxClientError()) {
+                    throw ProviderFiles.rejection(status);
+                  }
+                  if (!status.is2xxSuccessful()) {
+                    throw new ProviderCommunicationException("GitHub ref lookup failed", null);
+                  }
+                  String sha =
+                      new String(
+                              ProviderFiles.readAll(response.getBody(), MAX_SHA_BODY, deadline),
+                              StandardCharsets.UTF_8)
+                          .trim();
+                  return requireSha(sha);
+                } finally {
+                  ProviderFiles.closeInBackground(response);
+                }
+              },
+              false);
+    } catch (RestClientException exception) {
+      throw new ProviderCommunicationException("GitHub ref lookup failed", exception);
+    }
+  }
+
+  @Override
+  public void downloadArchive(
+      RepositoryCredential credential,
+      String repositoryUrl,
+      String commitSha,
+      RemoteFiles.ArchiveLimits limits,
+      OutputStream out) {
+    ProviderFiles.Coordinates repository = ProviderFiles.coordinates(repositoryUrl);
+    URI uri =
+        UriComponentsBuilder.fromUriString(API_URL)
+            .pathSegment(
+                "repos",
+                repository.owner(),
+                repository.name(),
+                "tarball",
+                ProviderFiles.requireCommitSha(commitSha))
+            .build()
+            .encode()
+            .toUri();
+    ArchiveDownloads.download(
+        archiveHttp,
+        uri,
+        credential.accessToken(),
+        host -> host.equals(CODELOAD_HOST),
+        limits,
+        out);
+  }
+
+  private static String requireSha(String sha) {
+    try {
+      return ProviderFiles.requireCommitSha(sha);
+    } catch (InvalidRequestException exception) {
+      throw new ProviderCommunicationException("GitHub returned an unexpected commit id", null);
     }
   }
 }

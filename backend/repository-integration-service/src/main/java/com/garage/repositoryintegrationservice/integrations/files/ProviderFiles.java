@@ -1,11 +1,13 @@
 package com.garage.repositoryintegrationservice.integrations.files;
 
+import com.garage.repositoryintegrationservice.shared.exceptions.ArchiveTooLargeException;
 import com.garage.repositoryintegrationservice.shared.exceptions.InvalidRequestException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProviderCommunicationException;
 import com.garage.repositoryintegrationservice.shared.exceptions.RepositoryCredentialUnavailableException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -26,6 +28,9 @@ public final class ProviderFiles {
 
   private static final Pattern NAME_PART = Pattern.compile("[A-Za-z0-9._-]+");
   private static final int MAX_PATH_CHARS = 300;
+  private static final int MAX_REF_CHARS = 255;
+  private static final Pattern COMMIT_SHA = Pattern.compile("[0-9a-f]{40}");
+  private static final int ARCHIVE_CHUNK = 64 * 1024;
 
   /** GitHub caps a recursive tree at 7 MB; a little more room means we never cut a valid answer. */
   public static final int MAX_LIST_BYTES = 8 * 1024 * 1024;
@@ -104,6 +109,28 @@ public final class ProviderFiles {
     return segments;
   }
 
+  /** A branch, tag or commit name that is safe to put in a provider URL. */
+  public static String requireSafeRef(String ref) {
+    if (ref == null
+        || ref.isBlank()
+        || ref.length() > MAX_REF_CHARS
+        || ref.startsWith("-")
+        || ref.contains("..")
+        || ref.contains("\\")
+        || ref.chars().anyMatch(c -> Character.isISOControl(c) || Character.isWhitespace(c))) {
+      throw new InvalidRequestException("The ref is not valid");
+    }
+    return ref;
+  }
+
+  /** A full, lower-case, 40-character commit id. */
+  public static String requireCommitSha(String sha) {
+    if (sha == null || !COMMIT_SHA.matcher(sha).matches()) {
+      throw new InvalidRequestException("The commit id is not valid");
+    }
+    return sha;
+  }
+
   public static long deadline(RemoteFiles.Limits limits) {
     return System.nanoTime() + limits.timeBudget().toNanos();
   }
@@ -166,6 +193,27 @@ public final class ProviderFiles {
     } catch (CharacterCodingException exception) {
       return RemoteFiles.Content.skipped(RemoteFiles.BINARY);
     }
+  }
+
+  /**
+   * Copies a download to `out`, stopping with ArchiveTooLargeException the moment more than
+   * `maxBytes` have arrived, or with ProviderCommunicationException when the time budget runs out.
+   * Returns the number of bytes copied.
+   */
+  public static long copyWithin(InputStream body, OutputStream out, long maxBytes, long deadline)
+      throws IOException {
+    byte[] buffer = new byte[ARCHIVE_CHUNK];
+    long total = 0;
+    int read;
+    while ((read = readWithin(body, buffer, deadline, "Downloading the archive took too long"))
+        != -1) {
+      total += read;
+      if (total > maxBytes) {
+        throw new ArchiveTooLargeException(maxBytes);
+      }
+      out.write(buffer, 0, read);
+    }
+    return total;
   }
 
   /**

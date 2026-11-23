@@ -1,12 +1,14 @@
 package com.garage.repositoryintegrationservice.api;
 
 import com.garage.repositoryintegrationservice.integrations.credentials.CredentialStoreException;
+import com.garage.repositoryintegrationservice.shared.exceptions.ArchiveTooLargeException;
 import com.garage.repositoryintegrationservice.shared.exceptions.IntegrationNotFoundException;
 import com.garage.repositoryintegrationservice.shared.exceptions.InternalAccessException;
 import com.garage.repositoryintegrationservice.shared.exceptions.InvalidRequestException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProjectNotFoundException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProjectServiceUnavailableException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProviderCommunicationException;
+import com.garage.repositoryintegrationservice.shared.exceptions.RefNotFoundException;
 import com.garage.repositoryintegrationservice.shared.exceptions.RepositoryCredentialUnavailableException;
 import com.garage.repositoryintegrationservice.shared.exceptions.RepositoryNotFoundException;
 import java.net.URI;
@@ -29,8 +31,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 /**
  * Turns exceptions into RFC 9457 problem responses in the same shape as Project Service, so other
  * Garage services can read errors from either one the same way. The Diagnosis Service picks its
- * file-read error kind from these statuses: 404 not found, 409 reconnect needed, 502 provider
- * failed, 503 unavailable, 401 not configured.
+ * file-read and archive error kind from these statuses: 404 not found (a missing repository or
+ * ref), 409 reconnect needed, 413 archive too large, 502 provider failed, 503 unavailable, 401 not
+ * configured.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -50,6 +53,16 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(RepositoryNotFoundException.class)
   ResponseEntity<ProblemDetail> handleRepositoryNotFound(RepositoryNotFoundException exception) {
     return response(HttpStatus.NOT_FOUND, "Repository not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(RefNotFoundException.class)
+  ResponseEntity<ProblemDetail> handleRefNotFound(RefNotFoundException exception) {
+    return response(HttpStatus.NOT_FOUND, "Ref not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(ArchiveTooLargeException.class)
+  ResponseEntity<ProblemDetail> handleArchiveTooLarge(ArchiveTooLargeException exception) {
+    return response(HttpStatus.PAYLOAD_TOO_LARGE, "Archive too large", exception.getMessage());
   }
 
   @ExceptionHandler(InvalidRequestException.class)

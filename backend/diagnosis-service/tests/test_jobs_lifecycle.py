@@ -1,6 +1,8 @@
 """Job and diagnosis status rules: which state may follow which, attempt counting, retries, error categories."""
 
-from app.sandbox.errors import SandboxFailed, SandboxUnavailable
+from app.sandbox.errors import (
+    RepositoryNeedsReconnect, RepositoryRefNotFound, RepositoryTooLarge, SandboxFailed, SandboxUnavailable,
+)
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -185,6 +187,9 @@ def problems():
     (IntegrityError("INSERT", {}, Exception("dup")), "storage_rejected", False),
     (SandboxUnavailable("the Docker engine is not running"), "sandbox_unavailable", True),
     (SandboxFailed("the baseline could not be measured"), "sandbox_failed", False),
+    (RepositoryNeedsReconnect("the connection must be renewed"), "repository_reconnect_needed", False),
+    (RepositoryRefNotFound("the branch was not found"), "repository_ref_not_found", False),
+    (RepositoryTooLarge("larger than 50 MB"), "repository_too_large", False),
     (KeyError("boom"), "internal", False),
 ])
 def test_classify(error, code, retryable):

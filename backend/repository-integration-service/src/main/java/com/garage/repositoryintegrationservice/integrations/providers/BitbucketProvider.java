@@ -5,12 +5,16 @@ import com.garage.repositoryintegrationservice.integrations.config.OAuthProvider
 import com.garage.repositoryintegrationservice.integrations.config.ProviderHttpClients;
 import com.garage.repositoryintegrationservice.integrations.credentials.RepositoryCredential;
 import com.garage.repositoryintegrationservice.integrations.credentials.TokenResponses;
+import com.garage.repositoryintegrationservice.integrations.files.ArchiveDownloads;
 import com.garage.repositoryintegrationservice.integrations.files.ProviderFiles;
 import com.garage.repositoryintegrationservice.integrations.files.RemoteFiles;
 import com.garage.repositoryintegrationservice.integrations.models.RemoteRepository;
 import com.garage.repositoryintegrationservice.shared.exceptions.InvalidRequestException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProviderCommunicationException;
+import com.garage.repositoryintegrationservice.shared.exceptions.RefNotFoundException;
+import java.io.OutputStream;
 import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +29,9 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 class BitbucketProvider implements RepositoryProvider {
@@ -33,21 +40,38 @@ class BitbucketProvider implements RepositoryProvider {
   private static final String AUTHORIZE_URL = "https://bitbucket.org/site/oauth2/authorize";
   private static final String TOKEN_URL = "https://bitbucket.org/site/oauth2/access_token";
   private static final String API_URL = "https://api.bitbucket.org/2.0";
+  // Archives are served from the website host, not the API host.
+  private static final String WEB_HOST = "bitbucket.org";
+  private static final String WEB_URL = "https://" + WEB_HOST;
+  private static final int MAX_COMMIT_BODY = 256 * 1024;
+  private static final Duration RESOLVE_BUDGET = Duration.ofSeconds(10);
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
   // Bitbucket answers 555 if max_depth is too large, so the listing walks a bounded depth.
   private static final int LIST_DEPTH = 10;
   private static final int LIST_PAGE_SIZE = 100;
 
   private final ProviderSettings settings;
   private final RestClient http;
+  // Never follows a redirect by itself, so the token can be withheld from another host.
+  private final RestClient archiveHttp;
 
   @Autowired
   BitbucketProvider(OAuthProviderProperties properties) {
-    this(properties.integrations().get(NAME), ProviderHttpClients.create());
+    this(
+        properties.integrations().get(NAME),
+        ProviderHttpClients.create(),
+        ProviderHttpClients.createNoRedirect());
   }
 
   BitbucketProvider(ProviderSettings settings, RestClient http) {
+    this(settings, http, http);
+  }
+
+  BitbucketProvider(ProviderSettings settings, RestClient http, RestClient archiveHttp) {
     this.settings = settings;
     this.http = http;
+    this.archiveHttp = archiveHttp;
   }
 
   @Override
@@ -219,6 +243,98 @@ class BitbucketProvider implements RepositoryProvider {
     } catch (RestClientException exception) {
       throw new ProviderCommunicationException("Bitbucket file read failed", exception);
     }
+  }
+
+  @Override
+  public String resolveRef(RepositoryCredential credential, String repositoryUrl, String ref) {
+    ProviderFiles.Coordinates repository = ProviderFiles.coordinates(repositoryUrl);
+    // One call answers for a branch, a tag or a commit id: the newest commit reachable from it.
+    URI uri =
+        UriComponentsBuilder.fromUriString(API_URL)
+            .pathSegment(
+                "repositories",
+                repository.owner(),
+                repository.name(),
+                "commits",
+                ProviderFiles.requireSafeRef(ref))
+            .queryParam("pagelen", 1)
+            .build()
+            .encode()
+            .toUri();
+    long deadline = System.nanoTime() + RESOLVE_BUDGET.toNanos();
+    try {
+      return http.get()
+          .uri(uri)
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + credential.accessToken())
+          .accept(MediaType.APPLICATION_JSON)
+          .exchange(
+              (request, response) -> {
+                try {
+                  HttpStatusCode status = response.getStatusCode();
+                  if (status.value() == 404) {
+                    throw new RefNotFoundException();
+                  }
+                  if (status.is4xxClientError()) {
+                    throw ProviderFiles.rejection(status);
+                  }
+                  if (!status.is2xxSuccessful()) {
+                    throw new ProviderCommunicationException("Bitbucket ref lookup failed", null);
+                  }
+                  byte[] bytes =
+                      ProviderFiles.readAll(response.getBody(), MAX_COMMIT_BODY, deadline);
+                  return firstCommitHash(JSON.readValue(bytes, MAP));
+                } finally {
+                  ProviderFiles.closeInBackground(response);
+                }
+              },
+              false);
+    } catch (RestClientException | JacksonException exception) {
+      throw new ProviderCommunicationException("Bitbucket ref lookup failed", exception);
+    }
+  }
+
+  @Override
+  public void downloadArchive(
+      RepositoryCredential credential,
+      String repositoryUrl,
+      String commitSha,
+      RemoteFiles.ArchiveLimits limits,
+      OutputStream out) {
+    ProviderFiles.Coordinates repository = ProviderFiles.coordinates(repositoryUrl);
+    URI uri =
+        UriComponentsBuilder.fromUriString(WEB_URL)
+            .pathSegment(
+                repository.owner(),
+                repository.name(),
+                "get",
+                ProviderFiles.requireCommitSha(commitSha) + ".tar.gz")
+            .build()
+            .encode()
+            .toUri();
+    ArchiveDownloads.download(
+        archiveHttp,
+        uri,
+        credential.accessToken(),
+        host -> host.equals(WEB_HOST) || host.endsWith("." + WEB_HOST),
+        limits,
+        out);
+  }
+
+  private static String firstCommitHash(Map<String, Object> body) {
+    if (body != null
+        && body.get("values") instanceof List<?> values
+        && !values.isEmpty()
+        && values.get(0) instanceof Map<?, ?> commit
+        && commit.get("hash") instanceof String hash) {
+      try {
+        return ProviderFiles.requireCommitSha(hash);
+      } catch (InvalidRequestException exception) {
+        throw new ProviderCommunicationException(
+            "Bitbucket returned an unexpected commit id", null);
+      }
+    }
+    // A ref with no commits behind it is, for our purposes, not there.
+    throw new RefNotFoundException();
   }
 
   /** Symbolic links and submodules are listed as files but their content is not source code. */

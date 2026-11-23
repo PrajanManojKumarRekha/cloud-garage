@@ -22,6 +22,7 @@ import com.garage.repositoryintegrationservice.integrations.providers.Repository
 import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviders;
 import com.garage.repositoryintegrationservice.persistence.repository.CodeRepositoryCrudRepository;
 import com.garage.repositoryintegrationservice.persistence.repository.ProjectIntegrationCrudRepository;
+import com.garage.repositoryintegrationservice.repositoryaccess.RepositoryAccess;
 import com.garage.repositoryintegrationservice.repositoryfiles.dto.RepositoryFileContentResponse;
 import com.garage.repositoryintegrationservice.repositoryfiles.dto.RepositoryFileListResponse;
 import com.garage.repositoryintegrationservice.shared.exceptions.IntegrationNotFoundException;
@@ -73,7 +74,9 @@ class RepositoryFilesServiceTest {
 
   private RepositoryFilesService serviceWithBudget(Duration budget) {
     return new RepositoryFilesService(
-        projectAccess, repositories, integrations, providers, credentialRefresher, budget);
+        new RepositoryAccess(
+            projectAccess, repositories, integrations, providers, credentialRefresher),
+        budget);
   }
 
   private void givenRepository() {

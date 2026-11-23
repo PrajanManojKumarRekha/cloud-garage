@@ -3,10 +3,12 @@ package com.garage.repositoryintegrationservice.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.garage.repositoryintegrationservice.integrations.credentials.CredentialStoreException;
+import com.garage.repositoryintegrationservice.shared.exceptions.ArchiveTooLargeException;
 import com.garage.repositoryintegrationservice.shared.exceptions.IntegrationNotFoundException;
 import com.garage.repositoryintegrationservice.shared.exceptions.InvalidRequestException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProjectNotFoundException;
 import com.garage.repositoryintegrationservice.shared.exceptions.ProjectServiceUnavailableException;
+import com.garage.repositoryintegrationservice.shared.exceptions.RefNotFoundException;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -29,6 +31,25 @@ class GlobalExceptionHandlerTest {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(response.getBody()).isNotNull();
     assertThat(response.getBody().getTitle()).isEqualTo("Invalid request");
+  }
+
+  @Test
+  void mapsAMissingRefToNotFound() {
+    ResponseEntity<ProblemDetail> response = handler.handleRefNotFound(new RefNotFoundException());
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getTitle()).isEqualTo("Ref not found");
+  }
+
+  @Test
+  void mapsATooLargeArchiveToPayloadTooLarge() {
+    ResponseEntity<ProblemDetail> response =
+        handler.handleArchiveTooLarge(new ArchiveTooLargeException(1024));
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getTitle()).isEqualTo("Archive too large");
   }
 
   @Test
