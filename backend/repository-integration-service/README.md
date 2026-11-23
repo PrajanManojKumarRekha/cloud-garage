@@ -115,8 +115,31 @@ Errors are RFC 9457 problem responses. The Diagnosis Service turns each status i
 | 503 | Project Service unavailable | The ownership check could not be made |
 | 503 | Credential store unavailable | Key Vault could not be reached |
 
-The repository archive for sandbox benchmarking (`.../repositories/{repositoryId}/archive`) will
-be added here by SCRUM-147; the Diagnosis Service already calls this path.
+### Repository archive (sandbox benchmarking)
+
+`GET /internal/v1/projects/{projectId}/repositories/{repositoryId}/archive?ref=<branch|tag|commit>`
+hands the Diagnosis Service the user's real code as a `.tar.gz`, with the same `X-Internal-Secret`
+and `X-User-Id` rules as above (the owner check comes first, and nothing is asked of GitHub or
+Bitbucket for a project the user does not own). `ref` is optional and defaults to the
+repository's default branch.
+
+- The ref is resolved to a commit first, and the archive is of exactly that commit, so the
+  commit named in the response is the code that was downloaded, even if someone pushes meanwhile.
+- A `200` answers `application/gzip` with a `Content-Length` and these headers:
+  `X-Garage-Commit-Sha` (40 hex characters), `X-Garage-Resolved-Ref` (the ref used, the default
+  branch if none was given) and `X-Garage-Provider` (`github` or `bitbucket`).
+- The archive is stored in a temporary file on the container's own disk before anything is sent,
+  so every failure below is a clean status and never a body cut short. The file is deleted once
+  the response is written, or at once on a failure.
+- Redirects are followed once and only to the providers' own download hosts, and the access token
+  is never sent to a different host than the one it was meant for.
+
+Errors use the problem responses above, plus two for archives:
+
+| Status | Title | Cause |
+| --- | --- | --- |
+| 404 | Ref not found | The branch, tag or commit does not exist (or the repository is gone at the provider) |
+| 413 | Archive too large | The archive is bigger than `ARCHIVE_MAX_BYTES`, by its declared size or as it arrived |
 
 ## Configuration
 
@@ -152,6 +175,8 @@ on that database (`create-schemas: true`).
 | --- | --- | --- |
 | `INTERNAL_API_SECRET` | empty | Shared secret for `/internal`, both ways: the Diagnosis Service sends it here and this service sends it to Project Service. Use the same value on all three (`openssl rand -hex 32`; never commit it). Empty switches `/internal` off. |
 | `PROJECT_SERVICE_URI` | `http://project-service:8080` | Where Project Service's ownership check is. In Azure Container Apps use the app name without a port, as Terraform does. |
+| `ARCHIVE_MAX_BYTES` | `52428800` (50 MiB) | Largest repository archive passed on to the Diagnosis Service. Keep it the same as the Diagnosis Service's own limit. |
+| `ARCHIVE_TIMEOUT` | `60s` | Time allowed for downloading one archive from GitHub or Bitbucket. |
 
 The ownership check waits at most 2 seconds to connect and 3 seconds for an answer, and is not
 retried: it runs before a file read's 20-second budget, and the Diagnosis Service waits 25 seconds

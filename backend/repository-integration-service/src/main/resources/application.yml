@@ -42,6 +42,10 @@ garage:
   internal:
     # Shared secret other Garage services send as X-Internal-Secret; empty switches /internal off.
     secret: ${INTERNAL_API_SECRET:}
+  archive:
+    # What one repository download for the Diagnosis Service may spend: bytes, and total time.
+    max-bytes: ${ARCHIVE_MAX_BYTES:52428800}
+    timeout: ${ARCHIVE_TIMEOUT:60s}
   project-service:
     # Asked whether a user owns a project (GET /internal/v1/projects/{id}/can-access).
     uri: ${PROJECT_SERVICE_URI:http://project-service:8080}
