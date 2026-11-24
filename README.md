@@ -984,3 +984,38 @@ Proposed work, subject to team planning:
 - Complete any remaining user CRUD behavior for creating, retrieving, updating, and deleting user profiles.
 - Add a dedicated internal User Service endpoint that resolves an Auth0 `sub` to the corresponding Garage UUID.
 - Add Redis caching in the API Gateway for only the Auth0 `sub`-to-Garage-UUID mapping while continuing to validate JWTs and forward the UUID as `X-User-Id`.
+
+# Sprint 3 Review
+
+## Prajan Manoj Kumar Rekha
+
+### Jira Task [SCRUM-146](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-146): Implement Azure Sandbox Execution for Diagnosis Variants
+
+- Feature branch: `SCRUM-146-Implement-Azure-sandbox-execution-for-diagnosis-variants`
+- Squash commit: [0ad46e9](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0ad46e9eee0445b2a1c8c8d9e3a7976f89f0bfb8)
+- Pull request: [PR #91](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/91)
+- Contribution: Moved benchmark sandboxes off the Diagnosis Service onto a dedicated Azure VM. The service sends build, start and stop commands over an Azure Storage queue and blobs, and a worker on the VM runs them on its own Docker engine. Each sandbox runs on an isolated network with no route to Azure's identity service, and the service, harness and dependencies get dedicated CPU cores. Added the `terraform-sandbox` stack (VM, storage, network, roles) and end-to-end tests against the real worker.
+
+### Jira Task [SCRUM-14](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-14): View Evidence Behind Bottleneck Diagnosis
+
+- Feature branch: `SCRUM-14-view-evidence-behind-bottleneck-diagnosis`
+- Squash commit: [189caf8](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/189caf8dca72b28e02c3a7a77d69a4f8841527ce)
+- Pull request: [PR #104](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/104)
+- Contribution: Stored the findings each recommendation cites and the code changes each variant made, added an evidence endpoint with its contract schema, and added the evidence panel and finding explanations to the diagnosis page, so a user can see what was measured and why a change was recommended.
+
+### Jira Task [SCRUM-147](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-147): Provide Repository Archives for Sandbox Benchmarking
+
+- Feature branch: `SCRUM-147-Provide-repository-archives-for-sandbox-benchmarking`
+- Squash commit: [7de1640](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/7de164040b6d197fc040366a324f4d3229a6a0a4)
+- Pull request: [PR #105](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/105)
+- Contribution: Added an ownership-checked archive endpoint to the Repository Integration Service that resolves a branch or tag to one commit and downloads that commit from GitHub or Bitbucket within size limits. Connected it to the sandbox runner, recorded the benchmarked commit with each diagnosis, separated missing credentials, missing repository or ref, and temporary upstream failures, and wired the sandbox settings into the cloud-dev Terraform.
+
+### Additional Work After Sprint 3: Cloud End-to-End Validation
+
+- Branch: `bug-fixes` (pull request to follow)
+- Contribution: Deployed the Diagnosis and Repository Integration services to cloud-dev with Terraform, ran the database migrations, and benchmarked a diagnosis end to end on the Azure sandbox VM (the index fix measured at 15.9 ms p95 against a 66.0 ms baseline). Fixed the problems that run exposed:
+  - the Diagnosis Service failing to start without `aiohttp`;
+  - the remote sandbox backend rejecting the runner's `start()` arguments;
+  - the cloud Diagnosis Service lacking access to the sandbox storage account;
+  - the User Service timing out on its Redis connection, which blocked sign-in;
+  - the Repository Integration Service image failing to build in Azure Container Registry.
