@@ -984,3 +984,56 @@ Proposed work, subject to team planning:
 - Complete any remaining user CRUD behavior for creating, retrieving, updating, and deleting user profiles.
 - Add a dedicated internal User Service endpoint that resolves an Auth0 `sub` to the corresponding Garage UUID.
 - Add Redis caching in the API Gateway for only the Auth0 `sub`-to-Garage-UUID mapping while continuing to validate JWTs and forward the UUID as `X-User-Id`.
+
+# Sprint 3 Review
+
+## Komal Adhikari
+
+### Jira Task [SCRUM-136](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-136): Simplify Landing Page by Removing Redundant Informational Sections
+
+- Feature branch: `feature/SCRUM-136-SimplifyLandingPagebyRemovingRedundantInformationalSections`
+- Squash commit: [4798318](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/4798318670dac9b20f475ac310b7de6d5d2c5227)
+- Pull request: [PR #73](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/73)
+- Contribution: Simplified the landing page by removing redundant sections, refining the feature presentation, adding new bottleneck-orbit artwork, and updating the related component tests.
+
+### Jira Task [SCRUM-137](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-137): Restrict Promotional Banner and Animation to Landing Page
+
+- Feature branch: `feature/SCRUM-137RestrictPromotionalBannerandAnimationtoLandingPage`
+- Squash commit: [33415b9](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/33415b922561cb30a0334382cfa0deeac57c382c)
+- Pull request: [PR #82](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/82)
+- Contribution: Restricted the promotional banner and animation to the landing page, updated header route handling, and expanded the related component tests.
+
+### Jira Task [SCRUM-92](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-92): Deploy Frontend to Vercel
+
+- Feature branch: `SCRUM-92-DeployFrontendToVercel`
+- Squash commit: [c46c34a](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c46c34abd09e94009272a026f26a2284af164ccd)
+- Pull request: [PR #84](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/84)
+- Contribution: Configured and deployed the Garage frontend to Vercel, including the required project and environment configuration.
+
+### Jira Task [SCRUM-65](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-65): Implement Database Table Schema Input Dialog
+
+- Feature branch: `SCRUM-65ImplementDatabaseTableSchemaInputDialog`
+- Squash commit: [bc26288](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/bc2628827860834cc0a4903b39beb29bd954bb02)
+- Pull request: [PR #85](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/85)
+- Contribution: Implemented the database table schema input interface, expanded the backend data model to store columns and foreign keys, added a database migration, and updated project-state and architecture-graph handling.
+
+### Jira Task [SCRUM-127](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-127): Implement User Identity Caching and Benchmark Performance Improvements
+
+- Feature branch: `feature/SCRUM-127ImplementUserIdentityCachingandBenchmarkPerformanceImprovements`
+- Squash commit: [e393c83](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/e393c836bd9aa26a07b21cd539396f8dad9e5805)
+- Pull request: [PR #98](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/98)
+- Contribution: Added Redis-based user identity caching with deterministic cache keys, after-commit invalidation, failure handling, and circuit-breaker protection. Added unit and integration tests, local and Azure Redis infrastructure, and before-and-after k6 benchmark reports.
+
+### Jira Task [SCRUM-139](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-139): Move OAuth Connect Flow and Repository Linking to Repository Integration Service
+
+- Feature branch: `feature/SCRUM-139MoveOAuthconnectflowandrepositorylinkingtoRepositoryIntegrationService`
+- Squash commit: [a3b3500](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a3b3500535b9a32cff431fdc2f2cd6137acc15d0)
+- Pull request: [PR #100](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/100)
+- Contribution: Moved OAuth authorization, callback processing, integration listing, disconnection, and repository linking into the Repository Integration Service. Added API Gateway routing, Project Service communication, consistent error handling, and controller and service tests.
+
+### Additional Work After Sprint 3: Vercel Deployment Integration
+
+- Branch: `AfterSprintFixingDeployment`
+- Squash commit: [0978267](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/0978267e66e6fa331351120f983e2125d62ce5df)
+- Pull request: [PR #107](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/107)
+- Contribution: Added Vercel routing configuration to forward frontend API requests to the deployed Azure API Gateway.
