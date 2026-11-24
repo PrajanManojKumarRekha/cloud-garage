@@ -1087,6 +1087,58 @@ Proposed work, subject to team planning:
 - Pull request: [PR #108](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/108)
 - Contribution: Fixed the Diagnosis Service asynchronous Azure credential dependency and API Gateway Docker packaging, and verified Azure deployment and Gateway tests.
 
+## Himson Chapagain
+
+### Jira Task [SCRUM-125](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-125): Set Up Repository Integration Service CI Pipeline
+
+- Feature branch: `feature/SCRUM-125-repository-integration-service-ci`
+- Squash commit: [a3f5fdb](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/a3f5fdbe954aa79cd94aeb40d9a8d0c60a69f35e)
+- Pull request: [PR #74](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/74)
+- Contribution: Added Bitbucket Pipelines test, lint and build stages for the Repository Integration Service, with shared step definitions and dependency caching.
+
+### Jira Task [SCRUM-116](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-116): Create Repository Integration Service Skeleton
+
+- Feature branch: `feature/SCRUM-116-repository-integration-service-skeleton`
+- Squash commit: [99e3da8](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/99e3da8f7258f742ae3dced912216f3d63c8cc5c)
+- Pull request: [PR #77](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/77)
+- Contribution: Scaffolded the Spring Boot Repository Integration Service with Maven, API versioning, profile configs, ArchUnit layering rules, health probe tests and a service README.
+
+### Jira Task [SCRUM-120](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-120): Define Repository Integration Service Data Models
+
+- Feature branch: `feature/SCRUM-120-repository-integration-service-data-models`
+- Squash commit: [cc3b032](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/cc3b03261fec08fa218407b2569ec206100bff9f)
+- Pull request: [PR #86](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/86)
+- Contribution: Added the Flyway schema, enums and JPA entities for OAuth states, integrations and linked repositories, kept the domain layer independent, and added domain and persistence tests that run in CI with Docker.
+
+### Jira Task [SCRUM-138](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-138): Implement Provider Clients and Token Storage
+
+- Feature branch: `feature/SCRUM-138-provider-clients-token-storage`
+- Squash commit: [eb225e5](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/eb225e5a105b4d2203813121791954ca59545704)
+- Pull request: [PR #88](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/88)
+- Contribution: Built the GitHub and Bitbucket provider clients with OAuth settings, added in-memory and Azure Key Vault credential stores selected per profile, and added a refresher that renews Bitbucket tokens before they expire.
+
+### Jira Task [SCRUM-140](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-140): Serve Internal Repository File Reads
+
+- Feature branch: `feature/SCRUM-140-internal-file-reads`
+- Squash commit: [bca967b](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/bca967beed4d039dbf0d992be2e3613bc0ebe5f2)
+- Pull request: [PR #99](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/99)
+- Contribution: Added secret-protected `/internal` endpoints for linked repositories and file reads with Project Service ownership checks, and moved the Diagnosis Service onto the Repository Integration Service for repository access.
+
+### Jira Task [SCRUM-141](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-141): Route Repository Integrations Through the API Gateway
+
+- Feature branch: `feature/SCRUM-141-gateway-integrations`
+- Squash commit: [c564a7d](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/c564a7d2e73225a8e5d78dcf799a7b2526deb110)
+- Pull request: [PR #103](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/103)
+- Contribution: Pointed the local and cloud API Gateway at the Repository Integration Service, let users link and list repositories without the Project Service, documented the public endpoints, and verified the flow end to end locally.
+
+### Additional Work After Sprint 3: Cloud OAuth Credentials
+
+- Branch: `feature/fix-tokens-for-cloud`
+- Squash commit: [43f4661](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/43f4661c0316ca217e0ffd21fdaa943875d86a45)
+- Pull request: [PR #106](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/106)
+- Contribution: Passed the GitHub and Bitbucket OAuth credentials to the Repository Integration Service in the cloud deployment.
+
+
 ### Final Project Follow-Up and Remaining Improvements
 
 These are remaining project improvements, not commitments to a Sprint 4:
