@@ -1087,6 +1087,60 @@ Proposed work, subject to team planning:
 - Pull request: [PR #108](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/108)
 - Contribution: Fixed the Diagnosis Service asynchronous Azure credential dependency and API Gateway Docker packaging, and verified Azure deployment and Gateway tests.
 
+### Final Project Follow-Up and Remaining Improvements
+
+These are remaining project improvements, not commitments to a Sprint 4:
+
+- Complete end-to-end testing of the Diagnosis Service with the deployed backend.
+- Verify repository code retrieval and Azure Service Bus job processing.
+- Fix backend integration and cloud deployment issues identified during testing.
+- Improve frontend consistency and architecture diagram readability.
+- Expand regression and integration tests for diagnosis, project configuration, and repository workflows.
+- Prepare the application for a reliable final demo.
+
+## Kripa Paudel
+
+### Jira Task [SCRUM-114](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-114): Improve Repository Code Retrieval for Diagnosis
+
+- Feature branch: `feature/SCRUM-114-repository-code-fetch`
+- Squash commit: [8c986ea](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/8c986ea574ba882f0a5d27836c03d9be51033b5c)
+- Pull request: [PR #78](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/78)
+- Contribution: Improved repository code selection, source-coverage reporting, and diagnosis confirmation recovery after timeouts.
+
+### Jira Task [SCRUM-124](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-124): Deploy Repository Integration Service to Azure
+
+- Feature branch: `feature/SCRUM-124-deploy-repository-integration-service`
+- Squash commit: [bfdf948](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/bfdf948f318324bc8362cea47aa357ed9f25ad16)
+- Pull request: [PR #87](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/87)
+- Contribution: Deployed the Repository Integration Service to Azure with PostgreSQL, Key Vault access, health probes, and deployment documentation.
+
+### Jira Task [SCRUM-144](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-144): Standardize Diagnosis Service Error Responses
+
+- Feature branch: `feature/SCRUM-144-error-responses`
+- Squash commit: [8adba05](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/8adba05509fb5d714de8f7715ece9e9eac321f99)
+- Pull request: [PR #90](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/90)
+- Contribution: Standardized Diagnosis Service errors and updated the frontend to display clear field-level validation messages.
+
+### Jira Task [SCRUM-148](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-148): Configure Repository Benchmark Targets for Diagnosis
+
+- Feature branch: `feature/SCRUM-148-benchmark-targets`
+- Squash commit: [10886ac](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/10886aca3952e039bd35eaa154ffca39457f2966)
+- Pull request: [PR #93](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/93)
+- Contribution: Added optional repository benchmark configuration, backend validation, and fixed workload settings for diagnosis runs.
+
+### Jira Task [SCRUM-149](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-149): Track and Clean Up Abandoned Sandbox Resources
+
+- Feature branch: `feature/SCRUM-149-sandbox-cleanup`
+- Squash commit: [f5333b1](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/f5333b125d947aa890e4c7c104235b779747436c)
+- Pull request: [PR #95](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/95)
+- Contribution: Added sandbox ownership tracking, startup reconciliation, and crash-recovery tests; image and temporary-folder discovery remain unfinished.
+
+### Possible Next Sprint Work
+
+- Complete abandoned sandbox image and temporary-folder discovery and improve cleanup to preserve active runs.
+- Expand end-to-end diagnosis tests for linked repositories, provider failures, and saved results.
+- Validate diagnosis quality and benchmark consistency on more real projects in Azure.
+
 ## Himson Chapagain
 
 ### Jira Task [SCRUM-125](https://cs3398-jawa-f26.atlassian.net/browse/SCRUM-125): Set Up Repository Integration Service CI Pipeline
@@ -1137,15 +1191,3 @@ Proposed work, subject to team planning:
 - Squash commit: [43f4661](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/commits/43f4661c0316ca217e0ffd21fdaa943875d86a45)
 - Pull request: [PR #106](https://bitbucket.org/cs3398-jawa-f26/cloud-garage/pull-requests/106)
 - Contribution: Passed the GitHub and Bitbucket OAuth credentials to the Repository Integration Service in the cloud deployment.
-
-
-### Final Project Follow-Up and Remaining Improvements
-
-These are remaining project improvements, not commitments to a Sprint 4:
-
-- Complete end-to-end testing of the Diagnosis Service with the deployed backend.
-- Verify repository code retrieval and Azure Service Bus job processing.
-- Fix backend integration and cloud deployment issues identified during testing.
-- Improve frontend consistency and architecture diagram readability.
-- Expand regression and integration tests for diagnosis, project configuration, and repository workflows.
-- Prepare the application for a reliable final demo.
