@@ -985,7 +985,7 @@ Proposed work, subject to team planning:
 - Add a dedicated internal User Service endpoint that resolves an Auth0 `sub` to the corresponding Garage UUID.
 - Add Redis caching in the API Gateway for only the Auth0 `sub`-to-Garage-UUID mapping while continuing to validate JWTs and forward the UUID as `X-User-Id`.
 
-# Sprint 2 Review
+# Sprint 3 Review
 
 ## Trey: “Implemented performance benchmarking and optimization for the Project Context endpoint, developed a reusable k6 load testing framework, and refactored repository integration responsibilities into a dedicated microservice.”
 
@@ -1019,8 +1019,6 @@ Proposed work, subject to team planning:
 - Expand load testing to evaluate service scalability and concurrent request handling
 - Support integration of the Repository Integration Service with the Diagnosis Service
 - Investigate service-level caching, database query efficiency, and horizontal scaling opportunities
-
-# Sprint 3 Review
 
 ## Mohit Ghimire
 
