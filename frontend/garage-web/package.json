@@ -7,7 +7,6 @@
     "start:dev-local": "ng serve --configuration dev-local",
     "start:dev-cloud": "ng serve --configuration dev-cloud",
     "build": "ng build",
-    "build:dev-cloud": "ng build --configuration dev-cloud",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
