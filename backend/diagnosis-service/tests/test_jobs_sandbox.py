@@ -123,6 +123,16 @@ async def test_sandbox_failures_fail_or_retry_the_job(factory, error, status, co
 
 
 @pytest.mark.asyncio
+async def test_a_sandbox_failure_logs_why_it_failed(factory, caplog):  # noqa: F811
+    # The job record keeps only a generic message for the user, so the log is the one place the reason survives.
+    reason = "the repository could not be downloaded: the Repository Integration Service refused the download (401)"
+    with caplog.at_level("WARNING", logger="app.jobs.runner"):
+        await run_to_the_end(factory, Runner(SandboxFailed(reason)), {"goal": "make checkout faster", "sandbox": TARGET})
+
+    assert any(reason in record.getMessage() for record in caplog.records), [r.getMessage() for r in caplog.records]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("reply", [SPEC_REPLY, json.dumps({"vague": True, "reason": "no measurable goal"})],
                          ids=["model-spec", "fallback-spec"])
 async def test_benchmark_settings_are_saved_for_review_and_locked_unchanged(factory, reply):  # noqa: F811

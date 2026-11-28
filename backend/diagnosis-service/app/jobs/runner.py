@@ -36,6 +36,7 @@ from app.jobs.pipeline import ExperimentOutcome, SandboxJob, SandboxRunner, draf
 from app.llm.client import LlmClient
 from app.recommendations import ProjectContext
 from app.recommendations.findings import find_evidence
+from app.sandbox.errors import SandboxFailed, SandboxUnavailable
 from app.spec import LockedSpec, lock_spec, utc_now
 from app.storage.benchmarks import save_benchmark_run
 from app.storage.code_changes import save_code_changes
@@ -169,7 +170,13 @@ class InProcessJobRunner:
             return await asyncio.to_thread(self._finish_experiment, job_id, claim.diagnosis_id, outcome, context)
         except Exception as error:
             failure = classify(error)
-            logger.warning("Diagnosis job %s attempt failed: %s (%s)", job_id, failure.code, type(error).__name__)
+            if isinstance(error, (SandboxFailed, SandboxUnavailable)):
+                # The user sees only the generic message, so keep the reason here. Sandbox messages are written by
+                # this service and never carry a credential.
+                logger.warning("Diagnosis job %s attempt failed: %s (%s): %s", job_id, failure.code,
+                               type(error).__name__, error)
+            else:
+                logger.warning("Diagnosis job %s attempt failed: %s (%s)", job_id, failure.code, type(error).__name__)
             return await asyncio.to_thread(self._record_failure, job_id, failure)
 
     def _sandbox_job(self, claim: _Claim) -> SandboxJob | None:
