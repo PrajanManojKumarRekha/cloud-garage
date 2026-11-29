@@ -1,7 +1,9 @@
 # Role assignments need an Owner (or User Access Administrator) to apply.
 
-# The worker (the VM's identity): pull its images, take commands and send replies, read build folders and write
-# reports. It cannot create or delete queues: the diagnosis side owns the per-command reply queues.
+# The worker (the VM's identity): pull its images, take commands, renew its claim on them and send replies, read
+# build folders and write reports. Renewing a claim updates the message (messages/write), which the Message
+# Processor and Message Sender roles do not grant, so a command that ran past its 60 s claim (a Maven build) was
+# handed out again; Queue Data Contributor is the built-in role that includes it.
 resource "azurerm_role_assignment" "worker_acr_pull" {
   principal_id         = azurerm_user_assigned_identity.worker.principal_id
   principal_type       = "ServicePrincipal"
@@ -9,17 +11,10 @@ resource "azurerm_role_assignment" "worker_acr_pull" {
   scope                = data.azurerm_container_registry.main.id
 }
 
-resource "azurerm_role_assignment" "worker_queue_processor" {
+resource "azurerm_role_assignment" "worker_queue" {
   principal_id         = azurerm_user_assigned_identity.worker.principal_id
   principal_type       = "ServicePrincipal"
-  role_definition_name = "Storage Queue Data Message Processor"
-  scope                = azurerm_storage_account.sandbox.id
-}
-
-resource "azurerm_role_assignment" "worker_queue_sender" {
-  principal_id         = azurerm_user_assigned_identity.worker.principal_id
-  principal_type       = "ServicePrincipal"
-  role_definition_name = "Storage Queue Data Message Sender"
+  role_definition_name = "Storage Queue Data Contributor"
   scope                = azurerm_storage_account.sandbox.id
 }
 
