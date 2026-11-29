@@ -78,15 +78,26 @@ def _apply(root: Path, patch: dict) -> str | None:
     return None
 
 
+def _in_repository(patch: dict, repository_id: str | None) -> dict:
+    """The patch with the benchmarked repository's "<id>/" prefix removed from its paths."""
+    if not repository_id:
+        return patch
+    prefix = f"{repository_id}/"
+    edits = [{**edit, "path": edit["path"].removeprefix(prefix)} for edit in patch["edits"]]
+    return {**patch, "edits": edits}
+
+
 def build_workspaces(
     snapshot: Path, variants: list[dict], patches: dict[int, dict], root: Path,
-    variant_patches: dict[str, dict[int, dict]] | None = None,
+    variant_patches: dict[str, dict[int, dict]] | None = None, repository_id: str | None = None,
 ) -> dict[str, Workspace]:
     """A Workspace per variant (by id) under `root`, which must not exist yet.
 
     `variants` follow contracts/variant.schema.json; `patches` are checked RecommendationPatches by rank (a rank
     missing from it has no code change, so its variants cannot be built). `variant_patches` replaces a rank's patch
     for one variant only (a patch rebased on that variant's earlier ones, app.patches.rebase_variant_patches).
+    `repository_id` is the benchmarked repository: when a project links several, the model is shown its paths as
+    "<repository id>/<path>", so that prefix is removed here; an edit to another repository's files does not apply.
     """
     variant_patches = variant_patches or {}
     if root.exists():
@@ -106,7 +117,7 @@ def build_workspaces(
             if patch is None:
                 problem = f"recommendation {rank} has no code change"
                 break
-            issue = _apply(path, patch)
+            issue = _apply(path, _in_repository(patch, repository_id))
             if issue:
                 problem = f"recommendation {rank}: {issue}"
                 break

@@ -186,7 +186,7 @@ class SandboxBenchmarkRunner:
             except UnsafeArchive as error:
                 raise SandboxFailed(f"the repository archive was refused: {error}") from error
             spaces = await asyncio.to_thread(build_workspaces, snapshot, request.variants, request.patches,
-                                             root / "workspaces", request.variant_patches)
+                                             root / "workspaces", request.variant_patches, target["repositoryId"])
             runs: list[dict] = []
             unrun: dict[str, str] = {}
             for variant_id in sorted(spaces, key=VARIANT_ORDER.index):
