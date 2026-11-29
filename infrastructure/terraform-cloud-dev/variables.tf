@@ -268,6 +268,18 @@ variable "repository_integration_service_min_replicas" {
   }
 }
 
+variable "user_service_min_replicas" {
+  description = "Minimum User Service replicas. The gateway resolves the caller's identity through it on every request and gives up after 2 s, so at 0 the first page after a quiet spell fails with 'account services unavailable' while it cold-starts (about 20 s). 1 keeps it warm."
+  type        = number
+  default     = 1
+  nullable    = false
+
+  validation {
+    condition     = contains([0, 1], var.user_service_min_replicas)
+    error_message = "user_service_min_replicas must be 0 or 1 (max_replicas is 1)."
+  }
+}
+
 variable "repository_integration_service_image_tag" {
   description = "repository-integration-service image tag in ACR. Use the git short SHA of the commit that was built."
   type        = string
