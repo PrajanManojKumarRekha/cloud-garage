@@ -53,7 +53,7 @@ class InternalRepositoryFilesControllerWebMvcTest {
 
   @Test
   void listsFiles() {
-    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID))
+    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID, null))
         .thenReturn(
             new RepositoryFileListResponse(
                 "main",
@@ -69,7 +69,7 @@ class InternalRepositoryFilesControllerWebMvcTest {
 
   @Test
   void readsFilesNamedByRepeatedPathParameters() {
-    when(service.read(eq(PROJECT_ID), eq(REPOSITORY_ID), eq(OWNER_ID), any()))
+    when(service.read(eq(PROJECT_ID), eq(REPOSITORY_ID), eq(OWNER_ID), any(), any()))
         .thenReturn(
             new RepositoryFileContentResponse(
                 List.of(new RepositoryFileContentResponse.FileContent("a.py", "print()")),
@@ -80,16 +80,32 @@ class InternalRepositoryFilesControllerWebMvcTest {
         .bodyJson()
         .extractingPath("$.skipped[0].reason")
         .isEqualTo("binary");
-    verify(service).read(PROJECT_ID, REPOSITORY_ID, OWNER_ID, List.of("a.py", "b.py"));
+    verify(service).read(PROJECT_ID, REPOSITORY_ID, OWNER_ID, List.of("a.py", "b.py"), null);
   }
 
   @Test
   void keepsAPathThatContainsACommaInOnePiece() {
-    when(service.read(eq(PROJECT_ID), eq(REPOSITORY_ID), eq(OWNER_ID), any()))
+    when(service.read(eq(PROJECT_ID), eq(REPOSITORY_ID), eq(OWNER_ID), any(), any()))
         .thenReturn(new RepositoryFileContentResponse(List.of(), List.of()));
 
     assertThat(get(BASE + "/content?path=docs/a,b.md")).hasStatus(HttpStatus.OK);
-    verify(service).read(PROJECT_ID, REPOSITORY_ID, OWNER_ID, List.of("docs/a,b.md"));
+    verify(service).read(PROJECT_ID, REPOSITORY_ID, OWNER_ID, List.of("docs/a,b.md"), null);
+  }
+
+  @Test
+  void passesTheRefOnToTheListingAndTheRead() {
+    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID, "develop"))
+        .thenReturn(new RepositoryFileListResponse("develop", false, List.of()));
+    when(service.read(eq(PROJECT_ID), eq(REPOSITORY_ID), eq(OWNER_ID), any(), eq("develop")))
+        .thenReturn(new RepositoryFileContentResponse(List.of(), List.of()));
+
+    assertThat(get(BASE + "?ref=develop"))
+        .hasStatus(HttpStatus.OK)
+        .bodyJson()
+        .extractingPath("$.ref")
+        .isEqualTo("develop");
+    assertThat(get(BASE + "/content?path=a.py&ref=develop")).hasStatus(HttpStatus.OK);
+    verify(service).read(PROJECT_ID, REPOSITORY_ID, OWNER_ID, List.of("a.py"), "develop");
   }
 
   @Test
@@ -114,7 +130,7 @@ class InternalRepositoryFilesControllerWebMvcTest {
 
   @Test
   void answers404ForAProjectTheCallerDoesNotOwn() {
-    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID))
+    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID, null))
         .thenThrow(new ProjectNotFoundException());
 
     assertThat(get(BASE)).hasStatus(HttpStatus.NOT_FOUND);
@@ -122,7 +138,7 @@ class InternalRepositoryFilesControllerWebMvcTest {
 
   @Test
   void answers404ForARepositoryNotLinkedToTheProject() {
-    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID))
+    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID, null))
         .thenThrow(new RepositoryNotFoundException(REPOSITORY_ID));
 
     assertThat(get(BASE)).hasStatus(HttpStatus.NOT_FOUND);
@@ -130,7 +146,7 @@ class InternalRepositoryFilesControllerWebMvcTest {
 
   @Test
   void answers409WhenThereIsNoCredential() {
-    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID))
+    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID, null))
         .thenThrow(new RepositoryCredentialUnavailableException());
 
     assertThat(get(BASE)).hasStatus(HttpStatus.CONFLICT);
@@ -138,7 +154,7 @@ class InternalRepositoryFilesControllerWebMvcTest {
 
   @Test
   void tellsTheCallerToReconnectWhenTheProviderRejectedTheCredential() {
-    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID))
+    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID, null))
         .thenThrow(
             new RepositoryCredentialUnavailableException(
                 "The hosting provider rejected the stored credential; reconnect the repository"));
@@ -148,7 +164,7 @@ class InternalRepositoryFilesControllerWebMvcTest {
 
   @Test
   void answers502WhenTheProviderFails() {
-    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID))
+    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID, null))
         .thenThrow(new ProviderCommunicationException("down", null));
 
     assertThat(get(BASE)).hasStatus(HttpStatus.BAD_GATEWAY);
@@ -156,7 +172,7 @@ class InternalRepositoryFilesControllerWebMvcTest {
 
   @Test
   void answers503WithItsOwnTitleWhenOwnershipCannotBeChecked() {
-    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID))
+    when(service.list(PROJECT_ID, REPOSITORY_ID, OWNER_ID, null))
         .thenThrow(new ProjectServiceUnavailableException("down", null));
 
     // Not "Internal access refused": the Diagnosis Service would read that as "not configured".
@@ -169,7 +185,7 @@ class InternalRepositoryFilesControllerWebMvcTest {
 
   @Test
   void answers400ForABadPathOrTooManyPaths() {
-    when(service.read(eq(PROJECT_ID), eq(REPOSITORY_ID), eq(OWNER_ID), any()))
+    when(service.read(eq(PROJECT_ID), eq(REPOSITORY_ID), eq(OWNER_ID), any(), any()))
         .thenThrow(new InvalidRequestException("The file path is not valid"));
 
     assertThat(get(BASE + "/content?path=../x")).hasStatus(HttpStatus.BAD_REQUEST);

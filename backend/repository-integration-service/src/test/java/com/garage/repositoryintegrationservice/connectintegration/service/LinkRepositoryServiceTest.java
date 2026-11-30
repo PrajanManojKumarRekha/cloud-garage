@@ -16,6 +16,7 @@ import com.garage.repositoryintegrationservice.integrations.models.RemoteReposit
 import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviderStub;
 import com.garage.repositoryintegrationservice.integrations.providers.RepositoryProviders;
 import com.garage.repositoryintegrationservice.shared.exceptions.IntegrationNotFoundException;
+import com.garage.repositoryintegrationservice.shared.exceptions.RefNotFoundException;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +46,49 @@ class LinkRepositoryServiceTest {
     assertThat(response.url()).isEqualTo("https://github.com/example/cloud-garage");
     assertThat(repositories.saved.getProvider()).isEqualTo(SourceControlProvider.GITHUB);
     assertThat(repositories.saved.getDefaultBranch()).isEqualTo("main");
+  }
+
+  @Test
+  void linksTheBranchTheUserChose() {
+    ProjectIntegration integration =
+        new ProjectIntegration(PROJECT_ID, SourceControlProvider.GITHUB);
+    CapturingRepositories repositories = new CapturingRepositories();
+    LinkRepositoryService service =
+        service(
+            new FixedIntegrations(integration),
+            (id, provider) -> new RepositoryCredential("github", "access-token", null, null),
+            repositories);
+
+    LinkedRepositoryResponse response =
+        service.link(
+            PROJECT_ID,
+            USER_ID,
+            "github",
+            new LinkRepositoryRequest("example/cloud-garage", "develop"));
+
+    assertThat(repositories.saved.getDefaultBranch()).isEqualTo("develop");
+    assertThat(response.defaultBranch()).isEqualTo("develop");
+  }
+
+  @Test
+  void refusesABranchTheRepositoryDoesNotHave() {
+    ProjectIntegration integration =
+        new ProjectIntegration(PROJECT_ID, SourceControlProvider.GITHUB);
+    CapturingRepositories repositories = new CapturingRepositories();
+
+    assertThatThrownBy(
+            () ->
+                service(
+                        new FixedIntegrations(integration),
+                        (id, provider) -> new RepositoryCredential("github", "t", null, null),
+                        repositories)
+                    .link(
+                        PROJECT_ID,
+                        USER_ID,
+                        "github",
+                        new LinkRepositoryRequest("example/cloud-garage", "no-such-branch")))
+        .isInstanceOf(RefNotFoundException.class);
+    assertThat(repositories.saved).isNull();
   }
 
   @Test
@@ -143,6 +187,14 @@ class LinkRepositoryServiceTest {
     public RemoteRepository fetchRepository(
         RepositoryCredential credential, String owner, String repo) {
       return new RemoteRepository(repo, "https://github.com/" + owner + "/" + repo, "main");
+    }
+
+    @Override
+    public String resolveRef(RepositoryCredential credential, String repositoryUrl, String ref) {
+      if (ref.equals("main") || ref.equals("develop")) {
+        return "0123456789abcdef0123456789abcdef01234567";
+      }
+      throw new RefNotFoundException();
     }
   }
 }

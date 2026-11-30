@@ -55,6 +55,14 @@ public class LinkRepositoryService implements RepositoryLinker {
     RepositoryCredential credential =
         credentials.freshCredential(integration.getIntegrationId(), provider);
     RemoteRepository remote = provider.fetchRepository(credential, request.owner(), request.repo());
+    // A chosen branch must exist, so a typo is refused now rather than in a later diagnosis.
+    String branch =
+        request.branch() == null || request.branch().isBlank()
+            ? remote.defaultBranch()
+            : request.branch();
+    if (!branch.equals(remote.defaultBranch())) {
+      provider.resolveRef(credential, remote.url(), branch);
+    }
 
     CodeRepository repository =
         repositories
@@ -62,12 +70,8 @@ public class LinkRepositoryService implements RepositoryLinker {
             .orElseGet(
                 () ->
                     new CodeRepository(
-                        projectId,
-                        providerType,
-                        remote.name(),
-                        remote.url(),
-                        remote.defaultBranch()));
-    repository.update(remote.name(), remote.url(), remote.defaultBranch());
+                        projectId, providerType, remote.name(), remote.url(), branch));
+    repository.update(remote.name(), remote.url(), branch);
     // Repository data lives only here since SCRUM-115; Project Service keeps just the id.
     return LinkedRepositoryResponse.from(repositories.save(repository));
   }
