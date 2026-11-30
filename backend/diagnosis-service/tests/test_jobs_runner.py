@@ -391,6 +391,40 @@ async def test_a_job_locked_by_another_worker_is_not_started(factory):
     assert (state.status, state.attempt_count) == ("QUEUED", 0)
 
 
+class HangingClient(LlmClient):
+    """A model call that never returns, like one in flight when the service is stopped for a deploy."""
+
+    def __init__(self):
+        self.started = asyncio.Event()
+
+    async def complete(self, prompt: str) -> str:
+        self.started.set()
+        await asyncio.Event().wait()
+
+
+@pytest.mark.asyncio
+async def test_an_attempt_stopped_by_shutdown_is_resumed_by_the_next_delivery(factory):
+    diagnosis_id = new_diagnosis(factory)
+    clock = Clock()
+    hanging = HangingClient()
+    stopping = InProcessJobRunner(factory[0], hanging, SimulatedBenchmarkRunner(clock=clock), clock=clock,
+                                  sleep=clock.sleep)
+    job_id = enqueue(factory, stopping, diagnosis_id).job_id
+    attempt = asyncio.create_task(stopping.run_job(job_id))
+    await asyncio.wait_for(hanging.started.wait(), timeout=10)
+
+    attempt.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await attempt
+
+    _, jobs = load(factory, diagnosis_id)
+    assert (jobs[0].status, jobs[0].attempt_count, jobs[0].error_code) == ("RETRYING", 0, None)
+    assert jobs[0].next_retry_at <= clock()
+    resuming, _ = runner_for(factory, SPEC_REPLY, clock=clock)
+    state = await resuming.run_until_settled(job_id)
+    assert (state.status, state.attempt_count) == ("COMPLETED", 1)
+
+
 @pytest.mark.asyncio
 async def test_a_finished_job_is_left_alone(factory):
     diagnosis_id = new_diagnosis(factory)

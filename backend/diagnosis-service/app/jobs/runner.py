@@ -9,8 +9,9 @@ Storage is synchronous, so each database step runs in a worker thread as its own
 transaction; the model calls happen between them. Starting an attempt is committed first,
 so the attempt counts even if the process stops. The whole result of runExperiment
 (recommendations, variants, every run, the final result) is saved in one transaction, so a
-failure saves none of it and a retry never saves twice. A job left RUNNING by a stopped
-process is not recovered here.
+failure saves none of it and a retry never saves twice. An attempt cancelled by shutdown (a
+deploy or restart) puts its job back to RETRYING, due now and not counted, so redelivery
+resumes it. A job left RUNNING by a process that was killed outright is not recovered here.
 """
 
 import asyncio
@@ -28,8 +29,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.jobs.benchmark import BenchmarkRunner
 from app.jobs.context import goal_from_request, project_context_from_json
 from app.jobs.lifecycle import (
-    DEFAULT_RETRY_LIMIT, DIAGNOSIS_TRANSITIONS, Failure, JobNotAllowed, JobState, after_failure, classify, complete,
-    diagnosis_transition, job_kind, start_attempt,
+    DEFAULT_RETRY_LIMIT, DIAGNOSIS_TRANSITIONS, Failure, JobNotAllowed, JobState, after_failure, after_interruption,
+    classify, complete, diagnosis_transition, job_kind, start_attempt,
 )
 from app.jobs.messages import JobMessage
 from app.jobs.pipeline import ExperimentOutcome, SandboxJob, SandboxRunner, draft_spec, run_experiment
@@ -168,6 +169,12 @@ class InProcessJobRunner:
             outcome = await run_experiment(claim.locked, context, self.llm, self.benchmark_runner,
                                            self._sandbox_job(claim))
             return await asyncio.to_thread(self._finish_experiment, job_id, claim.diagnosis_id, outcome, context)
+        except asyncio.CancelledError:
+            # The service is stopping (a deploy or restart). Left RUNNING, the job could never be claimed again, so
+            # hand it back for the broker's redelivery to resume. Written directly: this task is being cancelled.
+            logger.warning("Diagnosis job %s was interrupted by shutdown; it will resume on redelivery.", job_id)
+            self._record_interruption(job_id)
+            raise
         except Exception as error:
             failure = classify(error)
             if isinstance(error, (SandboxFailed, SandboxUnavailable)):
@@ -309,6 +316,12 @@ class InProcessJobRunner:
             if state.status == "FAILED":
                 _fail_diagnosis(session, job.diagnosis_id)
             return state
+
+    def _record_interruption(self, job_id: UUID) -> None:
+        with self.sessions.begin() as session:
+            job = _locked_row(session, DiagnosisJob, job_id)
+            if job is not None and job.status == "RUNNING":
+                _apply(job, after_interruption(_state(job), self.clock()))
 
     def _record_claim_failure(self, job_id: UUID, failure: Failure) -> JobState:
         """The claim itself failed and was rolled back: count it as an attempt that failed."""
