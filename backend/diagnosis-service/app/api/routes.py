@@ -48,6 +48,18 @@ async def _publish_job(dispatcher, message) -> bool:
         return False
 
 
+
+def benchmark_refs(payload: object) -> dict[str, str]:
+    """The branch, tag or commit to read the benchmarked repository at, by repository id: the model must see the
+    code that is measured, not the linked branch's. Empty when the diagnosis benchmarks nothing or names no ref."""
+    sandbox = payload.get("sandbox") if isinstance(payload, dict) else None
+    if not isinstance(sandbox, dict):
+        return {}
+    repository_id, ref = sandbox.get("repositoryId"), sandbox.get("ref")
+    if isinstance(repository_id, str) and isinstance(ref, str) and ref.strip():
+        return {repository_id: ref.strip()}
+    return {}
+
 @router.post("/{project_id}/diagnoses", response_model=DiagnosisResponse, status_code=201)
 async def create_diagnosis(
     project_id: str,
@@ -342,10 +354,10 @@ async def confirm_spec(
         payload = diagnosis.request_payload if diagnosis is not None else None
         goal = payload.get("goal", "") if isinstance(payload, dict) else ""
         db.rollback()
-        return diagnosis is not None, problem, goal
+        return diagnosis is not None, problem, goal, benchmark_refs(payload)
 
     try:
-        found, problem, goal = await asyncio.to_thread(_peek)
+        found, problem, goal, refs = await asyncio.to_thread(_peek)
     except (ValueError, TypeError):
         raise HTTPException(status_code=404, detail="Diagnosis not found")
     if not found:
@@ -368,7 +380,8 @@ async def confirm_spec(
     # 2b. Repository code for the analysis, from the Repository Integration Service. It never raises:
     # whatever cannot be read becomes a warning, and the diagnosis goes on with project details only.
     # Done before the lock, like the call above.
-    gathered = await gather_repository_files(context, repository_service, project_id, owner_id, goal=goal)
+    gathered = await gather_repository_files(context, repository_service, project_id, owner_id, goal=goal,
+                                             refs=refs)
     analysis_context.update(files=gathered.files, filesRead=gathered.files_read, warnings=gathered.warnings)
     try:
         coverage = source_coverage(project_context_from_json(goal, analysis_context))

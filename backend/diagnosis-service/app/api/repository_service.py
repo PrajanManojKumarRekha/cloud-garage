@@ -55,14 +55,17 @@ class RepositoryServiceClient:
             raise FileSourceError(UNAVAILABLE)
         return [item for item in repositories if isinstance(item, dict) and isinstance(item.get("id"), str)]
 
-    async def list_files(self, project_id: str, repository_id: str, owner_id: str) -> FileListing:
-        """List a linked repository's files (paths and sizes only).
+    async def list_files(
+        self, project_id: str, repository_id: str, owner_id: str, ref: Optional[str] = None
+    ) -> FileListing:
+        """List a linked repository's files (paths and sizes only), at `ref` or on its linked branch.
 
         Raises:
             FileSourceError: with a kind that says what went wrong
         """
         body = await self._get_internal(
-            f"/internal/v1/projects/{project_id}/repositories/{repository_id}/files", owner_id
+            f"/internal/v1/projects/{project_id}/repositories/{repository_id}/files", owner_id,
+            [("ref", ref)] if ref else None,
         )
         files = body.get("files")
         if not isinstance(files, list):
@@ -78,9 +81,9 @@ class RepositoryServiceClient:
         return FileListing(files=listed, truncated=body.get("truncated") is True)
 
     async def read_files(
-        self, project_id: str, repository_id: str, owner_id: str, paths: list[str]
+        self, project_id: str, repository_id: str, owner_id: str, paths: list[str], ref: Optional[str] = None
     ) -> FileContents:
-        """Read the text of the given files, and learn why any were left out.
+        """Read the text of the given files, at `ref` or on the linked branch, and learn why any were left out.
 
         Raises:
             FileSourceError: with a kind that says what went wrong
@@ -88,7 +91,7 @@ class RepositoryServiceClient:
         body = await self._get_internal(
             f"/internal/v1/projects/{project_id}/repositories/{repository_id}/files/content",
             owner_id,
-            [("path", path) for path in paths],
+            [("path", path) for path in paths] + ([("ref", ref)] if ref else []),
         )
         files, skipped = body.get("files"), body.get("skipped")
         if not isinstance(files, list) or not isinstance(skipped, list):

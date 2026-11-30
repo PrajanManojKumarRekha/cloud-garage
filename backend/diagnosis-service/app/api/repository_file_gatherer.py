@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from itertools import zip_longest
 from pathlib import PurePosixPath
 from time import monotonic
-from typing import Awaitable, Callable, Protocol, TypeVar
+from typing import Awaitable, Callable, Optional, Protocol, TypeVar
 
 from app.api.repository_files import is_setup_file, select_files, under_folder, usable_path
 from app.api.secret_redaction import redact_secrets
@@ -80,10 +80,12 @@ class FileContents:
 class RepositoryFileSource(Protocol):
     async def list_repositories(self, project_id: str, owner_id: str) -> list[dict]: ...
 
-    async def list_files(self, project_id: str, repository_id: str, owner_id: str) -> FileListing: ...
+    async def list_files(
+        self, project_id: str, repository_id: str, owner_id: str, ref: Optional[str] = None
+    ) -> FileListing: ...
 
     async def read_files(
-        self, project_id: str, repository_id: str, owner_id: str, paths: list[str]
+        self, project_id: str, repository_id: str, owner_id: str, paths: list[str], ref: Optional[str] = None
     ) -> FileContents: ...
 
 
@@ -247,13 +249,15 @@ async def gather_repository_files(
     project_id: str,
     owner_id: str,
     budget: FetchBudget = FetchBudget(),
-    *, goal: str = "",
+    *, goal: str = "", refs: Optional[dict[str, str]] = None,
 ) -> GatheredFiles:
+    """`refs` maps a repository id to the branch, tag or commit to read it at (the one being benchmarked), so
+    the model sees the code that is measured; any other repository is read on its linked branch."""
     candidates: list[dict] = []
     warnings: list[str] = []
     origins: dict[str, tuple[str, str]] = {}  # path as returned -> (repository id, path in the repository)
     try:
-        await _gather(context, source, project_id, owner_id, budget, candidates, warnings, origins, goal)
+        await _gather(context, source, project_id, owner_id, budget, candidates, warnings, origins, goal, refs or {})
     except Exception:  # file reading must never break a diagnosis
         logger.exception("Reading repository files failed unexpectedly")
         warnings.append("Repository files could not be read, so the analysis uses project details only.")
@@ -278,7 +282,9 @@ async def _gather(
     warnings: list[str],
     origins: dict[str, tuple[str, str]],
     goal: str = "",
+    refs: Optional[dict[str, str]] = None,
 ) -> None:
+    refs = refs or {}
     context = context if isinstance(context, dict) else {}
     deadline = monotonic() + budget.max_seconds
     if "repositories" not in context:
@@ -311,8 +317,9 @@ async def _gather(
                 warnings.append(f"Stopped after {_files(budget.max_files)}; the analysis uses the files read so far.")
                 break
             try:
+                at = {"ref": refs[repository["id"]]} if refs.get(repository["id"]) else {}
                 listing = await _within(
-                    deadline, lambda r=repository: source.list_files(project_id, r["id"], owner_id)
+                    deadline, lambda r=repository, at=at: source.list_files(project_id, r["id"], owner_id, **at)
                 )
                 if listing.truncated:
                     warnings.append(f'"{name}" has more files than could be listed, so some were not considered.')
@@ -334,7 +341,8 @@ async def _gather(
                 for start in range(0, len(chosen), READ_BATCH_SIZE):
                     batch = [f.path for f in chosen[start : start + READ_BATCH_SIZE]]
                     contents = await _within(
-                        deadline, lambda r=repository, b=batch: source.read_files(project_id, r["id"], owner_id, b)
+                        deadline,
+                        lambda r=repository, b=batch, at=at: source.read_files(project_id, r["id"], owner_id, b, **at),
                     )
                     requested += len(batch)
                     unusable += len(contents.skipped)

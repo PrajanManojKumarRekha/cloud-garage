@@ -335,3 +335,26 @@ async def test_the_gatherer_turns_a_409_into_a_reconnect_warning_and_keeps_going
 
     assert result.files == []
     assert "Reconnect the repository" in result.warnings[0]
+
+
+# --- reading at a ref (the branch being benchmarked) ---
+
+
+@pytest.mark.asyncio
+async def test_list_files_asks_for_the_ref_when_one_is_given():
+    context, mock = patched_get(reply(200, {"files": [], "truncated": False}))
+
+    with context:
+        await client().list_files(PROJECT, REPOSITORY, OWNER, ref="develop")
+
+    assert mock.await_args.kwargs["params"] == [("ref", "develop")]
+
+
+@pytest.mark.asyncio
+async def test_read_files_asks_for_the_ref_when_one_is_given():
+    context, mock = patched_get(reply(200, {"files": [], "skipped": []}, url=READ_URL))
+
+    with context:
+        await client().read_files(PROJECT, REPOSITORY, OWNER, ["a.py"], ref="develop")
+
+    assert mock.await_args.kwargs["params"] == [("path", "a.py"), ("ref", "develop")]

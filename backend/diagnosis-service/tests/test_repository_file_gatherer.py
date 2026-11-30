@@ -36,6 +36,7 @@ class FakeSource:
         self.delay = delay
         self.listed = []
         self.reads = []  # (repository id, [paths])
+        self.refs = []  # (operation, repository id, ref or None)
 
     async def _pause(self, operation, repository_id):
         await asyncio.sleep(self.delay)
@@ -51,16 +52,18 @@ class FakeSource:
         await self._pause("repositories", None)
         return list(self.linked)
 
-    async def list_files(self, project_id, repository_id, owner_id):
+    async def list_files(self, project_id, repository_id, owner_id, ref=None):
         assert (project_id, owner_id) == (PROJECT, OWNER)
         self.listed.append(repository_id)
+        self.refs.append(("list", repository_id, ref))
         await self._pause("list", repository_id)
         files = self.repositories[repository_id]
         listed = [ListedFile(path, self.sizes.get(path, len(text))) for path, text in files.items()]
         return FileListing(listed, truncated=repository_id in self.truncated)
 
-    async def read_files(self, project_id, repository_id, owner_id, paths):
+    async def read_files(self, project_id, repository_id, owner_id, paths, ref=None):
         self.reads.append((repository_id, list(paths)))
+        self.refs.append(("read", repository_id, ref))
         await self._pause("read", repository_id)
         files = self.repositories[repository_id]
         return FileContents(
@@ -761,3 +764,17 @@ async def test_a_repository_listing_that_outlasts_the_budget_stops_the_reading()
     assert result.warnings == [
         "Stopped reading repository files after 0.05 seconds, so the analysis uses project details only."
     ]
+
+
+# --- the branch being benchmarked ---
+
+
+@pytest.mark.asyncio
+async def test_the_benchmarked_repository_is_read_at_the_benchmarked_branch_and_others_at_their_own():
+    source = FakeSource({"r1": src("app.py"), "r2": src("web.py")})
+
+    await gather_repository_files(context([repo("r1"), repo("r2")]), source, PROJECT, OWNER, FetchBudget(),
+                                  refs={"r1": "develop"})
+
+    assert ("list", "r1", "develop") in source.refs and ("read", "r1", "develop") in source.refs
+    assert ("list", "r2", None) in source.refs and ("read", "r2", None) in source.refs
