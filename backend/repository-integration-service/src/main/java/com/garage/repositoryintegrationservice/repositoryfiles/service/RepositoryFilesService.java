@@ -1,5 +1,6 @@
 package com.garage.repositoryintegrationservice.repositoryfiles.service;
 
+import com.garage.repositoryintegrationservice.integrations.files.ProviderFiles;
 import com.garage.repositoryintegrationservice.integrations.files.RemoteFiles;
 import com.garage.repositoryintegrationservice.repositoryaccess.RepositoryAccess;
 import com.garage.repositoryintegrationservice.repositoryfiles.dto.RepositoryFileContentResponse;
@@ -42,17 +43,25 @@ public class RepositoryFilesService {
   }
 
   public RepositoryFileListResponse list(UUID projectId, UUID repositoryId, UUID ownerUserId) {
+    return list(projectId, repositoryId, ownerUserId, null);
+  }
+
+  /** The files on `ref` (a branch, tag or commit), or on the linked branch when it is null. */
+  public RepositoryFileListResponse list(
+      UUID projectId, UUID repositoryId, UUID ownerUserId, String ref) {
+    checkRef(ref);
     RepositoryAccess.Access access = repositoryAccess.open(projectId, repositoryId, ownerUserId);
+    String branch = branch(access, ref);
     RemoteFiles.Listing listing =
         access
             .provider()
             .listFiles(
                 access.credential(),
                 access.repository().getRepositoryUrl(),
-                access.repository().getDefaultBranch(),
+                branch,
                 RemoteFiles.Limits.standard());
     return new RepositoryFileListResponse(
-        access.repository().getDefaultBranch(),
+        branch,
         listing.truncated(),
         listing.files().stream()
             .map(file -> new RepositoryFileListResponse.FileEntry(file.path(), file.size()))
@@ -61,8 +70,20 @@ public class RepositoryFilesService {
 
   public RepositoryFileContentResponse read(
       UUID projectId, UUID repositoryId, UUID ownerUserId, List<String> requestedPaths) {
+    return read(projectId, repositoryId, ownerUserId, requestedPaths, null);
+  }
+
+  /** The files at `ref` (a branch, tag or commit), or on the linked branch when it is null. */
+  public RepositoryFileContentResponse read(
+      UUID projectId,
+      UUID repositoryId,
+      UUID ownerUserId,
+      List<String> requestedPaths,
+      String ref) {
     List<String> paths = validatedPaths(requestedPaths);
+    checkRef(ref);
     RepositoryAccess.Access access = repositoryAccess.open(projectId, repositoryId, ownerUserId);
+    String branch = branch(access, ref);
     long deadline = System.nanoTime() + readBudget.toNanos();
     int bytesUsed = 0;
     boolean stopped = false;
@@ -88,7 +109,7 @@ public class RepositoryFilesService {
                 .readFile(
                     access.credential(),
                     access.repository().getRepositoryUrl(),
-                    access.repository().getDefaultBranch(),
+                    branch,
                     path,
                     limits);
       } catch (ProviderCommunicationException exception) {
@@ -112,6 +133,16 @@ public class RepositoryFilesService {
       files.add(new RepositoryFileContentResponse.FileContent(path, content.text()));
     }
     return new RepositoryFileContentResponse(files, skipped);
+  }
+
+  private static void checkRef(String ref) {
+    if (ref != null) {
+      ProviderFiles.requireSafeRef(ref);
+    }
+  }
+
+  private static String branch(RepositoryAccess.Access access, String ref) {
+    return ref != null ? ref : access.repository().getDefaultBranch();
   }
 
   /** At least one and at most MAX_PATHS_PER_READ distinct, safe paths, in the order given. */

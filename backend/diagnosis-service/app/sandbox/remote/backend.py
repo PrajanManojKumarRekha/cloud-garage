@@ -109,7 +109,10 @@ class RemoteBackend:
         finally:
             await self.transport.delete_context(key)
 
-    async def start(self, spec: ExecutionSpec) -> str:
+    async def start(self, spec: ExecutionSpec, diagnosis_id: str | None = None,
+                    worker_id: str = "unknown-worker") -> str:
+        """`diagnosis_id` and `worker_id` are accepted for the runner's shared call; the worker labels its own
+        sandboxes, so they are not sent."""
         ref = str(await self._call("start", spec_to_args(spec)))
         self._executions[ref] = (str(spec.execution_id), spec.results_url)
         return ref

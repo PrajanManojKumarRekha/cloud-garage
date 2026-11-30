@@ -6,9 +6,7 @@ COPY mvnw pom.xml ./
 RUN chmod +x mvnw && ./mvnw -B -DskipTests dependency:go-offline
 
 COPY src/ src/
-RUN ./mvnw -B -DskipTests package \
-    && java -Djarmode=tools -jar target/repository-integration-service-*.jar \
-        extract --layers --destination target/extracted
+RUN ./mvnw -B -DskipTests package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /application
@@ -17,11 +15,10 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build --chown=1001:1001 /workspace/target/extracted/dependencies/ ./
-COPY --from=build --chown=1001:1001 /workspace/target/extracted/spring-boot-loader/ ./
-COPY --from=build --chown=1001:1001 /workspace/target/extracted/snapshot-dependencies/ ./
+# One fat jar, not the extracted layers: Azure Container Registry's builder fails with
+# "layer does not exist" on the layered copies (the api-gateway hit the same problem).
 COPY --from=build --chown=1001:1001 \
-    /workspace/target/extracted/application/repository-integration-service-*.jar application.jar
+    /workspace/target/repository-integration-service-*.jar application.jar
 
 USER 1001
 EXPOSE 8080

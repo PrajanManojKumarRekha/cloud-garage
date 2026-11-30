@@ -81,6 +81,24 @@
                     Enter the repository as owner/name, for example octo/app.
                   </p>
                 }
+                <label class="branch-label" [for]="'branch-' + row.id">Branch</label>
+                <div class="link-field">
+                  <input
+                    [id]="'branch-' + row.id"
+                    type="text"
+                    placeholder="Repository default (e.g. main)"
+                    autocomplete="off"
+                    [formControl]="branchInputs[row.id]"
+                  />
+                </div>
+                <p class="field-hint">
+                  Diagnoses read this branch's code. Leave it empty for the default.
+                </p>
+                @if (branchInputs[row.id].touched && branchInputs[row.id].invalid) {
+                  <p class="field-error">
+                    Enter a branch name without spaces or .., for example develop.
+                  </p>
+                }
               </form>
             }
 

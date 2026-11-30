@@ -36,8 +36,9 @@ resource "azurerm_container_app" "user_redis" {
     }
   }
 
+  # TCP exposed ports must be unique in the environment: redis and project-redis already use 6379.
   ingress {
-    exposed_port     = 6379
+    exposed_port     = 6381
     external_enabled = false
     target_port      = 6379
     transport        = "tcp"

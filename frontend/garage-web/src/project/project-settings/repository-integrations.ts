@@ -17,6 +17,8 @@ import { repositoryFullName } from '../../shared/data-access/project/repository-
 
 // The Project Service's rule: "owner/name", where neither part is "." or "..".
 const FULL_NAME_PATTERN = /^(?!\.\.?\/)[\w.-]+\/(?!\.\.?$)[\w.-]+$/;
+// Matches what the Repository Integration Service accepts: no spaces, no .., no leading -.
+const BRANCH_PATTERN = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]*$/;
 
 type IntegrationAction = 'connect' | 'link' | 'disconnect';
 
@@ -75,6 +77,11 @@ export class RepositoryIntegrationsPage implements OnInit {
     github: repositoryInput(),
     bitbucket: repositoryInput(),
   };
+  /** The branch diagnoses read; empty links the repository's own default branch. */
+  protected readonly branchInputs: Record<OAuthProvider, FormControl<string>> = {
+    github: branchInput(),
+    bitbucket: branchInput(),
+  };
 
   protected readonly rows = computed<ProviderRow[]>(() =>
     this.providers.map((provider) => {
@@ -120,6 +127,7 @@ export class RepositoryIntegrationsPage implements OnInit {
         for (const provider of this.providers) {
           const linked = repositories.find((repository) => repository.provider === provider.id);
           this.repositoryInputs[provider.id].reset(linked ? repositoryFullName(linked) : '');
+          this.branchInputs[provider.id].reset(linked?.defaultBranch ?? '');
         }
         this.loadStatus.set('ready');
       },
@@ -155,11 +163,15 @@ export class RepositoryIntegrationsPage implements OnInit {
     const control = this.repositoryInputs[row.id];
     control.setValue(control.value.trim());
     control.markAsTouched();
-    if (control.invalid || this.busy()) return;
+    const branchControl = this.branchInputs[row.id];
+    branchControl.setValue(branchControl.value.trim());
+    branchControl.markAsTouched();
+    if (control.invalid || branchControl.invalid || this.busy()) return;
 
     const fullName = control.value;
+    const branch = branchControl.value;
     this.startAction(row.id, 'link');
-    this.api.linkRepository(this.projectId, row.id, fullName).subscribe({
+    this.api.linkRepository(this.projectId, row.id, fullName, branch || undefined).subscribe({
       next: (linked) => {
         this.repositories.update((repositories) => [
           ...repositories.filter((repository) => repository.id !== linked.id),
@@ -175,10 +187,13 @@ export class RepositoryIntegrationsPage implements OnInit {
         this.notice.set(`Linked ${fullName} to this project.`);
       },
       error: (error: unknown) =>
-        this.failAction(
-          error,
-          `We couldn’t link ${fullName}. Check the name and that your ${row.name} account can see it.`,
-        ),
+        // 404 is the service saying the chosen branch is not in the repository.
+        branch && error instanceof HttpErrorResponse && error.status === 404
+          ? this.failAction(null, `Branch “${branch}” wasn’t found in ${fullName}.`)
+          : this.failAction(
+              error,
+              `We couldn’t link ${fullName}. Check the name and that your ${row.name} account can see it.`,
+            ),
     });
   }
 
@@ -224,6 +239,13 @@ export class RepositoryIntegrationsPage implements OnInit {
     this.busy.set(null);
     this.actionError.set(toUserMessage(error, fallback));
   }
+}
+
+function branchInput(): FormControl<string> {
+  return new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.maxLength(255), Validators.pattern(BRANCH_PATTERN)],
+  });
 }
 
 function repositoryInput(): FormControl<string> {

@@ -93,8 +93,8 @@ def service_on_azure(database, monkeypatch, model):  # noqa: F811
         with engine.begin() as connection:
             ids = "SELECT id FROM diagnoses WHERE project_id = :project"
             for table in ("sandbox_executions", "diagnosis_results", "benchmark_metrics", "benchmark_runs",
-                          "variant_recommendations", "variants", "recommendations", "locked_specs",
-                          "diagnosis_jobs"):
+                          "variant_code_changes", "variant_recommendations", "variants", "recommendations",
+                          "diagnosis_findings", "locked_specs", "diagnosis_jobs"):
                 connection.execute(text(f"DELETE FROM {table} WHERE diagnosis_id IN ({ids})"), {"project": PROJECT})
             connection.execute(text("DELETE FROM diagnoses WHERE project_id = :project"), {"project": PROJECT})
 

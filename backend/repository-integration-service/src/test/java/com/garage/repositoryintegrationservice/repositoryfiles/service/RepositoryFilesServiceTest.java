@@ -233,6 +233,26 @@ class RepositoryFilesServiceTest {
         .isInstanceOf(ProviderCommunicationException.class);
   }
 
+  @Test
+  void listsFilesOnTheRefAskedFor() {
+    givenRepositoryAndCredential();
+    when(provider.listFiles(eq(credential), eq(URL), eq("feature/x"), any()))
+        .thenReturn(new RemoteFiles.Listing(List.of(new RemoteFiles.Entry("app.py", 3)), false));
+
+    RepositoryFileListResponse response =
+        service.list(projectId, repositoryId, ownerId, "feature/x");
+
+    assertThat(response.ref()).isEqualTo("feature/x");
+    assertThat(response.files())
+        .containsExactly(new RepositoryFileListResponse.FileEntry("app.py", 3));
+  }
+
+  @Test
+  void refusesAnUnsafeRef() {
+    assertThatThrownBy(() -> service.list(projectId, repositoryId, ownerId, "--upload-pack=x"))
+        .isInstanceOf(InvalidRequestException.class);
+  }
+
   // --- reading ---
 
   @Test
@@ -252,6 +272,19 @@ class RepositoryFilesServiceTest {
             new RepositoryFileContentResponse.SkippedFile("big.txt", RemoteFiles.TOO_LARGE),
             new RepositoryFileContentResponse.SkippedFile("gone.py", RemoteFiles.NOT_FOUND));
     assertThat(response.toString()).doesNotContain("secret-token");
+  }
+
+  @Test
+  void readsFilesOnTheRefAskedFor() {
+    givenRepositoryAndCredential();
+    when(provider.readFile(eq(credential), eq(URL), eq("feature/x"), eq("a.py"), any()))
+        .thenReturn(RemoteFiles.Content.text("print('x')"));
+
+    RepositoryFileContentResponse response =
+        service.read(projectId, repositoryId, ownerId, List.of("a.py"), "feature/x");
+
+    assertThat(response.files())
+        .containsExactly(new RepositoryFileContentResponse.FileContent("a.py", "print('x')"));
   }
 
   @Test

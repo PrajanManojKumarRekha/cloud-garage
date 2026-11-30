@@ -48,10 +48,12 @@ export class IntegrationApiClient {
     projectId: string,
     provider: OAuthProvider,
     fullName: string,
+    branch?: string,
   ): Observable<LinkedRepository> {
+    // Without a branch the repository's own default branch is linked.
     return this.http.put<LinkedRepository>(
       `${this.integrationsUrl(projectId)}/${provider}/repository`,
-      { fullName },
+      branch ? { fullName, branch } : { fullName },
     );
   }
 

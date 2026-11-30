@@ -101,7 +101,7 @@ class SandboxBackend(Protocol):
     async def build(self, context_dir: Path, dockerfile: str, image: str) -> None:
         """Build `image`; raises BuildFailed or BackendUnavailable."""
 
-    async def start(self, spec: ExecutionSpec) -> str:
+    async def start(self, spec: ExecutionSpec, diagnosis_id: str, worker_id: str = "unknown-worker") -> str:
         """Start the sandbox (dependencies, seed and test commands, the service, the harness); returns a reference.
         Raises StartFailed or BackendUnavailable."""
 
@@ -186,7 +186,7 @@ class SandboxBenchmarkRunner:
             except UnsafeArchive as error:
                 raise SandboxFailed(f"the repository archive was refused: {error}") from error
             spaces = await asyncio.to_thread(build_workspaces, snapshot, request.variants, request.patches,
-                                             root / "workspaces", request.variant_patches)
+                                             root / "workspaces", request.variant_patches, target["repositoryId"])
             runs: list[dict] = []
             unrun: dict[str, str] = {}
             for variant_id in sorted(spaces, key=VARIANT_ORDER.index):

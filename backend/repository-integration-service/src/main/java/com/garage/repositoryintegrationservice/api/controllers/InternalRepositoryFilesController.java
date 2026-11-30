@@ -32,8 +32,9 @@ public class InternalRepositoryFilesController {
   RepositoryFileListResponse list(
       @PathVariable UUID projectId,
       @PathVariable UUID repositoryId,
-      @RequestHeader("X-User-Id") UUID ownerUserId) {
-    return repositoryFilesService.list(projectId, repositoryId, ownerUserId);
+      @RequestHeader("X-User-Id") UUID ownerUserId,
+      @RequestParam(required = false) String ref) {
+    return repositoryFilesService.list(projectId, repositoryId, ownerUserId, ref);
   }
 
   /**
@@ -47,6 +48,8 @@ public class InternalRepositoryFilesController {
       @RequestHeader("X-User-Id") UUID ownerUserId,
       @RequestParam MultiValueMap<String, String> query) {
     List<String> paths = query.get("path");
-    return repositoryFilesService.read(projectId, repositoryId, ownerUserId, paths);
+    // `ref` is a branch, tag or commit; without it the linked branch is read.
+    return repositoryFilesService.read(
+        projectId, repositoryId, ownerUserId, paths, query.getFirst("ref"));
   }
 }

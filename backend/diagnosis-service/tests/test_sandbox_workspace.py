@@ -145,3 +145,25 @@ def test_the_workspaces_folder_must_be_new(snapshot):
 
     with pytest.raises(ValueError, match="already exists"):
         build(snapshot)
+
+
+REPO = "8212dd6e-6daf-4631-a31a-6a553ceabef0"
+
+
+def test_paths_prefixed_with_the_benchmarked_repository_s_id_apply_to_its_files(snapshot):
+    # With two or more repositories linked, the model is shown "<repository id>/<path>" so paths cannot clash.
+    patches = {1: replace(1, f"{REPO}/app/db.py", "POOL = 5", "POOL = 20")}
+    spaces = build_workspaces(snapshot, [{"id": "solo", "recommendationRanks": [1]}], patches,
+                              snapshot.parent / "workspaces", repository_id=REPO)
+
+    assert spaces["solo"].status == "ready", spaces["solo"].detail
+    assert read(spaces["solo"].path / "app" / "db.py") == "POOL = 20\n"
+    assert not (spaces["solo"].path / REPO).exists()
+
+
+def test_an_edit_to_another_linked_repository_is_refused(snapshot):
+    patches = {1: replace(1, "19f0d9dd-35fe-4f98-a762-1583d7eb139f/app/db.py", "POOL = 5", "POOL = 20")}
+    spaces = build_workspaces(snapshot, [{"id": "solo", "recommendationRanks": [1]}], patches,
+                              snapshot.parent / "workspaces", repository_id=REPO)
+
+    assert spaces["solo"].status == "patchDidNotApply"

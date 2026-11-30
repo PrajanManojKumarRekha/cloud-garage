@@ -100,6 +100,12 @@ def complete(job: JobState, now: datetime) -> JobState:
     return replace(job, status="COMPLETED", completed_at=now)
 
 
+def after_interruption(job: JobState, now: datetime) -> JobState:
+    """RETRYING and due now: the process stopped mid-attempt (a deploy or restart), so the attempt is not counted."""
+    _move(job, "RETRYING")
+    return replace(job, status="RETRYING", attempt_count=max(job.attempt_count - 1, 0), next_retry_at=now)
+
+
 def after_failure(job: JobState, failure: Failure, now: datetime) -> JobState:
     """RETRYING with a retry time if the failure may pass and attempts remain, otherwise FAILED."""
     _move(job, "FAILED")

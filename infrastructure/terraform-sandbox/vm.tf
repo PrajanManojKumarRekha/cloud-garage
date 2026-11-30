@@ -59,8 +59,7 @@ resource "azurerm_linux_virtual_machine" "worker" {
   depends_on = [
     azurerm_role_assignment.worker_acr_pull,
     azurerm_role_assignment.worker_blob,
-    azurerm_role_assignment.worker_queue_processor,
-    azurerm_role_assignment.worker_queue_sender,
+    azurerm_role_assignment.worker_queue,
   ]
 }
 

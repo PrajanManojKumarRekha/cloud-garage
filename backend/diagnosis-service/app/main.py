@@ -17,6 +17,7 @@ from app.api.internal import router as internal_router
 from app.api.raw_code import keep_sweeping, run_and_clean
 from app.api.routes import router as diagnoses_router
 from app.config import Settings
+from app.logging_setup import configure_logging
 from app.health import router as health_router
 from app.jobs.service_bus import (
     ServiceBusJobDispatcher,
@@ -88,6 +89,7 @@ async def _lifespan(application: FastAPI):
     # Settle jobs left queued or retrying by a restart, without delaying startup, then keep removing
     # stored repository code that no run needs any more. Skipped when no database is configured, so a
     # health-only deployment still starts.
+    configure_logging()
     settings = application.state.settings
     tasks: list[asyncio.Task] = []
     database_configured = bool(os.getenv("DIAGNOSIS_DATABASE_URL"))
