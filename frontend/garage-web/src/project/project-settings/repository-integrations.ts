@@ -169,30 +169,32 @@ export class RepositoryIntegrationsPage implements OnInit {
     if (control.invalid || branchControl.invalid || this.busy()) return;
 
     const fullName = control.value;
+    const branch = branchControl.value;
     this.startAction(row.id, 'link');
-    this.api
-      .linkRepository(this.projectId, row.id, fullName, branchControl.value || undefined)
-      .subscribe({
-        next: (linked) => {
-          this.repositories.update((repositories) => [
-            ...repositories.filter((repository) => repository.id !== linked.id),
-            {
-              id: linked.id,
-              name: linked.name,
-              repositoryUrl: linked.url,
-              provider: linked.provider,
-              defaultBranch: linked.defaultBranch,
-            },
-          ]);
-          this.busy.set(null);
-          this.notice.set(`Linked ${fullName} to this project.`);
-        },
-        error: (error: unknown) =>
-          this.failAction(
-            error,
-            `We couldn’t link ${fullName}. Check the name and that your ${row.name} account can see it.`,
-          ),
-      });
+    this.api.linkRepository(this.projectId, row.id, fullName, branch || undefined).subscribe({
+      next: (linked) => {
+        this.repositories.update((repositories) => [
+          ...repositories.filter((repository) => repository.id !== linked.id),
+          {
+            id: linked.id,
+            name: linked.name,
+            repositoryUrl: linked.url,
+            provider: linked.provider,
+            defaultBranch: linked.defaultBranch,
+          },
+        ]);
+        this.busy.set(null);
+        this.notice.set(`Linked ${fullName} to this project.`);
+      },
+      error: (error: unknown) =>
+        // 404 is the service saying the chosen branch is not in the repository.
+        branch && error instanceof HttpErrorResponse && error.status === 404
+          ? this.failAction(null, `Branch “${branch}” wasn’t found in ${fullName}.`)
+          : this.failAction(
+              error,
+              `We couldn’t link ${fullName}. Check the name and that your ${row.name} account can see it.`,
+            ),
+    });
   }
 
   protected askToDisconnect(provider: OAuthProvider): void {
