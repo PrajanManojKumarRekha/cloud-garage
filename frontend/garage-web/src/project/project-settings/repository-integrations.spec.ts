@@ -190,6 +190,33 @@ describe('RepositoryIntegrationsPage', () => {
     expect(page().querySelector('.linked-repository')?.textContent).toContain('himson2006/test');
   });
 
+  it('links a repository on the branch the user chose', () => {
+    loadPage([github]);
+
+    const branch = page().querySelector('#branch-github') as HTMLInputElement;
+    branch.value = ' develop ';
+    branch.dispatchEvent(new Event('input'));
+    submitRepository('himson2006/test');
+    const request = http.expectOne(`${integrationsUrl}/github/repository`);
+    expect(request.request.body).toEqual({ fullName: 'himson2006/test', branch: 'develop' });
+    request.flush({
+      id: linkedRepository.id,
+      name: 'test',
+      url: linkedRepository.repositoryUrl,
+      provider: 'github',
+      defaultBranch: 'develop',
+    });
+    fixture.detectChanges();
+
+    expect(page().querySelector('.linked-repository')?.textContent).toContain('(develop)');
+  });
+
+  it('shows the linked branch in the branch field', () => {
+    loadPage([github], [{ ...linkedRepository, defaultBranch: 'develop' }]);
+
+    expect((page().querySelector('#branch-github') as HTMLInputElement).value).toBe('develop');
+  });
+
   it('rejects a name that is not owner/name without calling the server', () => {
     loadPage([github]);
 

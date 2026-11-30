@@ -92,6 +92,22 @@ describe('IntegrationApiClient', () => {
     await expect(result).resolves.toEqual(linked);
   });
 
+  it('sends the chosen branch with the repository', async () => {
+    const result = firstValueFrom(
+      client.linkRepository(projectId, 'bitbucket', 'ws/app', 'develop'),
+    );
+    const request = http.expectOne(`${base}/bitbucket/repository`);
+    expect(request.request.body).toEqual({ fullName: 'ws/app', branch: 'develop' });
+    request.flush({
+      id: 'r',
+      name: 'app',
+      url: 'u',
+      provider: 'bitbucket',
+      defaultBranch: 'develop',
+    });
+    await result;
+  });
+
   it('disconnects a provider', async () => {
     const result = firstValueFrom(client.disconnect(projectId, 'github'));
     const request = http.expectOne(`${base}/github`);
