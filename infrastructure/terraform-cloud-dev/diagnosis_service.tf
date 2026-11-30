@@ -100,6 +100,17 @@ resource "azurerm_container_app" "diagnosis_service" {
         value = "http://${azurerm_container_app.repository_integration_service.name}"
       }
 
+      # The code-change prompt for a real service is large; at the 60 s default the fallback model timed out on it.
+      env {
+        name  = "DIAGNOSIS_LLM_TIMEOUT_PER_PROVIDER"
+        value = "180"
+      }
+
+      env {
+        name  = "DIAGNOSIS_LLM_TIMEOUT_OVERALL"
+        value = "300"
+      }
+
       # Real benchmarking in the Azure sandbox. "none" (the default) leaves every diagnosis "not measured".
       env {
         name  = "DIAGNOSIS_SANDBOX_BACKEND"
