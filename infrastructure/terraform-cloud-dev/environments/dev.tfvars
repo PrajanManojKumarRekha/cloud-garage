@@ -10,6 +10,7 @@ container_apps_identity_name    = "garage-dev-apps"
 
 jwt_issuer_uri = "https://dev-o6bi0egy5euafjnh.us.auth0.com/"
 jwt_audience   = "https://garage-project-service"
+frontend_origin = "https://cloud-garage-garage-web-lyart.vercel.app"
 
 project_db_host     = "aws-0-us-east-1.pooler.supabase.com"
 project_db_port     = 5432
