@@ -1,0 +1,100 @@
+name: CI
+
+# Mirrors bitbucket-pipelines.yml and reuses the scripts in .bitbucket/scripts,
+# so local, Bitbucket and GitHub runs all execute the same commands.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    name: ${{ matrix.service }} / ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api-gateway, project-service, user-service, repository-integration-service]
+        task: [test, lint, build]
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+    env:
+      MAVEN_REDIS_HOST: localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/${{ matrix.service }}/pom.xml
+      - name: Run ${{ matrix.task }}
+        run: bash .bitbucket/scripts/maven-service.sh ${{ matrix.service }} ${{ matrix.task }}
+
+  diagnosis:
+    name: diagnosis-service / ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [test, lint, build]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Run ${{ matrix.task }}
+        run: bash .bitbucket/scripts/diagnosis-service-ci.sh ${{ matrix.task }}
+
+  diagnosis-worker-image:
+    name: diagnosis-service / worker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the worker image and check its entrypoint imports
+        env:
+          DOCKER_BUILDKIT: "1"
+        run: |
+          docker build -f backend/diagnosis-service/worker.Dockerfile -t garage/sandbox-worker:ci backend/diagnosis-service
+          docker run --rm --entrypoint python garage/sandbox-worker:ci -c "import app.sandbox.remote.__main__"
+
+  frontend:
+    name: frontend / ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [test, lint, build]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/garage-web/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/garage-web/package-lock.json
+      - name: Run ${{ matrix.task }}
+        run: bash .bitbucket/scripts/frontend-ci.sh ${{ matrix.task }}
+
+  # One stable check to require in branch protection.
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [java, diagnosis, diagnosis-worker-image, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any job failed or was cancelled
+        run: |
+          echo '${{ toJSON(needs) }}'
+          test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "false"
