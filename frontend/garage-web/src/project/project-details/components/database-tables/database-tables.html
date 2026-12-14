@@ -1,0 +1,118 @@
+<section
+  [class.empty-panel]="filteredTables().length === 0"
+  aria-labelledby="database-tables-heading"
+>
+  <div class="panel-header">
+    <div class="heading-content">
+      <span class="icon-tile" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 5.5C4 4.67 7.58 4 12 4s8 .67 8 1.5S16.42 7 12 7 4 6.33 4 5.5Z" />
+          <path
+            d="M4 5.5v6C4 12.33 7.58 13 12 13s8-.67 8-1.5v-6M4 11.5v6c0 .83 3.58 1.5 8 1.5s8-.67 8-1.5v-6"
+          />
+        </svg>
+      </span>
+      <div>
+        <h2 id="database-tables-heading">Database Tables</h2>
+      </div>
+    </div>
+    <div class="panel-actions" role="group" aria-label="Database table actions">
+      <button class="btn btn--secondary btn--sm view-all" type="button">View all</button>
+      @if (!addingTable()) {
+        <button
+          class="btn btn--primary btn--sm add-button"
+          type="button"
+          aria-label="Add table"
+          title="Add table"
+          (click)="showAddForm()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="panel-body">
+    <div class="panel-controls">
+      <div class="filters" aria-label="Filter database tables">
+        @for (schema of schemas(); track schema) {
+          <button
+            type="button"
+            class="filter"
+            [class.active]="selectedSchema() === schema"
+            [attr.aria-pressed]="selectedSchema() === schema"
+            (click)="selectSchema(schema)"
+          >
+            {{ schema }}
+            @if (schema === 'All') {
+              <span class="filter-count">{{ tables().length }}</span>
+            } @else {
+              <span class="filter-count">
+                {{ tables().filter((table) => table.schemaName === schema).length }}
+              </span>
+            }
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="panel-content">
+      @if (filteredTables().length === 0) {
+        <div class="empty-state">
+          <p>No database tables available yet.</p>
+        </div>
+      } @else {
+        <ul class="table-list">
+          @for (table of filteredTables(); track table.id) {
+            <li class="table-row">
+              <span class="table-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 4h14v16H5zM5 9h14M10 9v11" />
+                </svg>
+              </span>
+              <span class="table-details">
+                <strong>{{ table.tableName }}</strong>
+                <span>{{ table.columns.length }} columns</span>
+              </span>
+              @if (table.schemaName) {
+                <span class="schema-badge">{{ table.schemaName }}</span>
+              }
+              <span class="chevron" aria-hidden="true">›</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+</section>
+
+@if (addingTable()) {
+  <dialog
+    #tableDialog
+    class="table-dialog"
+    aria-labelledby="table-dialog-heading"
+    (cancel)="cancelAdd()"
+    (close)="cancelAdd()"
+  >
+    <div class="dialog-header">
+      <h2 id="table-dialog-heading">Add database table</h2>
+      <button class="dialog-close" type="button" aria-label="Close dialog" (click)="cancelAdd()">
+        <span class="dialog-close-icon">×</span>
+      </button>
+    </div>
+    @if (databaseComponents().length === 0) {
+      <p class="empty-state">Add a database component before creating tables.</p>
+    } @else {
+      <app-database-table-form
+        [databaseComponents]="databaseComponents()"
+        [showCancel]="true"
+        [saving]="saving()"
+        [errorMessage]="saveError()"
+        (submitted)="addTable($event)"
+        (cancelRequested)="cancelAdd()"
+      />
+    }
+  </dialog>
+}

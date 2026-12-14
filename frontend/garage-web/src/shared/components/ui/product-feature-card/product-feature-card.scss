@@ -1,0 +1,63 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.feature-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.feature-card__visual {
+  flex: 0 0 21rem;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  -webkit-mask-image: radial-gradient(
+    ellipse at center,
+    #000 40%,
+    rgb(0 0 0 / 88%) 54%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(ellipse at center, #000 40%, rgb(0 0 0 / 88%) 54%, transparent 100%);
+}
+
+.feature-card__visual > * {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+.feature-card__content {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.85rem 1.1rem 1rem;
+}
+
+h3 {
+  color: var(--color-text);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+p {
+  color: var(--color-text-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .feature-card__visual {
+    flex-basis: 18rem;
+  }
+}

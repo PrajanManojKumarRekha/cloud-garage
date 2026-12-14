@@ -1,0 +1,45 @@
+<div class="diagnosis-illustration" aria-hidden="true">
+  <svg class="sandbox" viewBox="0 0 320 220" focusable="false">
+    <g class="sandbox__outline">
+      <path d="M57 111 94 82h150l28 29v64H57z" />
+      <path d="m57 111 38 31h149l28-31M95 82v60M244 82v60" />
+      <path d="M76 116c18-13 37-17 57-7 18 9 35 8 51-2 18-11 38-8 67 9" />
+      <path d="M57 175h215M88 175v22M243 175v22M76 198h26M230 198h26" />
+    </g>
+    <g class="shovel">
+      <path d="m211 100 34-58" />
+      <path d="m238 42 10-17c3-5 9-6 14-3l12 7c5 3 6 9 3 14l-10 17Z" />
+      <path d="m203 95 18 10-14 20c-4 6-11 7-17 4l-7-4Z" />
+    </g>
+    <g class="sand-details">
+      <circle cx="116" cy="127" r="3" />
+      <circle cx="161" cy="121" r="2.5" />
+      <circle cx="205" cy="130" r="3" />
+    </g>
+    <path
+      class="static-sparkle"
+      d="M102 31c2 12 7 17 19 19-12 2-17 7-19 19-2-12-7-17-19-19 12-2 17-7 19-19Z"
+    />
+    <path
+      class="static-sparkle static-sparkle--small"
+      d="M184 42c1 8 5 12 13 13-8 1-12 5-13 13-1-8-5-12-13-13 8-1 12-5 13-13Z"
+    />
+  </svg>
+
+  @for (sparkle of sparkles(); track sparkle.id) {
+    <svg
+      class="generated-sparkle"
+      viewBox="0 0 24 24"
+      focusable="false"
+      [style.left.%]="sparkle.x"
+      [style.top.%]="sparkle.y"
+      [style.width.px]="sparkle.size"
+      [style.height.px]="sparkle.size"
+      [style.rotate.deg]="sparkle.rotation"
+    >
+      <path
+        d="M12 1c1 6.7 4.3 10 11 11-6.7 1-10 4.3-11 11-1-6.7-4.3-10-11-11 6.7-1 10-4.3 11-11Z"
+      />
+    </svg>
+  }
+</div>

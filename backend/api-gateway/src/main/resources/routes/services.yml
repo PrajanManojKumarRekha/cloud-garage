@@ -1,0 +1,72 @@
+# One shared route list: Spring configuration imports replace lists rather than merge them.
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: diagnosis-service-health
+              order: -1
+              uri: ${DIAGNOSIS_SERVICE_URI:http://diagnosis-service:8080}
+              predicates:
+                - Path=/api/v1/diagnoses/health
+                - Method=GET
+              filters:
+                - SetPath=/health
+            - id: diagnosis-service-projects
+              uri: ${DIAGNOSIS_SERVICE_URI:http://diagnosis-service:8080}
+              predicates:
+                - Path=/api/v1/projects/*/diagnoses,/api/v1/projects/*/diagnoses/**
+              filters:
+                - ResolveUserIdentity
+            - id: repository-integration-service
+              uri: ${REPOSITORY_INTEGRATION_SERVICE_URI:http://repository-integration-service:8080}
+              predicates:
+                - Path=/api/v1/projects/*/integrations,/api/v1/projects/*/integrations/**
+              filters:
+                - ResolveUserIdentity
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@clientIdentityKeyResolver}"
+                    redis-rate-limiter.replenishRate: ${PROJECT_RATE_LIMIT_REPLENISH_RATE:10}
+                    redis-rate-limiter.burstCapacity: ${PROJECT_RATE_LIMIT_BURST_CAPACITY:20}
+                    redis-rate-limiter.requestedTokens: 1
+                - name: Retry
+                  args:
+                    retries: 2
+                    methods: GET
+                    series: SERVER_ERROR
+                    backoff:
+                      firstBackoff: 50ms
+                      maxBackoff: 500ms
+            - id: project-service
+              uri: ${PROJECT_SERVICE_URI:http://project-service:8080}
+              predicates:
+                - Path=/api/v1/projects/**
+              filters:
+                - ResolveUserIdentity
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@clientIdentityKeyResolver}"
+                    redis-rate-limiter.replenishRate: ${PROJECT_RATE_LIMIT_REPLENISH_RATE:10}
+                    redis-rate-limiter.burstCapacity: ${PROJECT_RATE_LIMIT_BURST_CAPACITY:20}
+                    redis-rate-limiter.requestedTokens: 1
+                - ProjectServiceProxy
+                - name: Retry
+                  args:
+                    retries: 2
+                    methods: GET
+                    series: SERVER_ERROR
+                    backoff:
+                      firstBackoff: 50ms
+                      maxBackoff: 500ms
+            - id: diagnosis-service
+              uri: ${DIAGNOSIS_SERVICE_URI:http://diagnosis-service:8080}
+              predicates:
+                - Path=/api/v1/diagnoses,/api/v1/diagnoses/**
+              filters:
+                - ResolveUserIdentity
+            - id: user-service
+              uri: ${USER_SERVICE_URI:http://user-service:8080}
+              predicates:
+                - Path=/api/v1/users,/api/v1/users/**

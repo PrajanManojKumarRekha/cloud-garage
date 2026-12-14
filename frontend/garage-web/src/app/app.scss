@@ -1,0 +1,90 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+:host:has(app-shell) {
+  height: 100dvh;
+  overflow: hidden;
+}
+main {
+  outline: none;
+}
+:host:has(app-shell) main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  :host:has(app-shell) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  :host:has(app-shell) main {
+    overflow: visible;
+  }
+}
+.skip-link {
+  position: fixed;
+  top: -100px;
+  background: #bd99fa;
+  color: #161119;
+  z-index: 10;
+  padding: 10px;
+}
+.skip-link:focus {
+  top: 5px;
+}
+@media (max-width: 380px) {
+  .header-inner {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 76px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .announcement {
+    font-size: 11px;
+  }
+}
+@media (max-width: 480px) {
+  .header-inner {
+    gap: 18px;
+  }
+  .header-actions {
+    margin-left: auto;
+  }
+  nav a:not([href='/projects']) {
+    display: none;
+  }
+  .dashboard-link {
+    padding: 7px 9px;
+  }
+  .dashboard-link span {
+    display: none;
+  }
+  nav {
+    gap: 0;
+  }
+  .announcement > span {
+    padding: 0 8px;
+  }
+  .announcement-dot {
+    padding: 0 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-mark {
+    width: 96px;
+    height: 58px;
+  }
+  .brand {
+    gap: 5px;
+  }
+}

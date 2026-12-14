@@ -1,0 +1,22 @@
+spring:
+    datasource:
+        url: ${USER_DB_URL}
+        username: ${USER_DB_USERNAME}
+        password: ${USER_DB_PASSWORD}
+        hikari:
+            # Keep the connection pool small for hosted PostgreSQL services with limited connections.
+            maximum-pool-size: 5
+            minimum-idle: 1
+    flyway:
+        default-schema: user_service
+        schemas: user_service
+        create-schemas: true
+    jpa:
+        show-sql: false
+        properties:
+            hibernate:
+                default_schema: user_service
+
+logging:
+    level:
+        com.garage.userservice: INFO

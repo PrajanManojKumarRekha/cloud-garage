@@ -1,0 +1,62 @@
+:root {
+  --color-background: #121213;
+  --color-danger: #ffb4ab;
+  --color-danger-soft: #3a1f24;
+  --color-skeleton: #2e2933;
+  --color-surface: #19181b;
+  --color-text: #eeebf2;
+  --color-text-muted: #a29aa9;
+  --color-border: #353039;
+  --color-primary: #ad85e0;
+  --color-primary-strong: #c5a3f1;
+  --color-primary-soft: #2a2036;
+  --color-success: #a9dfc1;
+  --shadow-card: 0 12px 35px rgb(0 0 0 / 12%);
+
+  --font-family-ui:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.875rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.6;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-full: 9999px;
+
+  --color-focus-ring: var(--color-primary-strong);
+  --color-selection-background: #78519d;
+  --color-selection-text: #ffffff;
+
+  --button-height-sm: 2rem;
+  --button-height-md: 2.25rem;
+  --button-height-lg: 2.75rem;
+  --button-padding-x-sm: 0.625rem;
+  --button-padding-x-md: 0.875rem;
+  --button-padding-x-lg: 1.125rem;
+  --button-font-size-sm: var(--font-size-xs);
+  --button-font-size-md: var(--font-size-sm);
+  --button-font-size-lg: var(--font-size-base);
+  --button-gap: var(--space-2);
+  --button-disabled-opacity: 0.55;
+}

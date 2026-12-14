@@ -1,0 +1,93 @@
+@if (status() === 'success' && project(); as current) {
+  <app-overview-header [name]="current.name" />
+
+  <div class="dashboard-top">
+    <section class="project-info" aria-label="Project information">
+      <div class="project-header">
+        <h1>{{ current.name }}</h1>
+        @if (current.description) {
+          <p class="description">{{ current.description }}</p>
+        }
+      </div>
+      <div class="project-info-grid">
+        <app-info-item label="Repository">
+          <svg infoIcon viewBox="0 0 24 24">
+            <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />
+          </svg>
+        </app-info-item>
+        <app-info-item label="Architecture" [value]="current.architectureType | titlecase">
+          <svg infoIcon viewBox="0 0 24 24">
+            <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" />
+            <path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5" />
+          </svg>
+        </app-info-item>
+      </div>
+    </section>
+
+    <section class="architecture-panel" aria-label="System architecture">
+      <app-architecture-diagram [graph]="architectureGraph()" />
+    </section>
+  </div>
+
+  <div class="dashboard-sections">
+    <app-project-components
+      class="panel"
+      [components]="projectComponents()"
+      [repositories]="projectRepositories()"
+      [saving]="isAddingComponent()"
+      [saveError]="componentAddError()"
+      (componentAdded)="addProjectComponent($event)"
+      [outgoingRelationships]="outgoingRelationships()"
+      [relationshipSaving]="isAddingRelationship()"
+      [relationshipSaveStatus]="relationshipAddStatus()"
+      [relationshipSaveError]="relationshipAddError()"
+      [relationshipDeletingIds]="relationshipDeletingIds()"
+      [relationshipDeleteError]="relationshipDeleteError()"
+      (relationshipAdded)="addComponentRelationship($event)"
+      (relationshipDeleted)="deleteComponentRelationship($event)"
+    />
+
+    <app-database-tables
+      class="panel"
+      [tables]="projectDatabaseTables()"
+      [databaseComponents]="databaseComponents()"
+      [saving]="isAddingDatabaseTable()"
+      [saveError]="databaseTableAddError()"
+      [saveStatus]="databaseTableAddStatus()"
+      (tableAdded)="addDatabaseTable($event)"
+    />
+
+    <app-latest-findings
+      class="panel"
+      [findings]="latestFindings()"
+      [status]="latestFindingsStatus()"
+      [projectId]="projectId()"
+    />
+  </div>
+} @else {
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a routerLink="/projects">Projects</a>
+  </nav>
+  <app-page-header title="Project details" description="Your project overview." />
+
+  <section
+    class="details-card"
+    aria-label="Project overview"
+    [attr.aria-busy]="status() === 'idle' || status() === 'loading'"
+  >
+    @if (status() === 'not-found') {
+      <h2>Project not found</h2>
+      <p>This link may be incorrect, or the project may have been removed.</p>
+      <a class="action" routerLink="/projects">Browse projects</a>
+    } @else if (status() === 'error') {
+      <app-error-panel [message]="error() ?? 'Something went wrong.'" (retried)="retry()" />
+    } @else {
+      <p class="visually-hidden" role="status">Loading project…</p>
+      <div class="loading-grid" aria-hidden="true">
+        <span class="skeleton skeleton-card"></span>
+        <span class="skeleton skeleton-card"></span>
+        <span class="skeleton skeleton-panel"></span>
+      </div>
+    }
+  </section>
+}

@@ -1,0 +1,45 @@
+{
+  "spec": {
+    "schemaVersion": "1.0",
+    "name": "Checkout latency demo",
+    "metrics": [
+      "latencyP95",
+      "throughput",
+      "errorRate"
+    ],
+    "primaryMetric": {
+      "metric": "latencyP95",
+      "direction": "min"
+    },
+    "weights": {
+      "latencyP95": 3,
+      "throughput": 2,
+      "errorRate": 1
+    },
+    "constraints": [
+      {
+        "metric": "errorRate",
+        "operator": "lt",
+        "threshold": 0.01
+      }
+    ],
+    "correctnessGate": [
+      {
+        "type": "testsPass"
+      },
+      {
+        "type": "maxErrorRate",
+        "value": 0.01
+      }
+    ],
+    "workload": {
+      "durationSeconds": 30,
+      "virtualUsers": 50
+    },
+    "runs": 3,
+    "seed": 42,
+    "unscored": []
+  },
+  "specHash": "sha256:6979d4d97411a9d0c63ed82c35b1c80cd5c5d451144e22fdfe868611a3426c1b",
+  "lockedAt": "2026-10-30T15:00:00Z"
+}

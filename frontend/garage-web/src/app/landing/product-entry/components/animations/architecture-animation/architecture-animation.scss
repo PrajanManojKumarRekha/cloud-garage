@@ -1,0 +1,122 @@
+app-architecture-animation {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+app-architecture-animation .entry-architecture {
+  background-color: color-mix(in srgb, var(--color-background) 82%, transparent);
+  background-image: radial-gradient(var(--color-border) 0.8px, transparent 0.8px);
+  background-size: 1rem 1rem;
+  height: 100%;
+  overflow: hidden;
+  width: 100%;
+}
+
+app-architecture-animation .entry-architecture f-flow {
+  display: block;
+  height: 100%;
+}
+
+app-architecture-animation .entry-architecture__node {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 2px solid var(--color-primary);
+  border-radius: 0.5rem;
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  padding: 0.45rem 0.65rem;
+  position: absolute;
+  width: 7.25rem;
+}
+
+app-architecture-animation .entry-architecture__node-name {
+  font-size: 0.72rem;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+app-architecture-animation .entry-architecture__node-type {
+  color: var(--color-primary-strong);
+  font-size: 0.57rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+app-architecture-animation .entry-architecture__connector {
+  height: 0.35rem;
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  width: 0.35rem;
+}
+
+app-architecture-animation .entry-architecture__connector--input {
+  left: -0.2rem;
+}
+
+app-architecture-animation .entry-architecture__connector--output {
+  right: -0.2rem;
+}
+
+app-architecture-animation .entry-architecture__edge .f-connection-path {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-opacity: 0.45;
+  stroke-width: 1.2;
+}
+
+app-architecture-animation .entry-architecture__edge .f-marker {
+  fill: var(--color-text-muted);
+  opacity: 0.55;
+}
+
+app-architecture-animation .entry-architecture__ray-path {
+  animation: entry-architecture-ray 2s linear infinite;
+  animation-play-state: paused;
+  fill: none;
+  filter: drop-shadow(0 0 4px var(--color-primary));
+  opacity: 0;
+  pointer-events: none;
+  stroke: var(--color-primary-strong);
+  stroke-dasharray: 10 110;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+}
+
+app-architecture-animation.rays-active .entry-architecture__ray-path {
+  animation-play-state: running;
+  opacity: 1;
+}
+
+app-architecture-animation .entry-architecture__edge .f-connection-selection {
+  fill: none;
+  stroke: transparent;
+}
+
+app-architecture-animation
+  .entry-architecture__edge
+  :is([f-connection-drag-handle-start], [f-connection-drag-handle-end]) {
+  display: none;
+}
+
+@keyframes entry-architecture-ray {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -120;
+  }
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  app-architecture-animation .entry-architecture__ray-path {
+    animation: none;
+    opacity: 0;
+  }
+}

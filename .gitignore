@@ -13,6 +13,12 @@ dist/
 # Compiled Python bytecode
 *.py[cod]
 
+# Python environments, caches and packaging metadata
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+
 # Log files
 *.log
 
@@ -22,9 +28,34 @@ dist/
 # Maven
 target/
 dist/
+!**/src/main/**/target/
+!**/src/test/**/target/
 
-# JetBrains IDE
+# Backend build artifacts
+backend/**/build/
+backend/**/HELP.md
+!backend/**/src/main/**/build/
+!backend/**/src/test/**/build/
+
+# IDE metadata
 .idea/
+backend/**/.apt_generated/
+backend/**/.classpath
+backend/**/.factorypath
+backend/**/.project
+backend/**/.settings/
+backend/**/.springBeans
+backend/**/.sts4-cache/
+backend/**/*.iws
+backend/**/*.iml
+backend/**/*.ipr
+backend/**/.vscode/
+
+# NetBeans
+backend/**/nbproject/private/
+backend/**/nbbuild/
+backend/**/nbdist/
+backend/**/.nb-gradle/
 
 # Unit test reports
 TEST*.xml
@@ -48,3 +79,21 @@ Thumbs.db
 *.mov
 *.wmv
 
+issues/
+.env
+
+# Terraform
+.terraform/
+.terraform.tfstate.lock.info
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+infrastructure/terraform-cloud-dev/tfplan

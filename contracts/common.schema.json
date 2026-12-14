@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/common.schema.json",
+  "title": "Common",
+  "description": "Definitions shared by more than one contract. Reference them with a relative $ref, e.g. common.schema.json#/$defs/metric.",
+  "$defs": {
+    "metric": {
+      "description": "The one shared metric list. Everything that names a metric references this.",
+      "enum": ["latencyP50", "latencyP95", "latencyP99", "throughput", "errorRate"]
+    },
+    "utcTimestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+      "description": "RFC 3339 timestamp, always UTC (trailing Z), so one moment has one spelling."
+    },
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._@+/-]+$",
+      "description": "A path inside the user's repository, with forward slashes: never absolute and never through '..', so it cannot point outside the repository."
+    }
+  }
+}

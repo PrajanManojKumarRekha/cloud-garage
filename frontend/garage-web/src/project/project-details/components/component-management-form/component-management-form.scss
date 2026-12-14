@@ -1,0 +1,237 @@
+:host {
+  display: block;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--form-border);
+}
+
+.form-row:first-child {
+  border-top: 0;
+}
+
+.form-row label,
+.form-row dt {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.component-summary {
+  margin: 0;
+}
+
+.component-summary dd {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.3rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.relationships {
+  border-top: 1px solid var(--form-border);
+  padding-top: 0.65rem;
+}
+
+.section-header {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+}
+
+h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  margin: 0;
+}
+
+.add-button,
+.delete-button {
+  border: 1px solid var(--color-border);
+  border-radius: 0.45rem;
+  font-size: 0.825rem;
+  line-height: 1rem;
+  padding: 0.35rem 0.55rem;
+  white-space: nowrap;
+}
+
+.add-button {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+.add-button:hover,
+.add-button:focus-visible {
+  background: var(--color-primary);
+  color: var(--color-background);
+}
+
+.delete-button {
+  background: var(--color-surface);
+  color: var(--color-text);
+  flex: none;
+}
+
+.delete-button:hover:not(:disabled),
+.delete-button:focus-visible {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.delete-button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.empty-state {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.relationship-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.relationship-row {
+  align-items: center;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 0.6rem;
+  display: flex;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+}
+
+.relationship-type {
+  background: var(--color-primary-soft);
+  border-radius: 999px;
+  color: var(--color-primary-strong);
+  flex: none;
+  font-size: 0.68rem;
+  padding: 0.2rem 0.4rem;
+}
+
+.relationship-target {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.relationship-target strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.relationship-target span {
+  color: var(--color-text-muted);
+  font-size: 0.7rem;
+}
+
+.relationship-form {
+  margin-top: 0.65rem;
+}
+
+.field {
+  min-width: 0;
+  width: 100%;
+}
+
+.field select {
+  appearance: none;
+  background: var(--color-background);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
+    linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 0.9rem) 50%,
+    calc(100% - 0.65rem) 50%;
+  background-repeat: no-repeat;
+  background-size:
+    0.3rem 0.3rem,
+    0.3rem 0.3rem;
+  border: 1px solid var(--form-border);
+  border-radius: 0.5rem;
+  box-sizing: border-box;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.3rem;
+  min-width: 0;
+  padding: 0.45rem 2rem 0.45rem 0.65rem;
+  width: 100%;
+}
+
+select:focus {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary-soft);
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  margin: 0.5rem 0 0;
+}
+
+[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.form-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+  justify-content: space-between;
+  padding-top: 0.65rem;
+}
+
+.form-actions button {
+  background: #725393;
+  border: 1px solid #8b6bac;
+  border-radius: 0.5rem;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2rem;
+  padding: 0.45rem 0.75rem;
+}
+
+.form-actions button:hover {
+  background: #8060a0;
+}
+
+.form-actions .cancel-button {
+  background: var(--color-surface);
+  border-color: var(--form-border);
+  color: var(--color-text);
+}
+
+.form-actions .cancel-button:hover {
+  background: var(--color-background);
+}
+
+@media (max-width: 640px) {
+  .form-actions {
+    flex-wrap: wrap;
+  }
+}

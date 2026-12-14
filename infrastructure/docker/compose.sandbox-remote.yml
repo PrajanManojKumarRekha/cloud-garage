@@ -1,0 +1,59 @@
+# Opt-in remote sandboxes (SCRUM-146), for a development machine only: the diagnosis service sends every sandbox
+# command through a queue and a separate worker container runs them, the way production does on its sandbox VM.
+# Azurite stands in for Azure Storage.
+#
+#   docker build -f harness/Dockerfile -t garage/sandbox-harness:dev ../../backend/diagnosis-service
+#   docker compose -f compose.yml -f compose.sandbox-remote.yml up --build
+#
+# (compose.sandbox.yml is the other way: the diagnosis service runs the sandboxes itself. Use one of the two.)
+#
+# The worker is given this machine's Docker socket so it can build and run each variant, and runs as root because
+# of it. Docker access is root-equivalent on the host: never use this file on a shared or deployed machine.
+#
+# The storage key below is Azurite's published development key, the same for everyone. It opens nothing but the
+# emulator in this file.
+x-azurite-connection: &azurite-connection >-
+  DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;
+
+services:
+  diagnosis-service:
+    environment:
+      DIAGNOSIS_SANDBOX_BACKEND: remote
+      DIAGNOSIS_SANDBOX_STORAGE_CONNECTION_STRING: *azurite-connection
+      DIAGNOSIS_SANDBOX_RESULTS_URL: http://diagnosis-service:8080
+    depends_on:
+      azurite:
+        condition: service_started
+      sandbox-worker:
+        condition: service_healthy
+
+  sandbox-worker:
+    build:
+      context: ../../backend/diagnosis-service
+      dockerfile: worker.Dockerfile
+    image: garage/sandbox-worker:dev
+    # The socket is root-owned inside Docker Desktop's VM; the image runs as root (see worker.Dockerfile).
+    user: "0:0"
+    environment:
+      SANDBOX_STORAGE_CONNECTION_STRING: *azurite-connection
+      SANDBOX_HARNESS_IMAGE: garage/sandbox-harness:dev
+      SANDBOX_RESULTS_NETWORK: garage-sandbox-results
+      # The harnesses reach the receiver by this service's name on garage-sandbox-results.
+      SANDBOX_RECEIVER_URL: http://sandbox-worker:8090
+    networks: [default, results]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      azurite:
+        condition: service_started
+    restart: unless-stopped
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.37.0
+    command: ["azurite", "--blobHost", "0.0.0.0", "--queueHost", "0.0.0.0", "--skipApiVersionCheck"]
+    restart: unless-stopped
+
+networks:
+  # The worker creates this name when it is missing; naming it here lets Compose own it and puts the worker on it.
+  results:
+    name: garage-sandbox-results

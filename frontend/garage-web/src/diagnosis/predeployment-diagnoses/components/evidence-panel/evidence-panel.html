@@ -1,0 +1,118 @@
+@switch (state()) {
+  @case ('loading') {
+    <p class="panel-muted" aria-live="polite">Loading evidence…</p>
+  }
+  @case ('error') {
+    <p class="panel-muted" role="status">
+      Evidence unavailable. The results above are still complete.
+    </p>
+  }
+  @case ('ready') {
+    @if (view(); as view) {
+      <p class="measured-with">{{ view.measuredWith }}</p>
+      @if (view.noRuns) {
+        <p class="panel-note">
+          No runs were recorded for this diagnosis, so there are no measurements to show.
+        </p>
+      }
+      <div class="variant-blocks">
+        @for (variant of view.variants; track variant.id) {
+          <details class="variant-evidence">
+            <summary>
+              <span class="variant-name">{{ variant.label }}</span>
+              <span class="variant-disposition">{{ variant.disposition }}</span>
+              <span class="variant-runs">{{ variant.runsSummary }}</span>
+              @if (variant.ranks) {
+                <span class="variant-ranks">{{ variant.ranks }}</span>
+              }
+            </summary>
+            <div class="variant-body">
+              @if (variant.reason) {
+                <p class="not-benchmarked">{{ variant.reason }}</p>
+              }
+              @if (variant.rows.length) {
+                <div
+                  class="table-scroll"
+                  role="region"
+                  tabindex="0"
+                  [attr.aria-label]="variant.label + ' runs'"
+                >
+                  <table>
+                    <caption class="visually-hidden">
+                      Runs of
+                      {{
+                        variant.label
+                      }}
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Run</th>
+                        <th scope="col">Seed</th>
+                        <th scope="col">Outcome</th>
+                        @for (column of variant.columns; track column.key) {
+                          <th scope="col">{{ column.label }}</th>
+                        }
+                        <th scope="col">Checks</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of variant.rows; track row.number) {
+                        <tr>
+                          <th scope="row">{{ row.number }}</th>
+                          <td>{{ row.seed }}</td>
+                          <td>{{ row.outcome }}</td>
+                          @for (column of variant.columns; track column.key) {
+                            <td>{{ row.values[column.key] ?? '—' }}</td>
+                          }
+                          <td>{{ row.checks }}</td>
+                        </tr>
+                        @if (row.errorMessage) {
+                          <tr class="error-row">
+                            <td [attr.colspan]="variant.columns.length + 4">
+                              <details>
+                                <summary>
+                                  Show details<span class="visually-hidden">
+                                    of run {{ row.number }}</span
+                                  >
+                                </summary>
+                                <pre class="error-text">{{ row.errorMessage }}</pre>
+                              </details>
+                            </td>
+                          </tr>
+                        }
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              <div class="code-changes">
+                <h4>Code changes</h4>
+                @for (change of variant.changes; track change.rank) {
+                  <p class="change-heading">
+                    Recommendation #{{ change.rank }}
+                    @if (change.rebased) {
+                      <span class="rebased-note">
+                        — adjusted to follow earlier changes in this variant</span
+                      >
+                    }
+                  </p>
+                  <ul>
+                    @for (file of change.files; track file.path) {
+                      <li>
+                        <code>{{ file.path }}</code
+                        >: {{ file.text }}
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (variant.changesNote) {
+                  <p class="panel-muted">{{ variant.changesNote }}</p>
+                }
+              </div>
+            </div>
+          </details>
+        }
+      </div>
+    }
+  }
+}

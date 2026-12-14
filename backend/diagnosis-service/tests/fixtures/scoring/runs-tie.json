@@ -1,0 +1,302 @@
+[
+  {
+    "variantId": "baseline",
+    "runNumber": 1,
+    "seed": 42,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 482,
+      "throughput": 92,
+      "errorRate": 0.004
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.004
+      }
+    ]
+  },
+  {
+    "variantId": "baseline",
+    "runNumber": 2,
+    "seed": 43,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 470,
+      "throughput": 95,
+      "errorRate": 0.003
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.003
+      }
+    ]
+  },
+  {
+    "variantId": "baseline",
+    "runNumber": 3,
+    "seed": 44,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 495,
+      "throughput": 90,
+      "errorRate": 0.005
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.005
+      }
+    ]
+  },
+  {
+    "variantId": "sandboxA",
+    "runNumber": 1,
+    "seed": 42,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 212,
+      "throughput": 208,
+      "errorRate": 0.002
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.002
+      }
+    ]
+  },
+  {
+    "variantId": "sandboxA",
+    "runNumber": 2,
+    "seed": 43,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 205,
+      "throughput": 214,
+      "errorRate": 0.002
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.002
+      }
+    ]
+  },
+  {
+    "variantId": "sandboxA",
+    "runNumber": 3,
+    "seed": 44,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 220,
+      "throughput": 203,
+      "errorRate": 0.003
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.003
+      }
+    ]
+  },
+  {
+    "variantId": "sandboxB",
+    "runNumber": 1,
+    "seed": 42,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 265,
+      "throughput": 184,
+      "errorRate": 0.003
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.003
+      }
+    ]
+  },
+  {
+    "variantId": "sandboxB",
+    "runNumber": 2,
+    "seed": 43,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 258,
+      "throughput": 190,
+      "errorRate": 0.002
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.002
+      }
+    ]
+  },
+  {
+    "variantId": "sandboxB",
+    "runNumber": 3,
+    "seed": 44,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 272,
+      "throughput": 181,
+      "errorRate": 0.003
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.003
+      }
+    ]
+  },
+  {
+    "variantId": "solo",
+    "runNumber": 1,
+    "seed": 42,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 214,
+      "throughput": 148,
+      "errorRate": 0.004
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.004
+      }
+    ]
+  },
+  {
+    "variantId": "solo",
+    "runNumber": 2,
+    "seed": 43,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 209,
+      "throughput": 152,
+      "errorRate": 0.004
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.004
+      }
+    ]
+  },
+  {
+    "variantId": "solo",
+    "runNumber": 3,
+    "seed": 44,
+    "source": "simulated",
+    "outcome": "ok",
+    "startedAt": "2026-10-30T15:00:00Z",
+    "finishedAt": "2026-10-30T15:00:30Z",
+    "metrics": {
+      "latencyP95": 218,
+      "throughput": 145,
+      "errorRate": 0.003
+    },
+    "correctness": [
+      {
+        "type": "testsPass",
+        "passed": true
+      },
+      {
+        "type": "maxErrorRate",
+        "passed": true,
+        "observed": 0.003
+      }
+    ]
+  }
+]

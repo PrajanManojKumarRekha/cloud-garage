@@ -1,0 +1,310 @@
+:host {
+  display: block;
+}
+
+.announcement {
+  height: 45px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-bottom: 1px solid #302738;
+  background: #100f12;
+  font-size: 14px;
+  color: #b5acbf;
+}
+
+.announcement > span {
+  position: relative;
+  z-index: 1;
+  background: #100f12;
+  padding: 0 20px;
+}
+
+.announcement a {
+  color: #c29ded;
+  text-decoration: none;
+}
+
+.announcement-dot {
+  padding: 0 12px;
+  color: #61516f;
+}
+
+.announcement-stars {
+  position: absolute;
+  top: 0;
+  width: min(30vw, 320px);
+  height: 45px;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 75%, transparent);
+}
+
+.announcement-stars-left {
+  left: 0;
+}
+
+.announcement-stars-right {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.announcement-star-track {
+  display: flex;
+  width: 200%;
+  height: 100%;
+  animation: star-scroll 28s linear infinite;
+}
+
+.announcement-star-group {
+  position: relative;
+  flex: 0 0 50%;
+  height: 100%;
+}
+
+.announcement-star {
+  position: absolute;
+  width: var(--star-size);
+  height: var(--star-size);
+  border-radius: 50%;
+  background: var(--star-color);
+  opacity: var(--star-opacity);
+}
+
+/* Same four-point sparkle language as the landing page star field. */
+.announcement-star.sparkle {
+  width: calc(var(--star-size) * 0.75);
+  height: calc(var(--star-size) * 1.6);
+  border-radius: 0;
+  clip-path: polygon(50% 0, 60% 42%, 100% 50%, 60% 58%, 50% 100%, 40% 58%, 0 50%, 40% 42%);
+}
+
+@keyframes star-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.app-header {
+  border-bottom: 1px solid #29262d;
+  background: #121213;
+}
+
+.header-inner {
+  position: relative;
+  max-width: 1200px;
+  margin: auto;
+  padding: 0 30px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 48px;
+}
+
+.brand {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: center;
+  color: #efecf3;
+  text-decoration: none;
+  font-size: 27px;
+  font-weight: 650;
+  letter-spacing: -0.8px;
+}
+
+.brand-mark {
+  width: 76px;
+  height: 50px;
+  flex-shrink: 0;
+  display: block;
+  overflow: hidden;
+}
+
+nav {
+  display: flex;
+  gap: 29px;
+  align-items: center;
+}
+
+nav a,
+.profile-link {
+  font-size: 15px;
+  text-decoration: none;
+  color: #bbb5c2;
+}
+
+nav a:hover,
+nav a.active {
+  color: #cfadf8;
+}
+
+nav span {
+  margin-left: 6px;
+  color: #6c6574;
+}
+
+.header-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 23px;
+  align-items: center;
+}
+
+.profile-link.active {
+  color: #cfadf8;
+}
+
+.dashboard-link {
+  border: 1px solid #44394f;
+  background: #25202c;
+  border-radius: 5px;
+  padding: 7px 13px;
+  font-size: 14px;
+  color: #dcd3e7;
+  text-decoration: none;
+}
+
+.dashboard-link span {
+  margin-left: 12px;
+}
+
+.dashboard-link.active {
+  border-color: #80659a;
+  color: #cfadf8;
+}
+
+/* Matches .profile-link, but as a button because signing out is an action, not navigation. */
+.sign-out {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: #bbb5c2;
+  cursor: pointer;
+}
+
+.sign-out:hover {
+  color: #cfadf8;
+}
+
+.menu-toggle,
+.mobile-profile-link {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .announcement-star-track {
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .header-inner {
+    padding: 0 20px;
+    gap: 25px;
+    height: 64px;
+  }
+  .brand {
+    font-size: 24px;
+  }
+  nav {
+    position: absolute;
+    z-index: 5;
+    top: 100%;
+    right: 20px;
+    left: 20px;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 8px;
+    border: 1px solid #44394f;
+    border-radius: 6px;
+    background: #18161b;
+    box-shadow: 0 18px 40px #0009;
+  }
+  nav.open {
+    display: flex;
+  }
+  nav a,
+  .mobile-profile-link {
+    display: block;
+    padding: 12px 14px;
+    border-radius: 4px;
+  }
+  nav a:hover,
+  nav a.active {
+    background: #25202c;
+  }
+  .menu-toggle {
+    order: 3;
+    display: grid;
+    width: 40px;
+    height: 40px;
+    padding: 10px;
+    border: 1px solid #44394f;
+    border-radius: 5px;
+    background: #25202c;
+  }
+  .menu-toggle span {
+    display: block;
+    width: 18px;
+    height: 1px;
+    align-self: center;
+    background: #dcd3e7;
+  }
+  .header-actions {
+    order: 2;
+  }
+  .profile-link {
+    display: none;
+  }
+  .announcement {
+    font-size: 12px;
+  }
+  .announcement-stars {
+    opacity: 0.25;
+  }
+}
+
+@media (max-width: 480px) {
+  .header-inner {
+    gap: 12px;
+  }
+  .dashboard-link {
+    padding: 7px 9px;
+  }
+  .dashboard-link span {
+    display: none;
+  }
+  .announcement > span {
+    padding: 0 8px;
+  }
+  .announcement-dot {
+    padding: 0 6px;
+  }
+  .brand-mark {
+    width: 60px;
+    height: 40px;
+  }
+  .brand {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .header-inner {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 76px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .announcement {
+    font-size: 11px;
+  }
+}

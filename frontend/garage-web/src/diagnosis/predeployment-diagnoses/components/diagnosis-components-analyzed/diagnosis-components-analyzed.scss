@@ -1,0 +1,69 @@
+:host {
+  display: block;
+}
+
+.side-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.55rem;
+  padding: 0.9rem;
+}
+
+.card-heading {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.7rem;
+}
+
+.eyebrow {
+  color: var(--color-primary-strong);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 0 0 0.2rem;
+  text-transform: uppercase;
+}
+
+h2 {
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.component-total {
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+}
+
+.components {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.component-row {
+  align-items: center;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  font-size: 0.76rem;
+  justify-content: space-between;
+  padding-top: 0.45rem;
+}
+
+.complete {
+  align-items: center;
+  color: var(--color-success);
+  display: inline-flex;
+  font-size: 0.68rem;
+  gap: 0.25rem;
+}
+
+.flagged {
+  color: var(--color-primary-strong);
+  font-size: 0.68rem;
+}
+
+.empty-note {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  margin: 0;
+}

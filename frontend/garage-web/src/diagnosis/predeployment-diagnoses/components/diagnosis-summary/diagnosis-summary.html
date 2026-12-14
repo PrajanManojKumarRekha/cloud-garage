@@ -1,0 +1,25 @@
+<article class="summary-card">
+  <div class="card-heading">
+    <div>
+      <p class="eyebrow">Diagnosis summary</p>
+      <h2>Project health snapshot</h2>
+    </div>
+    <span class="component-count">
+      {{ summary().componentCount }}
+      {{ summary().componentCount === 1 ? 'component' : 'components' }}
+    </span>
+  </div>
+  <div class="summary-total">
+    <strong>{{ summary().totalRecommendations }}</strong>
+    <span>recommendations</span>
+  </div>
+  @if (summary().bottlenecks.length) {
+    <div class="bottleneck-grid">
+      @for (bottleneck of summary().bottlenecks; track bottleneck.type) {
+        <span
+          ><b>{{ bottleneck.count }}</b> {{ bottleneck.label }}</span
+        >
+      }
+    </div>
+  }
+</article>

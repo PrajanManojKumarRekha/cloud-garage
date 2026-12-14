@@ -1,0 +1,113 @@
+:host {
+  display: block;
+}
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  border-top: 1px solid var(--form-border);
+}
+label {
+  font-weight: 400;
+  padding-top: 0.6rem;
+}
+.field {
+  min-width: 0;
+}
+input,
+textarea,
+select {
+  width: 100%;
+  background: var(--color-background);
+  border: 1px solid var(--form-border);
+  border-radius: 0.5rem;
+  color: var(--color-text);
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+}
+textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary-soft);
+}
+.hint {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  margin: 0.6rem 0 0;
+}
+.error {
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  margin: 0.5rem 0 0;
+}
+[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--form-border);
+}
+.form-actions .btn:disabled {
+  cursor: wait;
+}
+@media (max-width: 640px) {
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  label {
+    padding-top: 0;
+  }
+}
+.help {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  margin: 0.3rem 0 0;
+}
+:host(.settings) {
+  .form-row {
+    grid-template-columns: minmax(10rem, 1fr) minmax(0, 1.6fr);
+    gap: 2rem;
+    padding: 1.25rem 1.5rem;
+    border-top-color: var(--form-border);
+  }
+  label {
+    padding-top: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .form-actions {
+    padding: 0.875rem 1.5rem;
+    background: rgba(255, 255, 255, 0.02);
+    border-radius: 0 0 0.5rem 0.5rem;
+  }
+}
+@media (max-width: 640px) {
+  :host(.settings) .form-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+fieldset:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}

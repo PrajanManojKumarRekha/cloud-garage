@@ -1,0 +1,3 @@
+ALTER TABLE users
+    ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    ADD CONSTRAINT chk_users_status CHECK (status IN ('ACTIVE', 'DELETING'));

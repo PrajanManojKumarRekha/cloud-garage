@@ -1,0 +1,47 @@
+<article class="finding-card" [class.expanded]="expanded()">
+  <button class="finding-toggle" type="button" [attr.aria-expanded]="expanded()" (click)="toggle()">
+    <span class="finding-icon" aria-hidden="true">{{ finding().rank }}</span>
+    <span class="finding-main">
+      <span class="finding-title">{{ finding().title }}</span>
+      <span class="finding-meta">
+        <span class="badge">{{ finding().bottleneckLabel }}</span>
+        <span>{{ finding().strategy }}</span>
+        <span>{{ finding().component }}</span>
+        <span>Est. {{ finding().estimatedGain }}</span>
+        <span>{{ finding().createdAt | date: 'MMM d, h:mm a' }}</span>
+      </span>
+    </span>
+    <span class="chevron" aria-hidden="true">{{ expanded() ? '−' : '+' }}</span>
+  </button>
+
+  @if (expanded()) {
+    <div class="finding-details">
+      <div>
+        <h3>Rationale</h3>
+        <p>{{ finding().rationale }}</p>
+      </div>
+      <div>
+        <h3>Proposed change</h3>
+        <p>{{ finding().proposedChange }}</p>
+      </div>
+      <div class="finding-evidence">
+        <h3>Evidence</h3>
+        @if (finding().evidence.length) {
+          <ul>
+            @for (item of finding().evidence; track $index) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        } @else {
+          <p>Model judgment — no supporting finding</p>
+        }
+      </div>
+      <div>
+        <h3>Component ID</h3>
+        <p>
+          <code>{{ finding().componentId }}</code>
+        </p>
+      </div>
+    </div>
+  }
+</article>

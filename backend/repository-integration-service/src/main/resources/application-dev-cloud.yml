@@ -1,0 +1,38 @@
+spring:
+  datasource:
+    url: ${PROJECT_DB_URL}
+    username: ${PROJECT_DB_USERNAME}
+    password: ${PROJECT_DB_PASSWORD}
+    hikari:
+      # Supabase's session pooler allows only a small number of client connections per project.
+      maximum-pool-size: 5
+      minimum-idle: 1
+  flyway:
+    default-schema: repository_integration
+    schemas: repository_integration
+    create-schemas: true
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        default_schema: repository_integration
+
+logging:
+  level:
+    # dev-cloud is the production environment for now, so keep DEBUG logs for troubleshooting.
+    com.garage.repositoryintegrationservice: DEBUG
+
+garage:
+  credentials:
+    store: key-vault
+    key-vault:
+      uri: ${REPO_CREDENTIALS_VAULT_URI}
+  # No defaults here, so the service refuses to start if any OAuth setting is missing.
+  integrations:
+    github:
+      client-id: ${GITHUB_OAUTH_CLIENT_ID}
+      client-secret: ${GITHUB_OAUTH_CLIENT_SECRET}
+      redirect-uri: ${GITHUB_OAUTH_REDIRECT_URI}
+    bitbucket:
+      client-id: ${BITBUCKET_OAUTH_CLIENT_ID}
+      client-secret: ${BITBUCKET_OAUTH_CLIENT_SECRET}

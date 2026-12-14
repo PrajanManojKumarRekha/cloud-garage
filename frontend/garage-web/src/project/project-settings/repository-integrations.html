@@ -1,0 +1,163 @@
+<header class="settings-header">
+  <h1>Integrations</h1>
+  <p>Connect external services to this project.</p>
+</header>
+
+@switch (loadStatus()) {
+  @case ('loading') {
+    <p class="status-note" role="status">Loading integrations…</p>
+  }
+  @case ('error') {
+    <app-error-panel [message]="loadError()" (retried)="load()" />
+  }
+  @default {
+    @if (notice(); as message) {
+      <p class="action-notice" role="status">{{ message }}</p>
+    }
+    @if (actionError(); as message) {
+      <p class="action-error" role="alert">{{ message }}</p>
+    }
+
+    <ul class="provider-list" aria-label="Repository integrations">
+      @for (row of rows(); track row.id) {
+        <li class="provider-row">
+          <span class="provider-icon" aria-hidden="true">
+            @switch (row.id) {
+              @case ('github') {
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path
+                    d="M12 .7A11.5 11.5 0 0 0 8.4 23c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.4-4.1-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.6.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 4.7 18 5 18 5c.6 1.5.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.8 5.4-5.5 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .7Z"
+                  />
+                </svg>
+              }
+              @case ('bitbucket') {
+                <svg viewBox="0 0 32 32" focusable="false">
+                  <path
+                    d="M5.1 6.2a1.2 1.2 0 0 0-1.2 1.4l3.4 20.1a1.6 1.6 0 0 0 1.6 1.3h15.9a1.2 1.2 0 0 0 1.2-1l3.4-20.4a1.2 1.2 0 0 0-1.2-1.4H5.1Zm14.1 14.5h-6.3l-1.1-5.6h8.4l-1 5.6Z"
+                  />
+                </svg>
+              }
+            }
+          </span>
+
+          <div class="provider-details">
+            <h2>{{ row.name }}</h2>
+            <p>{{ row.description }}</p>
+            <p class="provider-status" [attr.data-status]="row.integration?.status ?? 'none'">
+              {{ row.statusLabel }}
+            </p>
+
+            @if (row.repository; as repository) {
+              <p class="linked-repository">
+                Linked repository:
+                <a [href]="repository.repositoryUrl" target="_blank" rel="noopener">{{
+                  row.repositoryFullName
+                }}</a>
+                ({{ repository.defaultBranch }})
+              </p>
+            }
+
+            @if (row.connected) {
+              <form class="link-form" (submit)="$event.preventDefault(); link(row)">
+                <label [for]="'repository-' + row.id">Repository</label>
+                <div class="link-field">
+                  <input
+                    [id]="'repository-' + row.id"
+                    type="text"
+                    placeholder="owner/repository"
+                    autocomplete="off"
+                    [formControl]="repositoryInputs[row.id]"
+                  />
+                  <button type="submit" class="secondary-button" [disabled]="busy() !== null">
+                    @if (isBusy(row.id, 'link')) {
+                      Linking…
+                    } @else {
+                      {{ row.repository ? 'Change repository' : 'Link repository' }}
+                    }
+                  </button>
+                </div>
+                @if (repositoryInputs[row.id].touched && repositoryInputs[row.id].invalid) {
+                  <p class="field-error">
+                    Enter the repository as owner/name, for example octo/app.
+                  </p>
+                }
+                <label class="branch-label" [for]="'branch-' + row.id">Branch</label>
+                <div class="link-field">
+                  <input
+                    [id]="'branch-' + row.id"
+                    type="text"
+                    placeholder="Repository default (e.g. main)"
+                    autocomplete="off"
+                    [formControl]="branchInputs[row.id]"
+                  />
+                </div>
+                <p class="field-hint">
+                  Diagnoses read this branch's code. Leave it empty for the default.
+                </p>
+                @if (branchInputs[row.id].touched && branchInputs[row.id].invalid) {
+                  <p class="field-error">
+                    Enter a branch name without spaces or .., for example develop.
+                  </p>
+                }
+              </form>
+            }
+
+            @if (confirmingDisconnect() === row.id) {
+              <div class="disconnect-confirm">
+                <p>
+                  Disconnect {{ row.name }}? Garage forgets the access token. The linked repository
+                  stays listed, but diagnoses can’t read its code until you connect again.
+                </p>
+                <button
+                  type="button"
+                  class="danger-button"
+                  [disabled]="busy() !== null"
+                  (click)="disconnect(row)"
+                >
+                  @if (isBusy(row.id, 'disconnect')) {
+                    Disconnecting…
+                  } @else {
+                    Disconnect
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="secondary-button"
+                  [disabled]="busy() !== null"
+                  (click)="cancelDisconnect()"
+                >
+                  Cancel
+                </button>
+              </div>
+            }
+          </div>
+
+          <div class="provider-actions">
+            <button
+              type="button"
+              class="connect-button"
+              [disabled]="busy() !== null"
+              (click)="connect(row)"
+            >
+              @if (isBusy(row.id, 'connect')) {
+                Redirecting to {{ row.name }}…
+              } @else {
+                {{ row.connected ? 'Reconnect' : 'Connect' }} {{ row.name }}
+              }
+            </button>
+            @if (row.connected && confirmingDisconnect() !== row.id) {
+              <button
+                type="button"
+                class="secondary-button"
+                [disabled]="busy() !== null"
+                (click)="askToDisconnect(row.id)"
+              >
+                Disconnect
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+}

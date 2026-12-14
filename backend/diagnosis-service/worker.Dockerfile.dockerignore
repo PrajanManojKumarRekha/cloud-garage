@@ -1,0 +1,8 @@
+# The build context is backend/diagnosis-service (see worker.Dockerfile). Allow only what the image needs.
+**
+!pyproject.toml
+!README.md
+!app/
+!app/**
+**/__pycache__/
+**/*.pyc

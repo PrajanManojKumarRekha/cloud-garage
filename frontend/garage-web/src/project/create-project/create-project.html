@@ -1,0 +1,19 @@
+<section class="creation-panel" aria-label="Create a project">
+  <header class="panel-header">
+    <h1>Create a project</h1>
+    <p>Start with your project’s basic information. All fields are required.</p>
+  </header>
+
+  @if (createdProject(); as project) {
+    <p class="success" role="status">
+      “{{ project.name }}” was created successfully.
+      <a [routerLink]="['/projects', project.id]">View project</a>
+    </p>
+  }
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <app-project-form [submitting]="isCreating()" (projectSubmitted)="createProject($event)" />
+</section>

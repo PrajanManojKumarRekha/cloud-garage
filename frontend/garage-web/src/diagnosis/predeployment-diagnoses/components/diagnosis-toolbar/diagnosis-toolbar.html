@@ -1,0 +1,26 @@
+<div class="toolbar" role="search" aria-label="Filter recommendations">
+  <label class="search-field">
+    <span class="sr-only">Search recommendations</span>
+    <input
+      type="search"
+      placeholder="Search recommendations"
+      (input)="emitChange($event, 'search')"
+    />
+  </label>
+  <label>
+    <span class="sr-only">Component</span>
+    <select (change)="emitChange($event, 'component')">
+      <option value="">All components</option>
+      @for (component of components(); track component.id) {
+        <option [value]="component.id">{{ component.name }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    <span class="sr-only">Sort recommendations</span>
+    <select (change)="emitChange($event, 'sort')">
+      <option value="rank">Rank</option>
+      <option value="gain">Largest estimated gain</option>
+    </select>
+  </label>
+</div>

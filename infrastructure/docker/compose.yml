@@ -1,0 +1,299 @@
+name: garage
+
+services:
+  api-gateway:
+    build:
+      context: ../../backend/api-gateway
+      dockerfile: Dockerfile
+    image: garage/api-gateway:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev-local
+      PROJECT_SERVICE_URI: http://project-service:8080
+      REPOSITORY_INTEGRATION_SERVICE_URI: http://repository-integration-service:8080
+      DIAGNOSIS_SERVICE_URI: ${DIAGNOSIS_SERVICE_URI:-http://diagnosis-service:8080}
+      USER_SERVICE_URI: http://user-service:8080
+      SPRING_DATA_REDIS_HOST: gateway-redis
+      SPRING_DATA_REDIS_PORT: 6379
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+    ports:
+      - "8080:8080"
+    depends_on:
+      diagnosis-service:
+        condition: service_healthy
+      project-service:
+        condition: service_healthy
+      repository-integration-service:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      gateway-redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - http://localhost:8080/actuator/health/readiness
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  # The build context is the repository root so the image can include the shared contracts/ folder.
+  diagnosis-service:
+    build: &diagnosis-build
+      context: ../..
+      dockerfile: backend/diagnosis-service/Dockerfile
+    image: garage/diagnosis-service:dev
+    environment:
+      DIAGNOSIS_ENVIRONMENT: dev-local
+      DIAGNOSIS_GEMINI_API_KEY: ${DIAGNOSIS_GEMINI_API_KEY}
+      DIAGNOSIS_OPENAI_API_KEY: ${DIAGNOSIS_OPENAI_API_KEY}
+      DIAGNOSIS_GEMINI_MODEL: ${DIAGNOSIS_GEMINI_MODEL:-gemini-3.8-flash}
+      DIAGNOSIS_OPENAI_MODEL: ${DIAGNOSIS_OPENAI_MODEL:-gpt-6.1-sol}
+      DIAGNOSIS_DATABASE_URL: postgresql+psycopg://garage:garage@diagnosis-postgres:5432/garage_diagnosis
+      PROJECT_SERVICE_URI: http://project-service:8080
+      # Linked repositories, their files and archives (SCRUM-140); same INTERNAL_API_SECRET as below.
+      REPOSITORY_SERVICE_URI: http://repository-integration-service:8080
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
+    depends_on:
+      diagnosis-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Runs once and exits: brings the diagnosis database up to the latest migration.
+  diagnosis-migrate:
+    build: *diagnosis-build
+    image: garage/diagnosis-service:dev
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    environment:
+      DIAGNOSIS_DATABASE_URL: postgresql+psycopg://garage:garage@diagnosis-postgres:5432/garage_diagnosis
+    depends_on:
+      diagnosis-postgres:
+        condition: service_healthy
+    restart: "no"
+
+  diagnosis-postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: garage_diagnosis
+      POSTGRES_USER: garage
+      POSTGRES_PASSWORD: garage
+    volumes:
+      - diagnosis-postgres-data:/var/lib/postgresql/data
+      - ./postgres/init/02-create-diagnosis-schema.sql:/docker-entrypoint-initdb.d/02-create-diagnosis-schema.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U garage -d garage_diagnosis
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  project-service:
+    build:
+      context: ../../backend/project-service
+      dockerfile: Dockerfile
+    image: garage/project-service:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev-local
+      PROJECT_DB_URL: jdbc:postgresql://project-postgres:5432/garage_project
+      PROJECT_DB_USERNAME: garage
+      PROJECT_DB_PASSWORD: garage
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
+      SPRING_DATA_REDIS_HOST: project-redis
+      SPRING_DATA_REDIS_PORT: 6379
+
+    ports:
+      - "8081:8080"
+    depends_on:
+      project-postgres:
+        condition: service_healthy
+      # Started, not healthy: Project Service falls back to PostgreSQL while Redis is unavailable.
+      project-redis:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - http://localhost:8080/actuator/health/readiness
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  repository-integration-service:
+    build:
+      context: ../../backend/repository-integration-service
+      dockerfile: Dockerfile
+    image: garage/repository-integration-service:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev-local
+      PROJECT_DB_URL: jdbc:postgresql://project-postgres:5432/garage_project
+      PROJECT_DB_USERNAME: garage
+      PROJECT_DB_PASSWORD: garage
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+      BITBUCKET_OAUTH_CLIENT_ID: ${BITBUCKET_OAUTH_CLIENT_ID:-}
+      BITBUCKET_OAUTH_CLIENT_SECRET: ${BITBUCKET_OAUTH_CLIENT_SECRET:-}
+      # Asked whether a user owns a project before any repository is read.
+      PROJECT_SERVICE_URI: http://project-service:8080
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
+    ports:
+      - "8083:8080"
+    depends_on:
+      project-postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - http://localhost:8080/actuator/health/readiness
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  user-service:
+    build:
+      context: ../../backend/user-service
+      dockerfile: Dockerfile
+    image: garage/user-service:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev-local
+      USER_DB_URL: jdbc:postgresql://project-postgres:5432/garage_user
+      USER_DB_USERNAME: garage
+      USER_DB_PASSWORD: garage
+      SPRING_DATA_REDIS_HOST: user-redis
+      SPRING_DATA_REDIS_PORT: 6379
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-garage}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-garage}
+    ports:
+      - "8082:8080"
+    depends_on:
+      project-postgres:
+        condition: service_healthy
+      # Started, not healthy: User Service falls back to PostgreSQL while Redis is unavailable.
+      user-redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - http://localhost:8080/actuator/health/readiness
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-garage}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-garage}
+    ports:
+      - "${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmq-diagnostics
+        - -q
+        - ping
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  gateway-redis:
+    image: redis:7.4-alpine  
+    ports:
+      - "${GATEWAY_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped  
+
+  # Project context cache; kept separate from gateway-redis so cache evictions cannot drop rate-limit state.
+  project-redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "${PROJECT_REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # User identity cache; isolated from project and gateway cache state.
+  user-redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "${USER_REDIS_PORT:-6381}:6379"
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  project-postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: garage_project
+      POSTGRES_USER: garage
+      POSTGRES_PASSWORD: garage
+    ports:
+      - "${PROJECT_DB_PORT:-5432}:5432"
+    volumes:
+      - project-postgres-data:/var/lib/postgresql/data
+      - ./postgres/init/01-create-user-database.sql:/docker-entrypoint-initdb.d/01-create-user-database.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U garage -d garage_project
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  project-postgres-data:
+  diagnosis-postgres-data:
+  rabbitmq-data:

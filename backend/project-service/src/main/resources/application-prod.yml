@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: ${PROJECT_DB_URL}
+    username: ${PROJECT_DB_USERNAME}
+    password: ${PROJECT_DB_PASSWORD}
+
+logging:
+  level:
+    root: INFO
+    com.garage.projectservice: INFO

@@ -1,0 +1,108 @@
+<form [formGroup]="projectForm" (ngSubmit)="submit()" novalidate [attr.aria-busy]="submitting()">
+  <fieldset [disabled]="submitting()">
+    <div class="form-row">
+      <div class="label-col">
+        <label for="project-name">Project name</label>
+        @if (variant() === 'settings') {
+          <p class="help">The name shown for this project across Garage.</p>
+        }
+      </div>
+      <div class="field">
+        <input
+          id="project-name"
+          type="text"
+          formControlName="name"
+          placeholder="Enter a project name"
+          autocomplete="off"
+          required
+          maxlength="80"
+          aria-describedby="project-name-error"
+          [attr.aria-invalid]="
+            projectForm.controls.name.touched && projectForm.controls.name.invalid
+          "
+        />
+        <div id="project-name-error">
+          @if (projectForm.controls.name.touched && projectForm.controls.name.invalid) {
+            <p class="error">Enter a project name (80 characters or fewer).</p>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="label-col">
+        <label for="project-description">Description</label>
+        @if (variant() === 'settings') {
+          <p class="help">A short summary of what this project does.</p>
+        }
+      </div>
+      <div class="field">
+        <textarea
+          id="project-description"
+          formControlName="description"
+          rows="3"
+          placeholder="What does this project do?"
+          required
+          maxlength="500"
+          aria-describedby="project-description-error"
+          [attr.aria-invalid]="
+            projectForm.controls.description.touched && projectForm.controls.description.invalid
+          "
+        ></textarea>
+        <div id="project-description-error">
+          @if (
+            projectForm.controls.description.touched && projectForm.controls.description.invalid
+          ) {
+            <p class="error">Describe your project (500 characters or fewer).</p>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="label-col">
+        <label for="architecture-type">Architecture type</label>
+        @if (variant() === 'settings') {
+          <p class="help">How this project's system is structured.</p>
+        }
+      </div>
+      <div class="field">
+        <select
+          id="architecture-type"
+          formControlName="architectureType"
+          required
+          aria-describedby="architecture-type-hint architecture-type-error"
+          [attr.aria-invalid]="
+            projectForm.controls.architectureType.touched &&
+            projectForm.controls.architectureType.invalid
+          "
+        >
+          <option value="" disabled>Select an architecture type</option>
+          <option value="monolith">Monolith</option>
+          <option value="microservices">Microservices</option>
+          <option value="serverless">Serverless</option>
+          <option value="hybrid">Hybrid</option>
+          <option value="unknown">Unknown / Not sure yet</option>
+        </select>
+        <p class="hint" id="architecture-type-hint">Not sure? You can choose Unknown.</p>
+        <div id="architecture-type-error">
+          @if (
+            projectForm.controls.architectureType.touched &&
+            projectForm.controls.architectureType.invalid
+          ) {
+            <p class="error">Select an architecture type. Choose Unknown if you are not sure.</p>
+          }
+        </div>
+      </div>
+    </div>
+  </fieldset>
+
+  <div class="form-actions">
+    @if (showCancel() && variant() !== 'settings') {
+      <a [routerLink]="cancelLink()" class="cancel btn btn--secondary">Cancel</a>
+    }
+    <button class="btn btn--primary" type="submit" [disabled]="saveDisabled()">
+      {{ submitting() ? submittingLabel() : submitLabel() }}
+    </button>
+  </div>
+</form>

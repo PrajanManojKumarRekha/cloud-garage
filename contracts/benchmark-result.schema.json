@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/benchmark-result.schema.json",
+  "title": "BenchmarkResult",
+  "description": "One run of one variant, exactly as measured. Holds nothing computed (no median, variance, score or winner); those live in the diagnosis result. Recorded as each run finishes, while the diagnosis is RUNNING. Rules across records are enforced by the parser, not this schema: runNumber is unique per variant, `correctness` covers every check in the spec's gate, `metrics` names only metrics in the spec, and `seed` is derived from the spec's seed and runNumber only, never from the variant, so run N of every variant sees the same traffic.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["variantId", "runNumber", "seed", "source", "outcome", "startedAt", "finishedAt"],
+  "properties": {
+    "variantId": {
+      "$ref": "variant.schema.json#/properties/id"
+    },
+    "runNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The seed this run used, saved so the run can be reproduced."
+    },
+    "source": {
+      "enum": ["simulated", "sandbox"],
+      "description": "Where the numbers came from: simulated (made up by the mock runner, tests only) or sandbox (measured by load-testing the variant's built service)."
+    },
+    "outcome": {
+      "enum": ["ok", "errored"],
+      "description": "ok: the run finished and was measured. errored: it crashed or timed out. Separate from the diagnosis job state, and from failing a correctness check (an ok run can fail one)."
+    },
+    "errorMessage": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "Only when outcome is errored."
+    },
+    "metrics": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Measured values keyed by metric name. Latency in milliseconds, throughput in requests per second, errorRate as a fraction 0-1. Only when outcome is ok.",
+      "propertyNames": { "$ref": "common.schema.json#/$defs/metric" },
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    },
+    "correctness": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Outcome of each correctness check in this run. The overall pass/fail is derived, not stored. Only when outcome is ok.",
+      "items": { "$ref": "#/$defs/checkResult" }
+    },
+    "startedAt": { "$ref": "common.schema.json#/$defs/utcTimestamp" },
+    "finishedAt": { "$ref": "common.schema.json#/$defs/utcTimestamp" }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["outcome"], "properties": { "outcome": { "const": "ok" } } },
+      "then": {
+        "required": ["metrics", "correctness"],
+        "properties": { "errorMessage": false }
+      },
+      "else": {
+        "required": ["errorMessage"],
+        "properties": { "metrics": false, "correctness": false }
+      }
+    }
+  ],
+  "$defs": {
+    "checkType": {
+      "enum": ["testsPass", "maxErrorRate", "responseMatchesContract"],
+      "description": "Same names as the spec's correctnessGate check types."
+    },
+    "checkResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "passed"],
+          "properties": { "type": { "const": "testsPass" }, "passed": { "type": "boolean" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "passed", "observed"],
+          "properties": {
+            "type": { "const": "maxErrorRate" },
+            "passed": { "type": "boolean" },
+            "observed": { "type": "number", "minimum": 0, "maximum": 1, "description": "Measured error rate as a fraction 0-1." }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "passed"],
+          "properties": { "type": { "const": "responseMatchesContract" }, "passed": { "type": "boolean" } }
+        }
+      ]
+    }
+  }
+}

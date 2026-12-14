@@ -1,0 +1,59 @@
+<section
+  [class.empty-panel]="status() !== 'loading' && status() !== 'error' && findings().length === 0"
+  aria-labelledby="latest-findings-heading"
+>
+  <div class="panel-header">
+    <div class="heading-content">
+      <span class="icon-tile" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="m12 3 9 17H3L12 3Z" />
+          <path d="M12 9v4M12 16h.01" />
+        </svg>
+      </span>
+      <div>
+        <h2 id="latest-findings-heading">Latest Findings</h2>
+      </div>
+    </div>
+    <a
+      class="btn btn--secondary btn--sm view-all"
+      [routerLink]="['/projects', projectId(), 'diagnoses']"
+      >View all</a
+    >
+  </div>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p class="empty-state" aria-live="polite">Loading findings…</p>
+    }
+    @case ('error') {
+      <p class="empty-state" role="alert">Latest findings couldn’t be loaded.</p>
+    }
+    @default {
+      @if (findings().length === 0) {
+        <p class="empty-state">No findings yet. Run a diagnosis from Predeployment.</p>
+      } @else {
+        <ul class="finding-list">
+          @for (finding of findings(); track finding.id) {
+            <li class="finding-row">
+              <span class="rank-icon" aria-hidden="true">{{ finding.rank }}</span>
+              <div class="finding-details">
+                <strong>{{ finding.title }}</strong>
+                <p>{{ finding.rationale }}</p>
+                <div class="finding-meta">
+                  <span>{{ finding.component }}</span>
+                  <span>Est. {{ finding.estimatedGain }}</span>
+                </div>
+              </div>
+              <div class="finding-summary">
+                <span class="bottleneck-badge">{{ finding.bottleneckLabel }}</span>
+                <time [attr.datetime]="finding.createdAt">
+                  {{ relativeTime(finding.createdAt) }}
+                </time>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</section>

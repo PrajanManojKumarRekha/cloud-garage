@@ -1,0 +1,162 @@
+app-architecture-diagram {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.architecture-diagram-empty {
+  align-items: center;
+  border: 1px dashed var(--color-border);
+  border-radius: 0.75rem;
+  color: var(--color-text-muted);
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  margin: 0;
+  min-height: 0;
+  padding: 2rem;
+  text-align: center;
+  width: 100%;
+}
+
+.architecture-diagram-viewport {
+  background-color: var(--color-background);
+  background-image: radial-gradient(var(--color-border) 1px, transparent 1px);
+  background-size: 1.25rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  cursor: grab;
+  flex: 1;
+  height: clamp(16rem, 40vh, 26rem);
+  overflow: hidden;
+}
+
+.architecture-diagram-viewport:active {
+  cursor: grabbing;
+}
+
+.architecture-node {
+  --node-accent: var(--color-primary);
+
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--node-accent);
+  border-radius: 0.6rem;
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.6rem 0.85rem;
+  position: absolute;
+  width: 10.5rem;
+}
+
+.architecture-node-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.architecture-node-type {
+  color: var(--node-accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.architecture-node[data-type='APPLICATION'] {
+  --node-accent: #c5a3f1;
+}
+.architecture-node[data-type='MODULE'] {
+  --node-accent: #9fa8ff;
+}
+.architecture-node[data-type='SERVICE'] {
+  --node-accent: #7cc4ff;
+}
+.architecture-node[data-type='FRONTEND'] {
+  --node-accent: #6fdcd0;
+}
+.architecture-node[data-type='GATEWAY'] {
+  --node-accent: #a9dfc1;
+}
+.architecture-node[data-type='WORKER'] {
+  --node-accent: #d6e685;
+}
+.architecture-node[data-type='DATABASE'] {
+  --node-accent: #f5c56b;
+}
+.architecture-node[data-type='CACHE'] {
+  --node-accent: #f7a26b;
+}
+.architecture-node[data-type='QUEUE'] {
+  --node-accent: #f59ab0;
+}
+.architecture-node[data-type='EXTERNAL_SERVICE'] {
+  --node-accent: #e59ef0;
+}
+.architecture-node[data-type='FUNCTION'] {
+  --node-accent: #b8c4d6;
+}
+
+.architecture-node.fallback {
+  --node-accent: var(--color-text-muted);
+
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.architecture-connector {
+  height: 0.5rem;
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  width: 0.5rem;
+}
+
+.architecture-connector.target {
+  left: -0.25rem;
+}
+
+.architecture-connector.source {
+  right: -0.25rem;
+}
+
+.architecture-edge .f-connection-path {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5;
+}
+
+.architecture-edge .f-connection-selection {
+  fill: none;
+  stroke: transparent;
+}
+
+.architecture-edge [f-connection-drag-handle-start],
+.architecture-edge [f-connection-drag-handle-end] {
+  display: none;
+}
+
+.architecture-edge .f-marker {
+  fill: var(--color-text-muted);
+}
+
+.architecture-edge-label {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-size: 0.7rem;
+  padding: 0.1rem 0.45rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .architecture-diagram-viewport {
+    height: 18rem;
+  }
+}

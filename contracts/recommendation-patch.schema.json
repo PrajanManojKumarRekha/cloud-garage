@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/recommendation-patch.schema.json",
+  "title": "RecommendationPatch",
+  "description": "The code change for one recommendation, as exact edits instead of a unified diff: models get diff line numbers and context wrong far more often than they quote text exactly. A replace edit swaps the one place `search` appears in the file for `replace` (empty deletes it); a create edit adds a new file. Edits apply in order. Rules this schema cannot express are checked before applying: a replace may only touch a file the model was shown, `search` must appear exactly once, and a create must not overwrite an existing file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rank", "edits"],
+  "properties": {
+    "rank": {
+      "$ref": "recommendation.schema.json#/properties/rank",
+      "description": "The recommendation this change implements."
+    },
+    "edits": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": { "oneOf": [{ "$ref": "#/$defs/replaceEdit" }, { "$ref": "#/$defs/createEdit" }] }
+    }
+  },
+  "$defs": {
+    "replaceEdit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "search", "replace"],
+      "properties": {
+        "path": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "search": { "type": "string", "minLength": 1, "maxLength": 10000, "description": "Exact text, copied from the file." },
+        "replace": { "type": "string", "maxLength": 10000 }
+      }
+    },
+    "createEdit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "create"],
+      "properties": {
+        "path": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "create": { "type": "string", "maxLength": 20000, "description": "The new file's whole content." }
+      }
+    }
+  }
+}

@@ -1,0 +1,55 @@
+<section class="product-hero" aria-labelledby="diagnosis-entry-title">
+  <div class="product-hero__primary">
+    <h1 id="diagnosis-entry-title">Bottlenecks found<br /><span>before the customer.</span></h1>
+    <p class="product-hero__lede">
+      Understand your architecture, analyze your source code, and identify potential bottlenecks
+      before deployment.
+    </p>
+    <a class="primary-action" routerLink="/projects">Start Your Project <span>↗</span></a>
+  </div>
+  <div class="product-hero__context">
+    <p>
+      Performance problems rarely begin in production. They begin in the relationships between
+      services, data, dependencies, and code that connects them.
+    </p>
+    <p>
+      Garage brings these signals together, using AI-powered analysis to identify potential
+      bottlenecks, test their impact in isolated sandbox environments, and deliver actionable
+      recommendations on what to fix, why it matters, and how to resolve it before customers
+      experience the slowdown.
+    </p>
+  </div>
+</section>
+
+<section class="product-features" aria-labelledby="product-features-title">
+  <div class="product-features__heading">
+    <h2 id="product-features-title">Connect everything to diagnose bottlenecks</h2>
+    <p>
+      Connect the structure of your system with its source code, then focus attention where it can
+      make the greatest difference.
+    </p>
+  </div>
+
+  <div class="product-features__grid">
+    <app-product-feature-card
+      title="Map Your Architecture"
+      description="See services, dependencies, function calls, and relationships as one connected system."
+    >
+      <app-architecture-animation featureVisual />
+    </app-product-feature-card>
+
+    <app-product-feature-card
+      title="Connect Your Repositories"
+      description="Bring source context into each diagnosis to uncover potential code-level bottlenecks."
+    >
+      <app-repository-animation featureVisual />
+    </app-product-feature-card>
+
+    <app-product-feature-card
+      title="Diagnose and Prioritize"
+      description="Discover bottlenecks before deployment through AI-powered analysis and sandbox testing, with actionable recommendations on what to fix, why it matters, and how to resolve it."
+    >
+      <app-diagnosis-animation featureVisual />
+    </app-product-feature-card>
+  </div>
+</section>

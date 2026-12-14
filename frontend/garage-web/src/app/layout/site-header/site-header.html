@@ -1,0 +1,127 @@
+@if (showPromotion()) {
+  <div class="announcement">
+    <div class="announcement-stars announcement-stars-left" aria-hidden="true">
+      <div class="announcement-star-track">
+        @for (track of starTracks; track track) {
+          <div class="announcement-star-group">
+            @for (star of stars; track $index) {
+              <i
+                class="announcement-star"
+                [class.sparkle]="star.sparkle"
+                [style.left.%]="star.x"
+                [style.top.px]="star.y"
+                [style.--star-size.px]="star.size"
+                [style.--star-opacity]="star.opacity"
+                [style.--star-color]="star.color"
+              ></i>
+            }
+          </div>
+        }
+      </div>
+    </div>
+    <span>
+      A clearer view of your cloud <span class="announcement-dot">·</span>
+      <a routerLink="/" fragment="platform">Meet Garage ↗</a>
+    </span>
+    <div class="announcement-stars announcement-stars-right" aria-hidden="true">
+      <div class="announcement-star-track">
+        @for (track of starTracks; track track) {
+          <div class="announcement-star-group">
+            @for (star of stars; track $index) {
+              <i
+                class="announcement-star"
+                [class.sparkle]="star.sparkle"
+                [style.left.%]="star.x"
+                [style.top.px]="star.y"
+                [style.--star-size.px]="star.size"
+                [style.--star-opacity]="star.opacity"
+                [style.--star-color]="star.color"
+              ></i>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+<header class="app-header">
+  <div class="header-inner">
+    <a class="brand" routerLink="/" aria-label="Cloud Garage home">
+      <img class="brand-mark" src="brand/garage-mark.svg" width="76" height="50" alt="" />
+      <span class="brand-name">Garage</span>
+    </a>
+    <button
+      class="menu-toggle"
+      type="button"
+      aria-controls="primary-navigation"
+      [attr.aria-expanded]="menuOpen()"
+      [attr.aria-label]="menuOpen() ? 'Close navigation menu' : 'Open navigation menu'"
+      (click)="toggleMenu()"
+    >
+      <span></span><span></span><span></span>
+    </button>
+    <nav id="primary-navigation" aria-label="Primary navigation" [class.open]="menuOpen()">
+      <a
+        routerLink="/"
+        fragment="platform"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="fragmentMatchOptions"
+        ariaCurrentWhenActive="page"
+        (click)="closeMenu()"
+        >Product <span>⌄</span></a
+      >
+      @if (isAuthenticated()) {
+        <a
+          routerLink="/projects"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
+          >Projects</a
+        >
+      }
+      <a
+        routerLink="/"
+        fragment="about"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="fragmentMatchOptions"
+        ariaCurrentWhenActive="page"
+        (click)="closeMenu()"
+        >About</a
+      >
+      @if (isAuthenticated()) {
+        <a
+          class="mobile-profile-link"
+          routerLink="/user/profile"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
+          >Profile</a
+        >
+      }
+    </nav>
+    <div class="header-actions">
+      @if (isAuthenticated()) {
+        <a
+          class="profile-link"
+          routerLink="/user/profile"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >Profile</a
+        >
+        <a
+          class="dashboard-link"
+          routerLink="/projects"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          >Dashboard <span>↗</span></a
+        >
+        <button class="sign-out" type="button" (click)="signOut()">Sign out</button>
+      } @else {
+        <a class="dashboard-link" routerLink="/login" routerLinkActive="active"
+          >Sign in <span>↗</span></a
+        >
+      }
+    </div>
+  </div>
+</header>

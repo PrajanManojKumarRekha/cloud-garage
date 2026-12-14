@@ -1,0 +1,7 @@
+{
+  "/api/**": {
+    "target": "https://api-gateway.blackbay-264ecc3f.northcentralus.azurecontainerapps.io",
+    "secure": true,
+    "changeOrigin": true
+  }
+}

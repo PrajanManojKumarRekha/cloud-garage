@@ -1,0 +1,136 @@
+:host {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+.repository-tiles {
+  height: 100%;
+  min-height: 13rem;
+  position: relative;
+  width: 100%;
+}
+
+.repository-code {
+  color: var(--color-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  font-size: 1rem;
+  inset: 1.2rem 0.7rem;
+  line-height: 1.1;
+  margin: 0;
+  opacity: 0.8;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  text-align: left;
+  z-index: 0;
+}
+
+.repository-code code {
+  font: inherit;
+}
+
+.code-line {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 0;
+}
+
+.syntax-keyword {
+  color: var(--color-primary-strong);
+}
+
+.syntax-type {
+  color: var(--color-success);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .code-line {
+    animation: type-code-line 1.5s steps(var(--characters), end) var(--delay) forwards;
+    animation-play-state: paused;
+  }
+
+  :host:hover .code-line {
+    animation-play-state: running;
+  }
+}
+
+@keyframes type-code-line {
+  from {
+    width: 0;
+  }
+  to {
+    width: calc(var(--characters) * 1ch);
+  }
+}
+
+.provider-tile {
+  align-items: center;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--color-surface) 85%, white 4%), transparent),
+    var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 22%;
+  box-shadow:
+    0 1.1rem 2.5rem rgb(0 0 0 / 28%),
+    inset 0 1px rgb(255 255 255 / 5%);
+  display: flex;
+  justify-content: center;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+}
+
+.provider-logo {
+  display: block;
+  height: 58%;
+  overflow: visible;
+  width: 58%;
+}
+
+.provider-tile--github {
+  height: 7.8rem;
+  width: 7.8rem;
+  z-index: 3;
+}
+
+.provider-tile--bitbucket {
+  height: 5.7rem;
+  margin-left: -4.7rem;
+  margin-top: -3.2rem;
+  rotate: -8deg;
+  width: 5.7rem;
+  z-index: 1;
+}
+
+.provider-tile--azure {
+  height: 5.9rem;
+  margin-left: 4.4rem;
+  margin-top: 2.7rem;
+  rotate: 7deg;
+  width: 5.9rem;
+  z-index: 2;
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .code-line {
+    animation: none;
+    width: auto;
+  }
+}
+
+@media (max-width: 380px) {
+  .provider-tile--github {
+    height: 7rem;
+    width: 7rem;
+  }
+
+  .provider-tile--bitbucket,
+  .provider-tile--azure {
+    height: 5.1rem;
+    width: 5.1rem;
+  }
+}

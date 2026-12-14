@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garage.local/contracts/sandbox-target.schema.json",
+  "title": "SandboxTarget",
+  "description": "How to build, start and load-test the user's service so its variants can be measured. Given by the user with the goal (request_payload.sandbox); the model never invents any of it. Commands are lists of arguments run without a shell. env values are plain settings visible to the sandbox, never secrets. Dependency names must be unique; that rule is checked by the runner, not this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["repositoryId", "port", "healthPath", "requests"],
+  "properties": {
+    "repositoryId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "A repository linked to the user's project in Project Service."
+    },
+    "componentId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "Optional component in this project linked to repositoryId. Preserved for history, not proof of successful measurement."
+    },
+    "ref": {
+      "type": "string",
+      "pattern": "^(?!-)[A-Za-z0-9._/-]{1,255}$",
+      "description": "Branch, tag or commit to build. Default: the repository's default branch. Never starts with '-', so it cannot be read as an option."
+    },
+    "contextPath": {
+      "$ref": "common.schema.json#/$defs/relativePath",
+      "default": ".",
+      "description": "Docker build context inside the repository."
+    },
+    "dockerfile": {
+      "$ref": "common.schema.json#/$defs/relativePath",
+      "default": "Dockerfile",
+      "description": "Dockerfile path, relative to contextPath."
+    },
+    "port": { "$ref": "#/$defs/port", "description": "Port the service listens on inside its container." },
+    "healthPath": {
+      "$ref": "#/$defs/urlPath",
+      "description": "GET path that answers 2xx once the service is ready. The harness waits for it before the warmup."
+    },
+    "env": { "$ref": "#/$defs/env" },
+    "testCommand": {
+      "$ref": "#/$defs/command",
+      "description": "Runs in the variant's image before benchmarking; exit code 0 passes the testsPass check. Without it, a spec that gates on testsPass fails that check."
+    },
+    "seedCommand": {
+      "$ref": "#/$defs/command",
+      "description": "Runs once in the variant's image after the dependencies are up and before the service starts, to load data. A non-zero exit means the variant cannot be measured."
+    },
+    "dependencies": {
+      "type": "array",
+      "maxItems": 3,
+      "description": "Containers the service needs, such as a database, reachable by name.",
+      "items": { "$ref": "#/$defs/dependency" }
+    },
+    "requests": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "description": "The request mix the load test sends, picked by weight with the run's seed.",
+      "items": { "$ref": "#/$defs/request" }
+    }
+  },
+  "$defs": {
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "urlPath": { "type": "string", "maxLength": 2000, "pattern": "^/[^\\s]*$" },
+    "env": {
+      "type": "object",
+      "maxProperties": 50,
+      "propertyNames": { "pattern": "^[A-Z_][A-Z0-9_]{0,99}$" },
+      "additionalProperties": { "type": "string", "maxLength": 2000 }
+    },
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": { "type": "string", "minLength": 1, "maxLength": 1000 }
+    },
+    "dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "image"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$", "description": "Host name the service uses to reach it." },
+        "image": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^[a-z0-9]+([._/-][a-z0-9]+)*(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}|@sha256:[a-f0-9]{64})$",
+          "description": "A public image with an explicit tag or digest, so every variant gets the same one."
+        },
+        "env": { "$ref": "#/$defs/env" },
+        "port": { "$ref": "#/$defs/port", "description": "Port to wait for before the service starts." }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "path", "expectStatus"],
+      "properties": {
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": { "$ref": "#/$defs/urlPath", "description": "Path and query, sent to the service's port." },
+        "weight": { "type": "integer", "minimum": 1, "maximum": 100, "default": 1 },
+        "expectStatus": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "Status every response must have; the share that match decides responseMatchesContract."
+        },
+        "body": { "description": "JSON body, sent as is." },
+        "headers": {
+          "type": "object",
+          "maxProperties": 20,
+          "propertyNames": { "pattern": "^[A-Za-z0-9-]{1,100}$" },
+          "additionalProperties": { "type": "string", "maxLength": 1000 }
+        }
+      }
+    }
+  }
+}

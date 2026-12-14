@@ -1,0 +1,25 @@
+<div class="settings-layout">
+  <nav class="settings-nav" aria-label="Project settings">
+    <p class="settings-nav-heading">Project settings</p>
+    <ul>
+      <li>
+        <a
+          routerLink="./"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          ariaCurrentWhenActive="page"
+          >General</a
+        >
+      </li>
+      <li>
+        <a routerLink="integrations" routerLinkActive="active" ariaCurrentWhenActive="page"
+          >Integrations</a
+        >
+      </li>
+    </ul>
+  </nav>
+
+  <main class="settings-content">
+    <router-outlet />
+  </main>
+</div>

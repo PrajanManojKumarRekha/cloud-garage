@@ -1,0 +1,19 @@
+# Opt-in real benchmarking in Docker sandboxes (SCRUM-103), for a development machine only.
+#
+#   docker build -f harness/Dockerfile -t garage/sandbox-harness:dev ../../backend/diagnosis-service
+#   docker compose -f compose.yml -f compose.sandbox.yml up --build
+#
+# The diagnosis service gets this machine's Docker socket so it can build and run each variant, and its
+# harnesses report back over the project's default network (garage_default). Docker access is root-equivalent
+# on the host: never use this file on a shared or deployed machine.
+services:
+  diagnosis-service:
+    # The socket is root-owned inside Docker Desktop's VM, so the image's own unprivileged user cannot open it.
+    user: "0:0"
+    environment:
+      DIAGNOSIS_SANDBOX_BACKEND: docker
+      DIAGNOSIS_SANDBOX_HARNESS_IMAGE: garage/sandbox-harness:dev
+      DIAGNOSIS_SANDBOX_RESULTS_URL: http://diagnosis-service:8080
+      DIAGNOSIS_SANDBOX_RESULTS_NETWORK: garage_default
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
